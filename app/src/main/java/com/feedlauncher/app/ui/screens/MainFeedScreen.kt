@@ -1,0 +1,1151 @@
+package com.feedlauncher.app.ui.screens
+
+import com.feedlauncher.app.R
+import androidx.compose.ui.res.stringResource
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.Brightness2
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.Headphones
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.LightMode
+import androidx.compose.material.icons.filled.MarkEmailUnread
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Restaurant
+import androidx.compose.material.icons.filled.RssFeed
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.outlined.Headphones
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.MarkEmailUnread
+import androidx.compose.material.icons.outlined.RestaurantMenu
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.feedlauncher.app.data.AppThemeMode
+import com.feedlauncher.app.data.Article
+import com.feedlauncher.app.data.FeedCategory
+import com.feedlauncher.app.data.FeedSubscription
+import com.feedlauncher.app.data.FreshRssClient
+import com.feedlauncher.app.data.MainTab
+import com.feedlauncher.app.data.PodcastEpisode
+import com.feedlauncher.app.data.PreferencesStore
+import com.feedlauncher.app.data.PodcastSearchResult
+import com.feedlauncher.app.data.Recipe
+import com.feedlauncher.app.ui.FeedLauncherUiState
+import com.feedlauncher.app.ui.theme.BrandAccentLight
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun MainFeedScreen(
+    state: FeedLauncherUiState,
+    onSelectTab: (MainTab) -> Unit,
+    onOpenMenu: () -> Unit,
+    onSelectStreamFilter: (String, String) -> Unit,
+    onToggleUnreadOnly: () -> Unit,
+    onRefresh: () -> Unit,
+    onLoadMore: () -> Unit,
+    onToggleSearch: () -> Unit,
+    onSearchQueryChange: (String) -> Unit,
+    onCycleTheme: () -> Unit,
+    onSelectThemeMode: (AppThemeMode) -> Unit,
+    onToggleDefaultFullArticle: () -> Unit,
+    onOpenArticle: (Article) -> Unit,
+    onToggleSave: (Article) -> Unit,
+    onToggleRead: (Article) -> Unit,
+    onShareArticle: (Article) -> Unit,
+    onAddFeed: (String, String?) -> Unit,
+    onCreateCategory: (String, Set<String>) -> Unit,
+    onRenameCategory: (FeedCategory, String) -> Unit,
+    onDeleteCategory: (FeedCategory) -> Unit,
+    onAssignFeedCategory: (FeedSubscription, String?) -> Unit,
+    onDeleteFeed: (FeedSubscription) -> Unit = {},
+    onMoveSubscription: (String, Int) -> Unit = { _, _ -> },
+    onMarkAllRead: () -> Unit,
+    onLogout: () -> Unit,
+    onClearStatusMessage: () -> Unit,
+    onScrapeRecipe: (String) -> Unit,
+    onClearRecipeError: () -> Unit,
+    onOpenRecipe: (Recipe) -> Unit,
+    onDeleteRecipe: (String) -> Unit,
+    onSelectBoardFilter: (String?) -> Unit,
+    onCreateSavedBoard: (String) -> Unit,
+    onRenameSavedBoard: (String, String) -> Unit,
+    onDeleteSavedBoard: (String) -> Unit,
+    onRemoveSavedArticle: (String) -> Unit,
+    onRestoreBackup: () -> Unit = {},
+    onSelectPodcastChannel: (String?) -> Unit = {},
+    onTogglePodcastUnplayedOnly: () -> Unit = {},
+    onSearchPodcasts: (String, Boolean) -> Unit = { _, _ -> },
+    onClearPodcastSearch: () -> Unit = {},
+    onAddPodcastFromSearchResult: (PodcastSearchResult) -> Unit = {},
+    onAddPodcastUrl: (String) -> Unit = {},
+    onConnectFeedAsPodcast: (FeedSubscription) -> Unit = {},
+    onRemovePodcastChannel: (String) -> Unit = {},
+    onMovePodcastChannel: (String, Int) -> Unit = { _, _ -> },
+    onRefreshPodcasts: () -> Unit = {},
+    onClearPodcastError: () -> Unit = {},
+    onPlayPodcastEpisode: (PodcastEpisode) -> Unit = {},
+    onTogglePodcastEpisodePlayed: (String) -> Unit = {},
+    onSharePodcastEpisode: (PodcastEpisode) -> Unit = {},
+    onOpenExternalUrl: (String) -> Unit = {},
+    onOpenFullAudioPlayer: () -> Unit = {},
+    onToggleAudioPlayPause: () -> Unit = {},
+    onStopAudioPlayback: () -> Unit = {},
+    onClockSettingsChanged: () -> Unit = {}
+) {
+    val snackbarHostState = remember { SnackbarHostState() }
+    val feedListState = rememberLazyListState()
+    val coroutineScope = rememberCoroutineScope()
+    var showAddDialog by remember { mutableStateOf(false) }
+
+    val tabs = remember { MainTab.entries }
+    val initialPage = tabs.indexOf(state.currentTab).coerceAtLeast(0)
+    val pagerState = rememberPagerState(initialPage = initialPage, pageCount = { tabs.size })
+
+    // Sync external tab changes -> smooth pager slide
+    LaunchedEffect(state.currentTab) {
+        val targetIdx = tabs.indexOf(state.currentTab).coerceAtLeast(0)
+        if (pagerState.currentPage != targetIdx) {
+            pagerState.animateScrollToPage(targetIdx)
+        }
+    }
+
+    // Sync user swipe / settled pager page -> ViewModel tab state
+    LaunchedEffect(pagerState.settledPage) {
+        val pageTab = tabs.getOrElse(pagerState.settledPage) { MainTab.HOME }
+        if (state.currentTab != pageTab) {
+            onSelectTab(pageTab)
+        }
+    }
+
+    var lastScrolledStreamId by remember { mutableStateOf(state.selectedStreamId) }
+    var lastScrolledUnreadOnly by remember { mutableStateOf(state.unreadOnly) }
+    LaunchedEffect(state.selectedStreamId, state.unreadOnly) {
+        if (state.selectedStreamId != lastScrolledStreamId || state.unreadOnly != lastScrolledUnreadOnly) {
+            lastScrolledStreamId = state.selectedStreamId
+            lastScrolledUnreadOnly = state.unreadOnly
+            feedListState.scrollToItem(0)
+        }
+    }
+
+    LaunchedEffect(state.statusMessage) {
+        val msg = state.statusMessage
+        if (!msg.isNullOrBlank()) {
+            snackbarHostState.showSnackbar(msg)
+            onClearStatusMessage()
+        }
+    }
+
+    val displayedArticles = remember(state.articles, state.unreadOnly, state.searchQuery) {
+        val base = if (state.unreadOnly) {
+            state.articles.filter { !it.isRead }
+        } else {
+            state.articles
+        }
+        val q = state.searchQuery.trim()
+        if (q.isBlank()) {
+            base
+        } else {
+            base.filter {
+                it.title.contains(q, ignoreCase = true) ||
+                    it.snippet.contains(q, ignoreCase = true) ||
+                    it.sourceTitle.contains(q, ignoreCase = true)
+            }
+        }
+    }
+
+    val context = LocalContext.current
+    val colorScheme = MaterialTheme.colorScheme
+    val prefs = remember(context) { PreferencesStore(context) }
+
+    // Active wallpaper ambient colors (shared across bordering tabs & top tab bar glow)
+    var ambientPalette by remember(colorScheme) {
+        mutableStateOf(resolveBuiltInAmbientPalette(prefs.getClockWallpaperId(), colorScheme))
+    }
+    LaunchedEffect(colorScheme, state.clockSettingsSyncNonce) {
+        val wpId = prefs.getClockWallpaperId()
+        val fallback = resolveBuiltInAmbientPalette(wpId, colorScheme)
+        ambientPalette = if (wpId == "custom") {
+            extractCustomWallpaperAmbientPalette(prefs.getClockCustomWallpaperPath(), fallback)
+        } else {
+            fallback
+        }
+    }
+
+    val activeTab = tabs.getOrElse(pagerState.currentPage) { state.currentTab }
+    val homePageIndex = remember(tabs) { tabs.indexOf(MainTab.HOME) }
+    val podcastsPageIndex = remember(tabs) { tabs.indexOf(MainTab.PODCASTS) }
+    val recipesPageIndex = remember(tabs) { tabs.indexOf(MainTab.RECIPES) }
+
+    val homeProgress by remember(homePageIndex) {
+        derivedStateOf {
+            if (homePageIndex < 0) {
+                0f
+            } else {
+                val currentPos = pagerState.currentPage + pagerState.currentPageOffsetFraction
+                (1f - kotlin.math.abs(currentPos - homePageIndex)).coerceIn(0f, 1f)
+            }
+        }
+    }
+
+    // Separate weights for the two tabs bordering Home:
+    // Podcasts (left of Home) -> right-edge glow matching Home's left edge
+    // Recipes (right of Home) -> left-edge glow matching Home's right edge
+    val podcastsWeight by remember(podcastsPageIndex) {
+        derivedStateOf {
+            if (podcastsPageIndex < 0) 0f else {
+                val currentPos = pagerState.currentPage + pagerState.currentPageOffsetFraction
+                (1f - kotlin.math.abs(currentPos - podcastsPageIndex)).coerceIn(0f, 1f)
+            }
+        }
+    }
+    val recipesWeight by remember(recipesPageIndex) {
+        derivedStateOf {
+            if (recipesPageIndex < 0) 0f else {
+                val currentPos = pagerState.currentPage + pagerState.currentPageOffsetFraction
+                (1f - kotlin.math.abs(currentPos - recipesPageIndex)).coerceIn(0f, 1f)
+            }
+        }
+    }
+
+    // Auto-hide top tab bar shortly after switching to Home; reveal on tap, swipe down, or horizontal swipe
+    var homeControlsVisible by remember { mutableStateOf(false) }
+    var isHomeTabBarVisible by remember { mutableStateOf(true) }
+    var isHomeAppDrawerOpen by remember { mutableStateOf(false) }
+    var homeBarRevealNonce by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(state.homePressNonce) {
+        if (state.homePressNonce > 0) {
+            homeControlsVisible = false
+            isHomeAppDrawerOpen = false
+            isHomeTabBarVisible = true
+            homeBarRevealNonce++
+        }
+    }
+
+    LaunchedEffect(activeTab, isHomeAppDrawerOpen, pagerState.isScrollInProgress, homeControlsVisible, homeBarRevealNonce) {
+        if (activeTab != MainTab.HOME) {
+            homeControlsVisible = false
+            isHomeAppDrawerOpen = false
+            isHomeTabBarVisible = true
+        } else if (isHomeAppDrawerOpen) {
+            isHomeTabBarVisible = false
+        } else if (pagerState.isScrollInProgress) {
+            isHomeTabBarVisible = true
+        } else if (!homeControlsVisible) {
+            // Shortly after arriving on Home, auto-hide the tab bar
+            isHomeTabBarVisible = true
+            delay(2200L)
+            isHomeTabBarVisible = false
+        } else {
+            isHomeTabBarVisible = true
+        }
+    }
+
+    val shouldShowTopBar = when {
+        isHomeAppDrawerOpen -> false
+        activeTab != MainTab.HOME -> true
+        pagerState.isScrollInProgress || homeProgress < 0.98f -> true
+        else -> isHomeTabBarVisible || homeControlsVisible
+    }
+    val topBarVisibility by animateFloatAsState(
+        targetValue = if (shouldShowTopBar) 1f else 0f,
+        animationSpec = tween(durationMillis = 280),
+        label = "homeTopBarVisibility"
+    )
+
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+        bottomBar = {
+            if (state.playbackState.currentEpisode != null && !isHomeAppDrawerOpen) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.surface)
+                ) {
+                    PodcastMiniPlayerBar(
+                        playbackState = state.playbackState,
+                        onOpenFullPlayer = onOpenFullAudioPlayer,
+                        onTogglePlayPause = onToggleAudioPlayPause,
+                        onStop = onStopAudioPlayback
+                    )
+                }
+            }
+        },
+        topBar = {
+            val isAmoled = state.themeMode == AppThemeMode.AMOLED
+            val solidTopAlpha = (1f - homeProgress).coerceIn(0f, 1f)
+            val anyBorderGlow = maxOf(podcastsWeight, recipesWeight)
+
+            // Subtle directional glow strictly on the edge touching Home (~22% width)
+            val podRightTopColor = lerp(ambientPalette.leftEdge.top, ambientPalette.leftEdge.upperMid, 0.30f)
+            val recLeftTopColor = lerp(ambientPalette.rightEdge.top, ambientPalette.rightEdge.upperMid, 0.30f)
+
+            val topBarBgModifier = Modifier
+                .background(MaterialTheme.colorScheme.surface.copy(alpha = solidTopAlpha))
+                .background(
+                    Brush.horizontalGradient(
+                        colorStops = arrayOf(
+                            0.00f to Color.Transparent,
+                            0.74f to Color.Transparent,
+                            0.84f to podRightTopColor.copy(alpha = 0.14f * podcastsWeight),
+                            0.93f to podRightTopColor.copy(alpha = 0.34f * podcastsWeight),
+                            1.00f to podRightTopColor.copy(alpha = 0.62f * podcastsWeight)
+                        )
+                    )
+                )
+                .background(
+                    Brush.horizontalGradient(
+                        colorStops = arrayOf(
+                            0.00f to recLeftTopColor.copy(alpha = 0.62f * recipesWeight),
+                            0.07f to recLeftTopColor.copy(alpha = 0.34f * recipesWeight),
+                            0.16f to recLeftTopColor.copy(alpha = 0.14f * recipesWeight),
+                            0.26f to Color.Transparent,
+                            1.00f to Color.Transparent
+                        )
+                    )
+                )
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            Color.Black.copy(alpha = 0.52f * homeProgress),
+                            Color.Black.copy(alpha = 0.24f * homeProgress),
+                            Color.Transparent
+                        )
+                    )
+                )
+
+            val baseDividerColor = lerp(
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+                Color.White.copy(alpha = 0.16f),
+                homeProgress
+            )
+            val dividerLeftColor = lerp(baseDividerColor, recLeftTopColor.copy(alpha = 0.85f), recipesWeight)
+            val dividerRightColor = lerp(baseDividerColor, podRightTopColor.copy(alpha = 0.85f), podcastsWeight)
+
+            Surface(
+                color = Color.Transparent,
+                shadowElevation = if (isAmoled || homeProgress > 0.05f || anyBorderGlow > 0.05f) 0.dp else 2.dp,
+                modifier = Modifier.graphicsLayer {
+                    alpha = topBarVisibility
+                    translationY = -size.height * (1f - topBarVisibility)
+                }
+            ) {
+                Column(
+                    modifier = topBarBgModifier.statusBarsPadding()
+                ) {
+                    // 5 centered primary navigation tabs:
+                    // RSS (leftmost) | Podcasty | Home (center) | Przepisy | Zapisane (rightmost)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        FbTabItem(
+                            selected = activeTab == MainTab.FEED,
+                            selectedIcon = Icons.Filled.RssFeed,
+                            unselectedIcon = Icons.Filled.RssFeed,
+                            contentDescription = stringResource(R.string.tab_rss),
+                            wallpaperBlend = homeProgress,
+                            onClick = {
+                                if (!shouldShowTopBar) return@FbTabItem
+                                if (activeTab == MainTab.FEED) {
+                                    coroutineScope.launch { feedListState.animateScrollToItem(0) }
+                                } else {
+                                    onSelectTab(MainTab.FEED)
+                                    coroutineScope.launch {
+                                        pagerState.animateScrollToPage(tabs.indexOf(MainTab.FEED))
+                                    }
+                                }
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                        FbTabItem(
+                            selected = activeTab == MainTab.PODCASTS,
+                            selectedIcon = Icons.Filled.Headphones,
+                            unselectedIcon = Icons.Outlined.Headphones,
+                            contentDescription = stringResource(R.string.tab_podcasts),
+                            wallpaperBlend = homeProgress,
+                            onClick = {
+                                if (!shouldShowTopBar) return@FbTabItem
+                                if (activeTab != MainTab.PODCASTS) {
+                                    onSelectTab(MainTab.PODCASTS)
+                                    coroutineScope.launch {
+                                        pagerState.animateScrollToPage(tabs.indexOf(MainTab.PODCASTS))
+                                    }
+                                }
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                        FbTabItem(
+                            selected = activeTab == MainTab.HOME,
+                            selectedIcon = Icons.Filled.Home,
+                            unselectedIcon = Icons.Outlined.Home,
+                            contentDescription = stringResource(R.string.tab_home),
+                            wallpaperBlend = homeProgress,
+                            onClick = {
+                                if (!shouldShowTopBar) return@FbTabItem
+                                if (activeTab != MainTab.HOME) {
+                                    onSelectTab(MainTab.HOME)
+                                    coroutineScope.launch {
+                                        pagerState.animateScrollToPage(tabs.indexOf(MainTab.HOME))
+                                    }
+                                }
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                        FbTabItem(
+                            selected = activeTab == MainTab.RECIPES,
+                            selectedIcon = Icons.Filled.Restaurant,
+                            unselectedIcon = Icons.Outlined.RestaurantMenu,
+                            contentDescription = stringResource(R.string.tab_recipes),
+                            wallpaperBlend = homeProgress,
+                            onClick = {
+                                if (!shouldShowTopBar) return@FbTabItem
+                                if (activeTab != MainTab.RECIPES) {
+                                    onSelectTab(MainTab.RECIPES)
+                                    coroutineScope.launch {
+                                        pagerState.animateScrollToPage(tabs.indexOf(MainTab.RECIPES))
+                                    }
+                                }
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                        FbTabItem(
+                            selected = activeTab == MainTab.SAVED,
+                            selectedIcon = Icons.Filled.Bookmark,
+                            unselectedIcon = Icons.Filled.BookmarkBorder,
+                            contentDescription = stringResource(R.string.tab_saved),
+                            wallpaperBlend = homeProgress,
+                            onClick = {
+                                if (!shouldShowTopBar) return@FbTabItem
+                                if (activeTab != MainTab.SAVED) {
+                                    onSelectTab(MainTab.SAVED)
+                                    coroutineScope.launch {
+                                        pagerState.animateScrollToPage(tabs.indexOf(MainTab.SAVED))
+                                    }
+                                }
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(1.dp)
+                            .background(
+                                Brush.horizontalGradient(
+                                    colorStops = arrayOf(
+                                        0.00f to dividerLeftColor,
+                                        0.24f to baseDividerColor,
+                                        0.76f to baseDividerColor,
+                                        1.00f to dividerRightColor
+                                    )
+                                )
+                            )
+                    )
+                }
+            }
+        }
+    ) { innerPadding ->
+        HorizontalPager(
+            state = pagerState,
+            beyondViewportPageCount = 1,
+            userScrollEnabled = !isHomeAppDrawerOpen,
+            modifier = Modifier.fillMaxSize()
+        ) { pageIndex ->
+            when (tabs[pageIndex]) {
+                MainTab.FEED -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(MaterialTheme.colorScheme.surface)
+                            .padding(innerPadding)
+                    ) {
+                        UnifiedArticleFeedPage(
+                            articles = displayedArticles,
+                            listState = feedListState,
+                            state = state,
+                            showLoadMore = state.continuation != null,
+                            onSelectStreamFilter = onSelectStreamFilter,
+                            onToggleUnreadOnly = onToggleUnreadOnly,
+                            onRefresh = onRefresh,
+                            onLoadMore = onLoadMore,
+                            onOpenArticle = onOpenArticle,
+                            onToggleSave = onToggleSave,
+                            onToggleRead = onToggleRead,
+                            onShareArticle = onShareArticle
+                        )
+                    }
+                }
+
+                MainTab.PODCASTS -> {
+                    BorderingHomeWallpaperContainer(
+                        edgeColors = ambientPalette.leftEdge,
+                        glowOnRight = true,
+                        innerPadding = innerPadding
+                    ) {
+                        PodcastsScreen(
+                            channels = state.podcastChannels,
+                            episodes = state.podcastEpisodes,
+                            subscriptions = state.subscriptions,
+                            selectedChannelId = state.selectedPodcastChannelId,
+                            unplayedOnly = state.podcastUnplayedOnly,
+                            playedEpisodeIds = state.playedPodcastEpisodeIds,
+                            positionsMs = state.podcastPositionsMs,
+                            playbackState = state.playbackState,
+                            isAdding = state.isAddingPodcast,
+                            isRefreshing = state.isRefreshingPodcasts,
+                            errorMessage = state.podcastError,
+                            searchQuery = state.searchQuery,
+                            podcastSearchResults = state.podcastSearchResults,
+                            isSearchingPodcasts = state.isSearchingPodcasts,
+                            podcastSearchError = state.podcastSearchError,
+                            onSelectChannel = onSelectPodcastChannel,
+                            onToggleUnplayedOnly = onTogglePodcastUnplayedOnly,
+                            onSearchPodcasts = onSearchPodcasts,
+                            onClearPodcastSearch = onClearPodcastSearch,
+                            onAddFromSearchResult = onAddPodcastFromSearchResult,
+                            onAddChannelUrl = onAddPodcastUrl,
+                            onConnectExistingFeed = onConnectFeedAsPodcast,
+                            onRemoveChannel = onRemovePodcastChannel,
+                            onMoveChannel = onMovePodcastChannel,
+                            onRefreshPodcasts = onRefreshPodcasts,
+                            onClearError = onClearPodcastError,
+                            onPlayEpisode = onPlayPodcastEpisode,
+                            onToggleEpisodePlayed = onTogglePodcastEpisodePlayed,
+                            onShareEpisode = onSharePodcastEpisode,
+                            containerColor = Color.Transparent
+                        )
+                    }
+                }
+
+                MainTab.HOME -> {
+                    ClockTabScreen(
+                        topContentPadding = innerPadding.calculateTopPadding(),
+                        bottomContentPadding = innerPadding.calculateBottomPadding(),
+                        controlsVisible = homeControlsVisible,
+                        homePressNonce = state.homePressNonce,
+                        onToggleControls = {
+                            val next = !homeControlsVisible
+                            homeControlsVisible = next
+                            isHomeTabBarVisible = next
+                        },
+                        onRevealTopBar = {
+                            isHomeTabBarVisible = true
+                            homeBarRevealNonce++
+                        },
+                        onOpenMenu = onOpenMenu,
+                        settingsSyncNonce = state.clockSettingsSyncNonce,
+                        onClockSettingsChanged = onClockSettingsChanged,
+                        onAppDrawerVisibilityChanged = { open -> isHomeAppDrawerOpen = open },
+                        onAmbientPaletteChanged = { pal -> ambientPalette = pal }
+                    )
+                }
+
+                MainTab.RECIPES -> {
+                    BorderingHomeWallpaperContainer(
+                        edgeColors = ambientPalette.rightEdge,
+                        glowOnRight = false,
+                        innerPadding = innerPadding
+                    ) {
+                        RecipesScreen(
+                            recipes = state.recipes,
+                            isScraping = state.isScrapingRecipe,
+                            scrapeError = state.recipeError,
+                            onScrapeUrl = onScrapeRecipe,
+                            onClearError = onClearRecipeError,
+                            onOpenRecipe = onOpenRecipe,
+                            onDeleteRecipe = onDeleteRecipe,
+                            containerColor = Color.Transparent
+                        )
+                    }
+                }
+
+                MainTab.SAVED -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(MaterialTheme.colorScheme.surface)
+                            .padding(innerPadding)
+                    ) {
+                        SavedBoardsScreen(
+                            boards = state.savedBoards,
+                            savedEntries = state.savedEntries,
+                            selectedBoardFilter = state.selectedBoardFilter,
+                            searchQuery = state.searchQuery,
+                            onSelectBoardFilter = onSelectBoardFilter,
+                            onCreateBoard = onCreateSavedBoard,
+                            onRenameBoard = onRenameSavedBoard,
+                            onDeleteBoard = onDeleteSavedBoard,
+                            onOpenArticle = onOpenArticle,
+                            onEditArticleBoards = onToggleSave,
+                            onRemoveSaved = onRemoveSavedArticle
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    if (showAddDialog) {
+        AddFeedDialog(
+            categories = state.categories,
+            customCategories = state.customCategories,
+            onDismiss = { showAddDialog = false },
+            onAdd = { url, category ->
+                showAddDialog = false
+                onAddFeed(url, category)
+            }
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun UnifiedArticleFeedPage(
+    articles: List<Article>,
+    listState: LazyListState,
+    state: FeedLauncherUiState,
+    showLoadMore: Boolean,
+    onSelectStreamFilter: (String, String) -> Unit,
+    onToggleUnreadOnly: () -> Unit,
+    onRefresh: () -> Unit,
+    onLoadMore: () -> Unit,
+    onOpenArticle: (Article) -> Unit,
+    onToggleSave: (Article) -> Unit,
+    onToggleRead: (Article) -> Unit,
+    onShareArticle: (Article) -> Unit
+) {
+    PullToRefreshBox(
+        isRefreshing = state.isRefreshing,
+        onRefresh = onRefresh,
+        modifier = Modifier.fillMaxSize()
+    ) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(top = 6.dp, bottom = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            item {
+                Surface(
+                    color = MaterialTheme.colorScheme.surface,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        // Toggleable "Nieprzeczytane" filter chip (ON by default)
+                        item {
+                            FilterChip(
+                                selected = state.unreadOnly,
+                                onClick = onToggleUnreadOnly,
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = if (state.unreadOnly) Icons.Filled.MarkEmailUnread else Icons.Outlined.MarkEmailUnread,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                },
+                                label = {
+                                    Text(
+                                        text = stringResource(R.string.feed_unread_only),
+                                        fontWeight = if (state.unreadOnly) FontWeight.SemiBold else FontWeight.Normal
+                                    )
+                                },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = MaterialTheme.colorScheme.primary,
+                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                                    selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary
+                                )
+                            )
+                        }
+
+                        // Subtle visual separator between unread toggle and stream/category filters
+                        item {
+                            Box(
+                                modifier = Modifier
+                                    .width(1.dp)
+                                    .height(20.dp)
+                                    .background(MaterialTheme.colorScheme.outlineVariant)
+                            )
+                        }
+
+                        item {
+                            val allLabel = stringResource(R.string.common_all)
+                            val selected = state.selectedStreamId == FreshRssClient.STREAM_READING_LIST
+                            FilterChip(
+                                selected = selected,
+                                onClick = {
+                                    onSelectStreamFilter(FreshRssClient.STREAM_READING_LIST, allLabel)
+                                },
+                                label = { Text(allLabel) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                            )
+                        }
+                        if (state.selectedStreamId.startsWith("feed/")) {
+                            item {
+                                val allLabel = stringResource(R.string.common_all)
+                                FilterChip(
+                                    selected = true,
+                                    onClick = {
+                                        onSelectStreamFilter(FreshRssClient.STREAM_READING_LIST, allLabel)
+                                    },
+                                    label = { Text("${state.selectedStreamTitle} ×") },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                    )
+                                )
+                            }
+                        }
+                        items(state.categories, key = { it.id }) { cat ->
+                            val selected = state.selectedStreamId == cat.id
+                            val label = if (cat.unreadCount > 0) "${cat.label} (${cat.unreadCount})" else cat.label
+                            FilterChip(
+                                selected = selected,
+                                onClick = { onSelectStreamFilter(cat.id, cat.label) },
+                                label = { Text(label) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (state.isLoading && articles.isEmpty()) {
+                item {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 48.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator()
+                    }
+                }
+            } else if (articles.isEmpty()) {
+                item {
+                    Surface(
+                        color = MaterialTheme.colorScheme.surface,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(32.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                text = if (state.unreadOnly) stringResource(R.string.feed_all_read_title) else stringResource(R.string.feed_empty_title),
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 17.sp,
+                                textAlign = TextAlign.Center
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = if (state.unreadOnly) {
+                                    stringResource(R.string.feed_all_read_subtitle)
+                                } else {
+                                    stringResource(R.string.feed_empty_subtitle)
+                                },
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontSize = 14.sp,
+                                textAlign = TextAlign.Center
+                            )
+                            if (state.unreadOnly) {
+                                Spacer(modifier = Modifier.height(14.dp))
+                                OutlinedButton(
+                                    onClick = onToggleUnreadOnly,
+                                    shape = RoundedCornerShape(10.dp)
+                                ) {
+                                    Text(stringResource(R.string.feed_show_all_articles))
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
+                items(articles, key = { it.id }) { article ->
+                    PostCard(
+                        article = article,
+                        onOpenArticle = { onOpenArticle(article) },
+                        onToggleSave = { onToggleSave(article) },
+                        onToggleRead = { onToggleRead(article) },
+                        onShare = { onShareArticle(article) }
+                    )
+                }
+
+                if (showLoadMore) {
+                    item {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 12.dp, horizontal = 16.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            OutlinedButton(
+                                onClick = onLoadMore,
+                                enabled = !state.isLoadingMore,
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(10.dp)
+                            ) {
+                                if (state.isLoadingMore) {
+                                    CircularProgressIndicator(
+                                        strokeWidth = 2.dp,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                } else {
+                                    Text(stringResource(R.string.feed_load_older))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FbTabItem(
+    selected: Boolean,
+    selectedIcon: ImageVector,
+    unselectedIcon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    wallpaperBlend: Float = 0f
+) {
+    val activeColor = lerp(MaterialTheme.colorScheme.primary, Color.White, wallpaperBlend)
+    val inactiveColor = lerp(MaterialTheme.colorScheme.onSurfaceVariant, Color.White.copy(alpha = 0.65f), wallpaperBlend)
+
+    Column(
+        modifier = modifier
+            .clickable(onClick = onClick)
+            .padding(top = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Icon(
+            imageVector = if (selected) selectedIcon else unselectedIcon,
+            contentDescription = contentDescription,
+            tint = if (selected) activeColor else inactiveColor,
+            modifier = Modifier.size(24.dp)
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(3.dp)
+                .background(if (selected) activeColor else Color.Transparent)
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
+@Composable
+fun AddFeedDialog(
+    categories: List<FeedCategory>,
+    customCategories: Set<String>,
+    onDismiss: () -> Unit,
+    onAdd: (String, String?) -> Unit
+) {
+    var feedUrl by remember { mutableStateOf("") }
+    var newCategoryName by remember { mutableStateOf("") }
+    var selectedCategory by remember { mutableStateOf<String?>(null) }
+
+    val availableCategories = remember(categories, customCategories) {
+        val map = linkedMapOf<String, String>()
+        categories
+            .filterNot {
+                it.id.contains("reading-list", ignoreCase = true) ||
+                    it.label.equals("Wszystkie", ignoreCase = true) ||
+                    it.label.equals("Reading list", ignoreCase = true)
+            }
+            .forEach { map[it.label.lowercase()] = it.label }
+        customCategories.forEach { label ->
+            val clean = label.trim()
+            if (clean.isNotBlank() && !map.containsKey(clean.lowercase())) {
+                map[clean.lowercase()] = clean
+            }
+        }
+        map.values.toList()
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.add_feed_title), fontWeight = FontWeight.Bold) },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedTextField(
+                    value = feedUrl,
+                    onValueChange = { feedUrl = it },
+                    label = { Text(stringResource(R.string.add_feed_url_label)) },
+                    placeholder = { Text(stringResource(R.string.add_feed_url_placeholder)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Text(
+                    text = stringResource(R.string.add_feed_category_optional),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                if (availableCategories.isNotEmpty()) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        availableCategories.forEach { label ->
+                            val isSelected = selectedCategory.equals(label, ignoreCase = true) && newCategoryName.isBlank()
+                            FilterChip(
+                                selected = isSelected,
+                                onClick = {
+                                    newCategoryName = ""
+                                    selectedCategory = if (isSelected) null else label
+                                },
+                                label = { Text(label, fontSize = 12.sp) }
+                            )
+                        }
+                    }
+                }
+
+                OutlinedTextField(
+                    value = newCategoryName,
+                    onValueChange = {
+                        newCategoryName = it
+                        if (it.isNotBlank()) selectedCategory = null
+                    },
+                    label = { Text(stringResource(R.string.add_feed_new_category_label)) },
+                    placeholder = { Text(stringResource(R.string.add_feed_new_category_placeholder)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    val chosenCategory = newCategoryName.trim().ifBlank { selectedCategory }
+                    onAdd(feedUrl.trim(), chosenCategory)
+                },
+                enabled = feedUrl.isNotBlank()
+            ) {
+                Text(stringResource(R.string.common_add))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.common_cancel))
+            }
+        }
+    )
+}
+
+@Composable
+private fun BorderingHomeWallpaperContainer(
+    edgeColors: WallpaperEdgeColors,
+    glowOnRight: Boolean,
+    innerPadding: PaddingValues,
+    content: @Composable () -> Unit
+) {
+    val baseBg = MaterialTheme.colorScheme.background
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(baseBg)
+            .clipToBounds()
+    ) {
+        // 1. Background directional edge bleed (~22% width on the Home-facing edge, opposite side pure black/background)
+        Canvas(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+        ) {
+            drawRect(
+                brush = Brush.verticalGradient(
+                    colorStops = arrayOf(
+                        0.00f to edgeColors.top,
+                        0.36f to edgeColors.upperMid,
+                        0.68f to edgeColors.lowerMid,
+                        1.00f to edgeColors.bottom
+                    )
+                )
+            )
+            val maskBrush = if (glowOnRight) {
+                Brush.horizontalGradient(
+                    colorStops = arrayOf(
+                        0.00f to Color.Transparent,
+                        0.76f to Color.Transparent,
+                        0.85f to Color.Black.copy(alpha = 0.12f),
+                        0.93f to Color.Black.copy(alpha = 0.32f),
+                        1.00f to Color.Black.copy(alpha = 0.62f)
+                    )
+                )
+            } else {
+                Brush.horizontalGradient(
+                    colorStops = arrayOf(
+                        0.00f to Color.Black.copy(alpha = 0.62f),
+                        0.07f to Color.Black.copy(alpha = 0.32f),
+                        0.15f to Color.Black.copy(alpha = 0.12f),
+                        0.24f to Color.Transparent,
+                        1.00f to Color.Transparent
+                    )
+                )
+            }
+            drawRect(brush = maskBrush, blendMode = BlendMode.DstIn)
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+        ) {
+            content()
+        }
+
+        // 2. Delicate rim light (~15% width) on the Home-facing edge only (never blocks touches)
+        Canvas(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+        ) {
+            drawRect(
+                brush = Brush.verticalGradient(
+                    colorStops = arrayOf(
+                        0.00f to edgeColors.top,
+                        0.36f to edgeColors.upperMid,
+                        0.68f to edgeColors.lowerMid,
+                        1.00f to edgeColors.bottom
+                    )
+                )
+            )
+            val rimMask = if (glowOnRight) {
+                Brush.horizontalGradient(
+                    colorStops = arrayOf(
+                        0.00f to Color.Transparent,
+                        0.84f to Color.Transparent,
+                        0.93f to Color.Black.copy(alpha = 0.07f),
+                        1.00f to Color.Black.copy(alpha = 0.20f)
+                    )
+                )
+            } else {
+                Brush.horizontalGradient(
+                    colorStops = arrayOf(
+                        0.00f to Color.Black.copy(alpha = 0.20f),
+                        0.07f to Color.Black.copy(alpha = 0.07f),
+                        0.16f to Color.Transparent,
+                        1.00f to Color.Transparent
+                    )
+                )
+            }
+            drawRect(brush = rimMask, blendMode = BlendMode.DstIn)
+        }
+    }
+}

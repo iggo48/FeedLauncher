@@ -1,0 +1,470 @@
+package com.feedlauncher.app
+
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import android.graphics.Color
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.provider.Settings
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.feedlauncher.app.data.AppThemeMode
+import com.feedlauncher.app.data.Article
+import com.feedlauncher.app.data.MainTab
+import com.feedlauncher.app.data.PodcastEpisode
+import com.feedlauncher.app.data.Recipe
+import com.feedlauncher.app.ui.FeedLauncherViewModel
+import com.feedlauncher.app.ui.screens.LoginScreen
+import com.feedlauncher.app.ui.screens.AddFeedDialog
+import com.feedlauncher.app.ui.screens.ChannelsScreen
+import com.feedlauncher.app.ui.screens.MainFeedScreen
+import com.feedlauncher.app.ui.screens.ReaderScreen
+import com.feedlauncher.app.ui.screens.RecipeDetailScreen
+import com.feedlauncher.app.ui.screens.FullPodcastPlayerScreen
+import com.feedlauncher.app.ui.screens.SaveToBoardSheet
+import com.feedlauncher.app.ui.screens.YouTubeEpisodePlayerScreen
+import com.feedlauncher.app.ui.theme.FeedLauncherTheme
+
+class MainActivity : ComponentActivity() {
+
+    private val notificationPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { /* Media notification controls become visible once granted */ }
+
+    private fun hideSystemNavigationBar() {
+        try {
+            val controller = WindowCompat.getInsetsController(window, window.decorView)
+            controller.systemBarsBehavior =
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller.hide(WindowInsetsCompat.Type.navigationBars())
+        } catch (_: Exception) {}
+    }
+
+    override fun onResume() {
+        super.onResume()
+        hideSystemNavigationBar()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) {
+            hideSystemNavigationBar()
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        hideSystemNavigationBar()
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val granted = ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!granted) {
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+
+        setContent {
+            val vm: FeedLauncherViewModel = viewModel()
+            activeViewModel = vm
+            val state by vm.uiState.collectAsState()
+
+            LaunchedEffect(Unit) {
+                consumeIncomingIntent(intent, vm)
+            }
+
+            val systemDark = isSystemInDarkTheme()
+            val isHomeWallpaperVisible = state.currentTab == MainTab.HOME &&
+                !state.isMenuOpen &&
+                state.openArticle == null &&
+                state.openRecipe == null &&
+                state.openYouTubeEpisode == null &&
+                !state.isFullAudioPlayerOpen
+
+            val isDarkSystemBars = when {
+                isHomeWallpaperVisible -> true
+                state.themeMode == AppThemeMode.AMOLED || state.themeMode == AppThemeMode.DARK -> true
+                state.themeMode == AppThemeMode.LIGHT -> false
+                else -> systemDark
+            }
+
+            LaunchedEffect(isDarkSystemBars) {
+                if (isDarkSystemBars) {
+                    enableEdgeToEdge(
+                        statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+                        navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT)
+                    )
+                } else {
+                    enableEdgeToEdge(
+                        statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+                        navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+                    )
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    window.isStatusBarContrastEnforced = false
+                    window.isNavigationBarContrastEnforced = false
+                }
+                hideSystemNavigationBar()
+            }
+
+            FeedLauncherTheme(themeMode = state.themeMode) {
+                val openArticle = state.openArticle
+                val openRecipe = state.openRecipe
+                val pendingSaveArticle = state.articlePendingBoardSave
+                val openYouTubeEpisode = state.openYouTubeEpisode
+                val isFullAudioPlayerOpen = state.isFullAudioPlayerOpen && state.playbackState.currentEpisode != null
+
+                if (!state.isLoggedIn) {
+                    LoginScreen(
+                        isLoading = state.isLoading,
+                        errorMessage = state.loginError,
+                        onLogin = { url, user, pass -> vm.login(url, user, pass) },
+                        onDemoClick = { vm.startDemoMode() }
+                    )
+                } else {
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        BackHandler(
+                            enabled = !state.isMenuOpen &&
+                                pendingSaveArticle == null &&
+                                openRecipe == null &&
+                                openArticle == null &&
+                                openYouTubeEpisode == null &&
+                                !isFullAudioPlayerOpen
+                        ) {
+                            if (state.currentTab != MainTab.HOME) {
+                                vm.selectTab(MainTab.HOME)
+                            }
+                            // When on Home tab, consume Back silently (launcher behavior)
+                        }
+
+                        MainFeedScreen(
+                            state = state,
+                            onSelectTab = { vm.selectTab(it) },
+                            onOpenMenu = { vm.openMenu() },
+                            onSelectStreamFilter = { id, title -> vm.selectStreamFilter(id, title) },
+                            onToggleUnreadOnly = { vm.toggleUnreadOnly() },
+                            onRefresh = { vm.refreshAll() },
+                            onLoadMore = { vm.loadStream(reset = false) },
+                            onToggleSearch = { vm.toggleSearchVisibility() },
+                            onSearchQueryChange = { vm.updateSearchQuery(it) },
+                            onCycleTheme = { vm.cycleThemeMode() },
+                            onSelectThemeMode = { vm.setThemeMode(it) },
+                            onToggleDefaultFullArticle = { vm.toggleDefaultFullArticle() },
+                            onOpenArticle = { vm.openArticle(it) },
+                            onToggleSave = { vm.toggleSaved(it) },
+                            onToggleRead = { vm.toggleRead(it) },
+                            onShareArticle = { shareArticle(it) },
+                            onAddFeed = { url, category -> vm.addFeed(url, category) },
+                            onCreateCategory = { label, feedIds -> vm.createCategory(label, feedIds) },
+                            onRenameCategory = { cat, newLabel -> vm.renameCategory(cat, newLabel) },
+                            onDeleteCategory = { cat -> vm.deleteCategory(cat) },
+                            onAssignFeedCategory = { sub, label -> vm.assignCategoryToFeed(sub, label) },
+                            onDeleteFeed = { sub -> vm.deleteFeed(sub) },
+                            onMoveSubscription = { id, delta -> vm.moveSubscription(id, delta) },
+                            onMarkAllRead = { vm.markAllAsRead() },
+                            onLogout = { vm.logout() },
+                            onClearStatusMessage = { vm.clearStatusMessage() },
+                            onScrapeRecipe = { vm.scrapeAndSaveRecipe(it) },
+                            onClearRecipeError = { vm.clearRecipeError() },
+                            onOpenRecipe = { vm.openRecipe(it) },
+                            onDeleteRecipe = { vm.deleteRecipe(it) },
+                            onSelectBoardFilter = { vm.selectBoardFilter(it) },
+                            onCreateSavedBoard = { vm.createSavedBoard(it) },
+                            onRenameSavedBoard = { id, name -> vm.renameSavedBoard(id, name) },
+                            onDeleteSavedBoard = { vm.deleteSavedBoard(it) },
+                            onRemoveSavedArticle = { vm.removeFromSaved(it) },
+                            onRestoreBackup = { vm.restoreFromBackup(manual = true) },
+                            onSelectPodcastChannel = { vm.selectPodcastChannelFilter(it) },
+                            onTogglePodcastUnplayedOnly = { vm.togglePodcastUnplayedOnly() },
+                            onSearchPodcasts = { q, isYt -> vm.searchPodcastsByName(q, isYt) },
+                            onClearPodcastSearch = { vm.clearPodcastSearch() },
+                            onAddPodcastFromSearchResult = { vm.addPodcastFromSearchResult(it) },
+                            onAddPodcastUrl = { vm.addPodcastOrYouTubeChannel(it) },
+                            onConnectFeedAsPodcast = { vm.addExistingFeedAsPodcast(it) },
+                            onRemovePodcastChannel = { vm.removePodcastChannel(it) },
+                            onMovePodcastChannel = { id, delta -> vm.movePodcastChannel(id, delta) },
+                            onRefreshPodcasts = { vm.refreshPodcasts() },
+                            onClearPodcastError = { vm.clearPodcastError() },
+                            onPlayPodcastEpisode = { vm.playPodcastEpisode(it) },
+                            onTogglePodcastEpisodePlayed = { vm.togglePodcastEpisodePlayed(it) },
+                            onSharePodcastEpisode = { sharePodcastEpisode(it) },
+                            onOpenExternalUrl = { openInBrowser(it) },
+                            onOpenFullAudioPlayer = { vm.openFullAudioPlayer() },
+                            onToggleAudioPlayPause = { vm.toggleAudioPlayPause() },
+                            onStopAudioPlayback = { vm.stopAudioPlayback() },
+                            onClockSettingsChanged = { vm.onClockOrWallpaperChanged() }
+                        )
+
+
+                        var showMenuAddFeedDialog by remember { mutableStateOf(false) }
+
+                        if (state.isMenuOpen) {
+                            BackHandler { vm.closeMenu() }
+                            ChannelsScreen(
+                                config = state.config,
+                                themeMode = state.themeMode,
+                                defaultFullArticle = state.defaultFullArticle,
+                                categories = state.categories,
+                                subscriptions = state.subscriptions,
+                                onSelectStream = { id, title -> vm.selectStreamFilter(id, title) },
+                                onAddFeedClick = { showMenuAddFeedDialog = true },
+                                onCreateCategory = { label, feedIds -> vm.createCategory(label, feedIds) },
+                                onRenameCategory = { cat, newLabel -> vm.renameCategory(cat, newLabel) },
+                                onDeleteCategory = { cat -> vm.deleteCategory(cat) },
+                                onAssignFeedCategory = { sub, label -> vm.assignCategoryToFeed(sub, label) },
+                                onDeleteFeed = { sub -> vm.deleteFeed(sub) },
+                                onMoveSubscription = { id, delta -> vm.moveSubscription(id, delta) },
+                                onMarkAllRead = { vm.markAllAsRead() },
+                                onSelectThemeMode = { vm.setThemeMode(it) },
+                                onToggleDefaultFullArticle = { vm.toggleDefaultFullArticle() },
+                                webDavConfig = state.webDavConfig,
+                                isWebDavSyncing = state.isWebDavSyncing,
+                                lastWebDavSyncMs = state.lastWebDavSyncMs,
+                                webDavSyncMessage = state.webDavSyncMessage,
+                                onSaveWebDavConfig = { url, user, pass, enabled ->
+                                    vm.saveWebDavConfig(url, user, pass, enabled)
+                                },
+                                onSyncWebDavNow = { vm.syncWithWebDav(manual = true) },
+                                onRestoreBackup = { vm.restoreFromBackup(manual = true) },
+                                onOpenLauncherSettings = { openDefaultLauncherSettings() },
+                                onLogout = {
+                                    vm.closeMenu()
+                                    vm.logout()
+                                },
+                                onBack = { vm.closeMenu() }
+                            )
+                        }
+
+                        if (showMenuAddFeedDialog) {
+                            AddFeedDialog(
+                                categories = state.categories,
+                                customCategories = state.customCategories,
+                                onDismiss = { showMenuAddFeedDialog = false },
+                                onAdd = { url, category ->
+                                    showMenuAddFeedDialog = false
+                                    vm.addFeed(url, category)
+                                }
+                            )
+                        }
+
+                        if (pendingSaveArticle != null) {
+                            SaveToBoardSheet(
+                                article = pendingSaveArticle,
+                                boards = state.savedBoards,
+                                savedEntries = state.savedEntries,
+                                onDismiss = { vm.dismissSaveToBoardPicker() },
+                                onQuickSaveWithoutBoard = { vm.saveArticleQuick(pendingSaveArticle) },
+                                onToggleBoard = { boardId -> vm.toggleArticleInBoard(pendingSaveArticle, boardId) },
+                                onCreateBoardAndAssign = { name -> vm.createSavedBoard(name, autoAssignToPendingArticle = true) },
+                                onRemoveSaved = { vm.removeFromSaved(pendingSaveArticle.id) }
+                            )
+                        }
+
+
+                        if (isFullAudioPlayerOpen) {
+                            val playingEp = state.playbackState.currentEpisode
+                            if (playingEp != null) {
+                                BackHandler { vm.closeFullAudioPlayer() }
+                                FullPodcastPlayerScreen(
+                                    playbackState = state.playbackState,
+                                    isPlayed = state.playedPodcastEpisodeIds.contains(playingEp.id),
+                                    onBack = { vm.closeFullAudioPlayer() },
+                                    onTogglePlayPause = { vm.toggleAudioPlayPause() },
+                                    onSeekTo = { vm.seekAudioTo(it) },
+                                    onSeekBy = { vm.seekAudioBy(it) },
+                                    onCycleSpeed = { vm.cycleAudioSpeed() },
+                                    onTogglePlayed = { vm.togglePodcastEpisodePlayed(playingEp.id) },
+                                    onShare = { sharePodcastEpisode(playingEp) }
+                                )
+                            }
+                        }
+
+                        if (openYouTubeEpisode != null) {
+                            BackHandler { vm.closeYouTubeEpisode() }
+                            YouTubeEpisodePlayerScreen(
+                                episode = openYouTubeEpisode,
+                                isPlayed = state.playedPodcastEpisodeIds.contains(openYouTubeEpisode.id),
+                                onBack = { vm.closeYouTubeEpisode() },
+                                onTogglePlayed = { vm.togglePodcastEpisodePlayed(openYouTubeEpisode.id) },
+                                onShare = { sharePodcastEpisode(openYouTubeEpisode) }
+                            )
+                        }
+
+                        if (openRecipe != null) {
+                            BackHandler { vm.closeRecipe() }
+                            RecipeDetailScreen(
+                                recipe = openRecipe,
+                                onBack = { vm.closeRecipe() },
+                                onToggleIngredient = { idx -> vm.toggleRecipeIngredient(openRecipe.id, idx) },
+                                onClearChecked = { vm.clearCheckedRecipeIngredients(openRecipe.id) },
+                                onShare = { shareRecipe(openRecipe) },
+                                onOpenOriginal = { openInBrowser(openRecipe.sourceUrl) },
+                                onDelete = { vm.deleteRecipe(openRecipe.id) }
+                            )
+                        }
+
+                        if (openArticle != null) {
+                            BackHandler { vm.closeArticle() }
+                            val cachedFullHtml = state.fullHtmlCache[openArticle.id]
+                            ReaderScreen(
+                                article = openArticle,
+                                extractedHtml = cachedFullHtml,
+                                isExtracting = state.isExtractingFullText,
+                                extractError = state.fullTextError,
+                                showFullText = state.showFullText,
+                                onToggleFullText = { vm.toggleFullTextMode() },
+                                onRetryExtract = { vm.fetchFullArticle(openArticle) },
+                                onBack = { vm.closeArticle() },
+                                onToggleSave = { vm.toggleSaved(openArticle) },
+                                onShare = { shareArticle(openArticle) },
+                                onOpenOriginal = { openInBrowser(openArticle.link) }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun shareRecipe(recipe: Recipe) {
+        val text = buildString {
+            append(recipe.title)
+            if (recipe.ingredients.isNotEmpty()) {
+                append(getString(R.string.share_recipe_ingredients_header))
+                recipe.ingredients.forEach { ing ->
+                    if (ing.isSectionHeader) {
+                        append("\n${ing.text}:\n")
+                    } else {
+                        append("- ${ing.text}\n")
+                    }
+                }
+            }
+            if (recipe.sourceUrl.isNotBlank()) {
+                append(getString(R.string.share_recipe_source_prefix))
+                append(recipe.sourceUrl)
+            }
+        }
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, recipe.title)
+            putExtra(Intent.EXTRA_TEXT, text)
+        }
+        startActivity(Intent.createChooser(intent, getString(R.string.share_recipe_chooser)))
+    }
+
+
+    private fun sharePodcastEpisode(episode: PodcastEpisode) {
+        val text = buildString {
+            append(episode.title)
+            if (episode.channelTitle.isNotBlank()) {
+                append(" — ")
+                append(episode.channelTitle)
+            }
+            val url = episode.videoUrl ?: episode.audioUrl.orEmpty()
+            if (url.isNotBlank()) {
+                append("\n")
+                append(url)
+            }
+        }
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, episode.title)
+            putExtra(Intent.EXTRA_TEXT, text)
+        }
+        startActivity(Intent.createChooser(intent, getString(R.string.share_episode_chooser)))
+    }
+
+    private fun shareArticle(article: Article) {
+        val text = buildString {
+            append(article.title)
+            if (article.link.isNotBlank()) {
+                append("\n")
+                append(article.link)
+            }
+        }
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, article.title)
+            putExtra(Intent.EXTRA_TEXT, text)
+        }
+        startActivity(Intent.createChooser(intent, getString(R.string.share_article_chooser)))
+    }
+
+
+    private var activeViewModel: FeedLauncherViewModel? = null
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.hasCategory(Intent.CATEGORY_HOME)) {
+            activeViewModel?.goHome()
+            return
+        }
+        activeViewModel?.let { consumeIncomingIntent(intent, it) }
+    }
+
+    private fun consumeIncomingIntent(intent: Intent?, vm: FeedLauncherViewModel) {
+        if (intent == null) return
+        val incomingText = when (intent.action) {
+            Intent.ACTION_SEND -> {
+                val extraText = intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
+                val extraSubject = intent.getStringExtra(Intent.EXTRA_SUBJECT).orEmpty()
+                if (extraText.isNotBlank() && extraSubject.isNotBlank() && !extraText.contains(extraSubject)) {
+                    "$extraSubject $extraText"
+                } else {
+                    extraText.ifBlank { intent.dataString.orEmpty() }
+                }
+            }
+            Intent.ACTION_VIEW -> intent.dataString.orEmpty()
+            else -> ""
+        }
+        if (incomingText.isNotBlank()) {
+            intent.action = null
+            vm.saveSharedLink(incomingText)
+        }
+    }
+
+    private fun openDefaultLauncherSettings() {
+        try {
+            startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
+        } catch (_: Exception) {
+            try {
+                startActivity(Intent(Settings.ACTION_SETTINGS))
+            } catch (_: Exception) {}
+        }
+    }
+
+    private fun openInBrowser(url: String) {
+        if (url.isBlank()) return
+        try {
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+            startActivity(intent)
+        } catch (_: Exception) {
+            // Ignore malformed URLs
+        }
+    }
+}
