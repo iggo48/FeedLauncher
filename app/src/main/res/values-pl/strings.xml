@@ -236,6 +236,13 @@
     <string name="podcasts_listen_duration">Słuchaj · %1$s</string>
     <string name="podcasts_play_from_start">Od początku</string>
     <string name="podcasts_add_cd">Dodaj podcast lub kanał YouTube</string>
+    <string name="podcasts_nothing_playing">Nic nie jest odtwarzane</string>
+    <string name="podcasts_yt_account_signed_out">Zaloguj się do YouTube, aby zapisywać historię i kontynuować na innych urządzeniach</string>
+    <string name="podcasts_yt_account_signed_in">Zalogowano do YouTube · historia oglądania jest zapisywana</string>
+    <string name="podcasts_yt_sign_in">Zaloguj</string>
+    <string name="podcasts_yt_sign_out">Wyloguj</string>
+    <string name="podcasts_yt_sign_in_title">Logowanie do YouTube</string>
+    <string name="podcasts_yt_sign_in_hint">Zaloguj się kontem Google, aby filmy oglądane tutaj trafiały do Twojej historii YouTube.</string>
     <string name="podcasts_listen">Słuchaj</string>
     <string name="podcasts_mark_unplayed_cd">Oznacz jako nieprzesłuchane</string>
     <string name="podcasts_mark_played_cd">Oznacz jako przesłuchane</string>

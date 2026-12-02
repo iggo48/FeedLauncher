@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -125,6 +126,7 @@ import com.feedlauncher.app.data.PodcastPlaybackState
 import com.feedlauncher.app.data.PodcastSearchResult
 import com.feedlauncher.app.data.PodcastSourceType
 import com.feedlauncher.app.service.PlaybackControllerBridge
+import com.feedlauncher.app.ui.YouTubePlaybackSnapshot
 import com.feedlauncher.app.service.PlaybackForegroundService
 import com.feedlauncher.app.ui.theme.LocalThemeMode
 
@@ -192,6 +194,10 @@ fun PodcastsScreen(
     onClearError: () -> Unit,
     onPlayEpisode: (PodcastEpisode) -> Unit,
     onPlayEpisodeFromStart: (PodcastEpisode) -> Unit = {},
+    nowPlaying: NowPlayingInfo? = null,
+    onOpenNowPlaying: () -> Unit = {},
+    onToggleNowPlaying: () -> Unit = {},
+    onStopNowPlaying: () -> Unit = {},
     onToggleEpisodePlayed: (String) -> Unit,
     onShareEpisode: (PodcastEpisode) -> Unit,
     containerColor: Color = MaterialTheme.colorScheme.background
@@ -203,6 +209,8 @@ fun PodcastsScreen(
     var initialDiscoverTab by remember { mutableIntStateOf(0) }
     var isEditingChannels by remember { mutableStateOf(false) }
     var channelToDelete by remember { mutableStateOf<PodcastChannel?>(null) }
+    var showYouTubeSignIn by remember { mutableStateOf(false) }
+    var youTubeSignedIn by remember { mutableStateOf(isYouTubeSignedIn()) }
 
     val q = searchQuery.trim()
     val filteredEpisodes = remember(episodes, selectedChannelId, unplayedOnly, playedEpisodeIds, q) {
@@ -295,6 +303,25 @@ fun PodcastsScreen(
                             }
                         }
 
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        NowPlayingWidget(
+                            info = nowPlaying,
+                            onOpen = onOpenNowPlaying,
+                            onTogglePlayPause = onToggleNowPlaying,
+                            onStop = onStopNowPlaying
+                        )
+
+                        Spacer(modifier = Modifier.height(4.dp))
+
+                        YouTubeAccountRow(
+                            signedIn = youTubeSignedIn,
+                            onSignIn = { showYouTubeSignIn = true },
+                            onSignOut = {
+                                signOutOfYouTube()
+                                youTubeSignedIn = false
+                            }
+                        )
 
                         if (isAdding) {
                             Spacer(modifier = Modifier.height(10.dp))
@@ -660,6 +687,19 @@ fun PodcastsScreen(
             onConnectFeed = { sub ->
                 showDiscoverDialog = false
                 onConnectExistingFeed(sub)
+            }
+        )
+    }
+
+    if (showYouTubeSignIn) {
+        YouTubeSignInDialog(
+            onDismiss = {
+                showYouTubeSignIn = false
+                youTubeSignedIn = isYouTubeSignedIn()
+            },
+            onSignedIn = {
+                showYouTubeSignIn = false
+                youTubeSignedIn = true
             }
         )
     }
@@ -1527,14 +1567,51 @@ private fun DiscoverAndAddPodcastDialog(
     )
 }
 
+/** What is currently playing: either the podcast audio player or the in-app YouTube/video player. */
+data class NowPlayingInfo(
+    val episode: PodcastEpisode,
+    val isPlaying: Boolean,
+    val isBuffering: Boolean,
+    val positionMs: Long,
+    val durationMs: Long,
+    val errorMessage: String? = null,
+    val isVideo: Boolean = false
+)
+
+fun buildNowPlaying(
+    audio: PodcastPlaybackState,
+    youTubeEpisode: PodcastEpisode?,
+    youTube: YouTubePlaybackSnapshot
+): NowPlayingInfo? {
+    if (youTubeEpisode != null) {
+        return NowPlayingInfo(
+            episode = youTubeEpisode,
+            isPlaying = youTube.isPlaying,
+            isBuffering = false,
+            positionMs = youTube.positionSec * 1000L,
+            durationMs = youTube.durationSec * 1000L,
+            isVideo = true
+        )
+    }
+    val ep = audio.currentEpisode ?: return null
+    return NowPlayingInfo(
+        episode = ep,
+        isPlaying = audio.isPlaying,
+        isBuffering = audio.isBuffering,
+        positionMs = audio.positionMs,
+        durationMs = audio.durationMs,
+        errorMessage = audio.errorMessage
+    )
+}
+
 @Composable
-fun PodcastMiniPlayerBar(
-    playbackState: PodcastPlaybackState,
+fun NowPlayingBar(
+    info: NowPlayingInfo,
     onOpenFullPlayer: () -> Unit,
     onTogglePlayPause: () -> Unit,
     onStop: () -> Unit
 ) {
-    val episode = playbackState.currentEpisode ?: return
+    val episode = info.episode
 
     Surface(
         color = MaterialTheme.colorScheme.surfaceVariant,
@@ -1544,15 +1621,15 @@ fun PodcastMiniPlayerBar(
             .clickable(onClick = onOpenFullPlayer)
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            if (playbackState.durationMs > 0L) {
-                val progress = (playbackState.positionMs.toFloat() / playbackState.durationMs.toFloat()).coerceIn(0f, 1f)
+            if (info.durationMs > 0L) {
+                val progress = (info.positionMs.toFloat() / info.durationMs.toFloat()).coerceIn(0f, 1f)
                 LinearProgressIndicator(
                     progress = { progress },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(2.5.dp)
                 )
-            } else if (playbackState.isBuffering) {
+            } else if (info.isBuffering) {
                 LinearProgressIndicator(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1602,17 +1679,17 @@ fun PodcastMiniPlayerBar(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = if (!playbackState.errorMessage.isNullOrBlank()) {
-                            playbackState.errorMessage
-                        } else if (playbackState.isBuffering) {
+                        text = if (!info.errorMessage.isNullOrBlank()) {
+                            info.errorMessage
+                        } else if (info.isBuffering) {
                             stringResource(R.string.podcasts_buffering)
                         } else {
-                            "${episode.channelTitle} · ${formatDurationMs(playbackState.positionMs)}"
+                            "${episode.channelTitle} · ${formatDurationMs(info.positionMs)}"
                         },
                         fontSize = 11.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        color = if (!playbackState.errorMessage.isNullOrBlank()) {
+                        color = if (!info.errorMessage.isNullOrBlank()) {
                             MaterialTheme.colorScheme.error
                         } else {
                             MaterialTheme.colorScheme.onSurfaceVariant
@@ -1621,15 +1698,15 @@ fun PodcastMiniPlayerBar(
                 }
 
                 IconButton(onClick = onTogglePlayPause) {
-                    if (playbackState.isBuffering) {
+                    if (info.isBuffering) {
                         CircularProgressIndicator(
                             strokeWidth = 2.dp,
                             modifier = Modifier.size(20.dp)
                         )
                     } else {
                         Icon(
-                            imageVector = if (playbackState.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                            contentDescription = if (playbackState.isPlaying) stringResource(R.string.common_pause) else stringResource(R.string.common_play),
+                            imageVector = if (info.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                            contentDescription = if (info.isPlaying) stringResource(R.string.common_pause) else stringResource(R.string.common_play),
                             tint = MaterialTheme.colorScheme.primary
                         )
                     }
@@ -1865,6 +1942,177 @@ private fun PlayerDescription(header: String, text: String) {
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.fillMaxWidth()
     )
+}
+
+/** Now-playing widget shown at the top of the Podcasts tab; same player for podcasts and YouTube. */
+@Composable
+private fun NowPlayingWidget(
+    info: NowPlayingInfo?,
+    onOpen: () -> Unit,
+    onTogglePlayPause: () -> Unit,
+    onStop: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        if (info == null) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Headphones,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = stringResource(R.string.podcasts_nothing_playing),
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        } else {
+            Box(modifier = Modifier.clip(RoundedCornerShape(12.dp))) {
+                NowPlayingBar(
+                    info = info,
+                    onOpenFullPlayer = onOpen,
+                    onTogglePlayPause = onTogglePlayPause,
+                    onStop = onStop
+                )
+            }
+        }
+    }
+}
+
+private fun isYouTubeSignedIn(): Boolean {
+    return try {
+        val cookies = CookieManager.getInstance().getCookie("https://www.youtube.com").orEmpty()
+        cookies.contains("SAPISID=") || cookies.contains("__Secure-3PSID=")
+    } catch (_: Exception) {
+        false
+    }
+}
+
+private fun signOutOfYouTube() {
+    try {
+        val cm = CookieManager.getInstance()
+        cm.removeAllCookies(null)
+        cm.flush()
+    } catch (_: Exception) {}
+}
+
+/** Small row under the widget: YouTube account state (needed so watched videos land in YouTube history). */
+@Composable
+private fun YouTubeAccountRow(
+    signedIn: Boolean,
+    onSignIn: () -> Unit,
+    onSignOut: () -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = Icons.Filled.SmartDisplay,
+            contentDescription = null,
+            tint = if (signedIn) YouTubeAccentRed else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(16.dp)
+        )
+        Spacer(modifier = Modifier.width(6.dp))
+        Text(
+            text = stringResource(
+                if (signedIn) R.string.podcasts_yt_account_signed_in else R.string.podcasts_yt_account_signed_out
+            ),
+            fontSize = 12.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
+        TextButton(
+            onClick = if (signedIn) onSignOut else onSignIn,
+            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+        ) {
+            Text(
+                text = stringResource(if (signedIn) R.string.podcasts_yt_sign_out else R.string.podcasts_yt_sign_in),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+    }
+}
+
+/** Full-screen Google sign-in inside a WebView; the session cookies are shared with the in-app YouTube players. */
+@SuppressLint("SetJavaScriptEnabled")
+@Composable
+private fun YouTubeSignInDialog(onDismiss: () -> Unit, onSignedIn: () -> Unit) {
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = onDismiss,
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            Column(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = onDismiss) {
+                        Icon(
+                            imageVector = Icons.Filled.Close,
+                            contentDescription = stringResource(R.string.common_close)
+                        )
+                    }
+                    Text(
+                        text = stringResource(R.string.podcasts_yt_sign_in_title),
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 16.sp
+                    )
+                }
+                Text(
+                    text = stringResource(R.string.podcasts_yt_sign_in_hint),
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                )
+                AndroidView(
+                    factory = { ctx ->
+                        WebView(ctx).apply {
+                            settings.javaScriptEnabled = true
+                            settings.domStorageEnabled = true
+                            settings.userAgentString = buildCleanMobileUserAgent(ctx)
+                            seedYouTubeConsentCookies(this)
+                            webViewClient = object : WebViewClient() {
+                                override fun onPageFinished(view: WebView?, url: String?) {
+                                    super.onPageFinished(view, url)
+                                    val host = try { android.net.Uri.parse(url).host.orEmpty() } catch (_: Exception) { "" }
+                                    if (host.endsWith("youtube.com") && isYouTubeSignedIn()) {
+                                        CookieManager.getInstance().flush()
+                                        onSignedIn()
+                                    }
+                                }
+                            }
+                            loadUrl("https://accounts.google.com/ServiceLogin?service=youtube&continue=https%3A%2F%2Fm.youtube.com%2F")
+                        }
+                    },
+                    onRelease = { wv ->
+                        try {
+                            wv.stopLoading()
+                            wv.destroy()
+                        } catch (_: Exception) {}
+                    },
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+        }
+    }
 }
 
 @Composable
@@ -2537,6 +2785,9 @@ fun YouTubeEpisodePlayerScreen(
     episode: PodcastEpisode,
     startSeconds: Int = 0,
     onProgress: (positionMs: Long, durationMs: Long) -> Unit = { _, _ -> },
+    visible: Boolean = true,
+    onPlaybackSnapshot: (isPlaying: Boolean, positionSec: Int, durationSec: Int) -> Unit = { _, _, _ -> },
+    onStop: () -> Unit = {},
     isPlayed: Boolean,
     onBack: () -> Unit,
     onTogglePlayed: () -> Unit,
@@ -2614,7 +2865,7 @@ fun YouTubeEpisodePlayerScreen(
                 activeWebView?.evaluateJavascript("if(window.fbSeekBy) window.fbSeekBy(30);", null)
             },
             onStop = {
-                onBack()
+                onStop()
             }
         )
         PlaybackForegroundService.startOrUpdate(
@@ -2646,11 +2897,24 @@ fun YouTubeEpisodePlayerScreen(
         fullscreenCallback = null
     }
 
-    BackHandler(enabled = fullscreenView != null) {
+    BackHandler(enabled = visible && fullscreenView != null) {
         exitFullscreen()
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    // Let the now-playing widget mirror this player's state.
+    LaunchedEffect(isVideoPlaying, lastReportedSeconds, durationSeconds) {
+        onPlaybackSnapshot(isVideoPlaying, lastReportedSeconds, durationSeconds)
+    }
+    LaunchedEffect(visible) {
+        if (!visible) exitFullscreen()
+    }
+
+    // When minimized the player stays composed (so the video keeps playing) but is moved off-screen.
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .then(if (visible) Modifier else Modifier.offset(x = 5000.dp))
+    ) {
         Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
             topBar = {

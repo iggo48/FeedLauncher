@@ -178,6 +178,9 @@ fun MainFeedScreen(
     onOpenFullAudioPlayer: () -> Unit = {},
     onToggleAudioPlayPause: () -> Unit = {},
     onStopAudioPlayback: () -> Unit = {},
+    onShowYouTubePlayer: () -> Unit = {},
+    onToggleYouTubePlayPause: () -> Unit = {},
+    onStopYouTube: () -> Unit = {},
     onClockSettingsChanged: () -> Unit = {}
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
@@ -341,22 +344,29 @@ fun MainFeedScreen(
         label = "homeTopBarVisibility"
     )
 
+    val isYouTubeActive = state.openYouTubeEpisode != null
+    val nowPlaying = buildNowPlaying(state.playbackState, state.openYouTubeEpisode, state.youTubePlayback)
+    val openNowPlaying: () -> Unit = { if (isYouTubeActive) onShowYouTubePlayer() else onOpenFullAudioPlayer() }
+    val toggleNowPlaying: () -> Unit = { if (isYouTubeActive) onToggleYouTubePlayPause() else onToggleAudioPlayPause() }
+    val stopNowPlaying: () -> Unit = { if (isYouTubeActive) onStopYouTube() else onStopAudioPlayback() }
+
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         bottomBar = {
-            if (state.playbackState.currentEpisode != null && !isHomeAppDrawerOpen) {
+            // On the Podcasts tab the same player lives in the widget at the top, so no bottom bar there.
+            if (nowPlaying != null && !isHomeAppDrawerOpen && activeTab != MainTab.PODCASTS) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(MaterialTheme.colorScheme.surface)
                 ) {
-                    PodcastMiniPlayerBar(
-                        playbackState = state.playbackState,
-                        onOpenFullPlayer = onOpenFullAudioPlayer,
-                        onTogglePlayPause = onToggleAudioPlayPause,
-                        onStop = onStopAudioPlayback
+                    NowPlayingBar(
+                        info = nowPlaying,
+                        onOpenFullPlayer = openNowPlaying,
+                        onTogglePlayPause = toggleNowPlaying,
+                        onStop = stopNowPlaying
                     )
                 }
             }
@@ -605,6 +615,10 @@ fun MainFeedScreen(
                             onClearError = onClearPodcastError,
                             onPlayEpisode = onPlayPodcastEpisode,
                             onPlayEpisodeFromStart = onPlayPodcastEpisodeFromStart,
+                            nowPlaying = nowPlaying,
+                            onOpenNowPlaying = openNowPlaying,
+                            onToggleNowPlaying = toggleNowPlaying,
+                            onStopNowPlaying = stopNowPlaying,
                             onToggleEpisodePlayed = onTogglePodcastEpisodePlayed,
                             onShareEpisode = onSharePodcastEpisode,
                             containerColor = Color.Transparent

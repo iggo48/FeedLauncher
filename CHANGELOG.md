@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.0
+- Podcasts: now-playing widget at the top of the tab (replaces the search bar), shared by podcasts and YouTube.
+- YouTube: the video keeps playing when you leave the player screen (minimize to the widget / bottom bar).
+- YouTube: optional Google sign-in so watched videos are saved to your YouTube history.
+
 ## 1.1.0
 - Podcasts: unified YouTube and podcast player UI (shared controls, seek bar, description).
 - Podcasts: YouTube playback now remembers position and marks episodes as played.
