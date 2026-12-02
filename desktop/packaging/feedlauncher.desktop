@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=FeedLauncher
+Comment=FreshRSS reader, podcasts, recipes and saved boards
+Exec=feedlauncher
+Icon=feedlauncher
+Terminal=false
+Categories=Network;News;AudioVideo;

@@ -1,0 +1,48 @@
+# FeedLauncher Desktop (Linux)
+
+The desktop version of FeedLauncher, built with Compose Multiplatform. It reuses the Android app's code
+(`../app/src/main/java`) through a thin compatibility layer in `src/main/kotlin`, so features stay in sync:
+
+- **Home:** clock + wallpapers (no app drawer on desktop)
+- **Feed:** FreshRSS reader (Google Reader API), full-article extraction
+- **Podcasts & YouTube:** channels, episodes, resume, "From start", now-playing widget
+- **Recipes** and **Saved boards**
+- Local SQLite database and optional WebDAV sync (same format as the Android app)
+
+## Requirements
+
+- Java 17+ (`jre17-openjdk` or newer)
+- Optional, for playback: `mpv` (audio and video) and `yt-dlp` (YouTube):
+
+```bash
+sudo pacman -S mpv yt-dlp
+```
+
+Podcasts play through an `mpv` process; YouTube videos open in an `mpv` window and are controlled from the app.
+
+## Run / build
+
+```bash
+cd desktop
+../gradlew run                          # run from source
+../gradlew packageUberJarForCurrentOS   # single jar: build/compose/jars/feedlauncher-linux-x64-<version>.jar
+../gradlew createDistributable          # app folder with bundled runtime: build/compose/binaries/main/app/feedlauncher
+```
+
+Run the jar with `java -jar feedlauncher-linux-x64-<version>.jar`.
+
+On Arch you can build a package from `packaging/arch/PKGBUILD` (`makepkg -si`).
+
+## Data location
+
+`~/.local/share/feedlauncher` (database, settings, wallpaper) and `~/.cache/feedlauncher`.
+
+## Keys
+
+`Esc` works as the Android "Back" button.
+
+## Not included (compared to Android)
+
+- App drawer
+- Google sign-in for YouTube history (YouTube plays via `mpv` / `yt-dlp`, which can use your browser cookies if you configure yt-dlp)
+- Lock-screen / notification media controls

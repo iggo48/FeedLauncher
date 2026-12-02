@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.0
+- New: Linux desktop version (Compose Multiplatform) sharing the Android code: Home clock & wallpapers, Feed, Podcasts & YouTube, Recipes, Saved. No app drawer. See `desktop/README.md`.
+- Android: no functional changes (code split to share it with desktop).
+
 ## 1.2.1
 - Removed the bottom player bar; the now-playing widget lives only in the Podcasts tab.
 - Home: now-playing pill under the date; tapping it opens the Podcasts tab.
