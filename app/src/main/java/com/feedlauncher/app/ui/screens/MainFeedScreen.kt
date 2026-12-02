@@ -171,12 +171,16 @@ fun MainFeedScreen(
     onRefreshPodcasts: () -> Unit = {},
     onClearPodcastError: () -> Unit = {},
     onPlayPodcastEpisode: (PodcastEpisode) -> Unit = {},
+    onPlayPodcastEpisodeFromStart: (PodcastEpisode) -> Unit = {},
     onTogglePodcastEpisodePlayed: (String) -> Unit = {},
     onSharePodcastEpisode: (PodcastEpisode) -> Unit = {},
     onOpenExternalUrl: (String) -> Unit = {},
     onOpenFullAudioPlayer: () -> Unit = {},
     onToggleAudioPlayPause: () -> Unit = {},
     onStopAudioPlayback: () -> Unit = {},
+    onShowYouTubePlayer: () -> Unit = {},
+    onToggleYouTubePlayPause: () -> Unit = {},
+    onStopYouTube: () -> Unit = {},
     onClockSettingsChanged: () -> Unit = {}
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
@@ -340,25 +344,18 @@ fun MainFeedScreen(
         label = "homeTopBarVisibility"
     )
 
+    val isYouTubeActive = state.openYouTubeEpisode != null
+    val nowPlaying = buildNowPlaying(state.playbackState, state.openYouTubeEpisode, state.youTubePlayback)
+    val openNowPlaying: () -> Unit = { if (isYouTubeActive) onShowYouTubePlayer() else onOpenFullAudioPlayer() }
+    val toggleNowPlaying: () -> Unit = { if (isYouTubeActive) onToggleYouTubePlayPause() else onToggleAudioPlayPause() }
+    val stopNowPlaying: () -> Unit = { if (isYouTubeActive) onStopYouTube() else onStopAudioPlayback() }
+
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         bottomBar = {
-            if (state.playbackState.currentEpisode != null && !isHomeAppDrawerOpen) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(MaterialTheme.colorScheme.surface)
-                ) {
-                    PodcastMiniPlayerBar(
-                        playbackState = state.playbackState,
-                        onOpenFullPlayer = onOpenFullAudioPlayer,
-                        onTogglePlayPause = onToggleAudioPlayPause,
-                        onStop = onStopAudioPlayback
-                    )
-                }
-            }
+            // No bottom player bar: playback lives in the Podcasts-tab widget and a pill on Home.
         },
         topBar = {
             val isAmoled = state.themeMode == AppThemeMode.AMOLED
@@ -603,6 +600,11 @@ fun MainFeedScreen(
                             onRefreshPodcasts = onRefreshPodcasts,
                             onClearError = onClearPodcastError,
                             onPlayEpisode = onPlayPodcastEpisode,
+                            onPlayEpisodeFromStart = onPlayPodcastEpisodeFromStart,
+                            nowPlaying = nowPlaying,
+                            onOpenNowPlaying = openNowPlaying,
+                            onToggleNowPlaying = toggleNowPlaying,
+                            onStopNowPlaying = stopNowPlaying,
                             onToggleEpisodePlayed = onTogglePodcastEpisodePlayed,
                             onShareEpisode = onSharePodcastEpisode,
                             containerColor = Color.Transparent
@@ -629,7 +631,10 @@ fun MainFeedScreen(
                         settingsSyncNonce = state.clockSettingsSyncNonce,
                         onClockSettingsChanged = onClockSettingsChanged,
                         onAppDrawerVisibilityChanged = { open -> isHomeAppDrawerOpen = open },
-                        onAmbientPaletteChanged = { pal -> ambientPalette = pal }
+                        onAmbientPaletteChanged = { pal -> ambientPalette = pal },
+                        nowPlayingTitle = nowPlaying?.episode?.title,
+                        isNowPlaying = nowPlaying?.isPlaying == true,
+                        onNowPlayingClick = { onSelectTab(MainTab.PODCASTS) }
                     )
                 }
 

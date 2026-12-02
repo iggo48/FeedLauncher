@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -102,7 +103,7 @@ class MainActivity : ComponentActivity() {
                 !state.isMenuOpen &&
                 state.openArticle == null &&
                 state.openRecipe == null &&
-                state.openYouTubeEpisode == null &&
+                !state.youTubeScreenVisible &&
                 !state.isFullAudioPlayerOpen
 
             val isDarkSystemBars = when {
@@ -135,7 +136,8 @@ class MainActivity : ComponentActivity() {
                 val openArticle = state.openArticle
                 val openRecipe = state.openRecipe
                 val pendingSaveArticle = state.articlePendingBoardSave
-                val openYouTubeEpisode = state.openYouTubeEpisode
+                val activeYouTubeEpisode = state.openYouTubeEpisode
+                val openYouTubeEpisode = activeYouTubeEpisode?.takeIf { state.youTubeScreenVisible }
                 val isFullAudioPlayerOpen = state.isFullAudioPlayerOpen && state.playbackState.currentEpisode != null
 
                 if (!state.isLoggedIn) {
@@ -210,12 +212,16 @@ class MainActivity : ComponentActivity() {
                             onRefreshPodcasts = { vm.refreshPodcasts() },
                             onClearPodcastError = { vm.clearPodcastError() },
                             onPlayPodcastEpisode = { vm.playPodcastEpisode(it) },
+                            onPlayPodcastEpisodeFromStart = { vm.playPodcastEpisode(it, fromStart = true) },
                             onTogglePodcastEpisodePlayed = { vm.togglePodcastEpisodePlayed(it) },
                             onSharePodcastEpisode = { sharePodcastEpisode(it) },
                             onOpenExternalUrl = { openInBrowser(it) },
                             onOpenFullAudioPlayer = { vm.openFullAudioPlayer() },
                             onToggleAudioPlayPause = { vm.toggleAudioPlayPause() },
                             onStopAudioPlayback = { vm.stopAudioPlayback() },
+                            onShowYouTubePlayer = { vm.showYouTubePlayer() },
+                            onToggleYouTubePlayPause = { vm.toggleYouTubePlayPause() },
+                            onStopYouTube = { vm.closeYouTubeEpisode() },
                             onClockSettingsChanged = { vm.onClockOrWallpaperChanged() }
                         )
 
@@ -303,15 +309,23 @@ class MainActivity : ComponentActivity() {
                             }
                         }
 
-                        if (openYouTubeEpisode != null) {
-                            BackHandler { vm.closeYouTubeEpisode() }
-                            YouTubeEpisodePlayerScreen(
-                                episode = openYouTubeEpisode,
-                                isPlayed = state.playedPodcastEpisodeIds.contains(openYouTubeEpisode.id),
-                                onBack = { vm.closeYouTubeEpisode() },
-                                onTogglePlayed = { vm.togglePodcastEpisodePlayed(openYouTubeEpisode.id) },
-                                onShare = { sharePodcastEpisode(openYouTubeEpisode) }
-                            )
+                        if (activeYouTubeEpisode != null) {
+                            // Stays composed while minimized so the video keeps playing; shown full-screen only when visible.
+                            BackHandler(enabled = state.youTubeScreenVisible) { vm.minimizeYouTubePlayer() }
+                            key(state.youTubeSessionNonce) {
+                                YouTubeEpisodePlayerScreen(
+                                    episode = activeYouTubeEpisode,
+                                    startSeconds = state.openYouTubeStartSeconds,
+                                    onProgress = { posMs, durMs -> vm.recordPodcastProgress(activeYouTubeEpisode.id, posMs, durMs) },
+                                    visible = state.youTubeScreenVisible,
+                                    onPlaybackSnapshot = { playing, pos, dur -> vm.onYouTubePlaybackChanged(playing, pos, dur) },
+                                    onStop = { vm.closeYouTubeEpisode() },
+                                    isPlayed = state.playedPodcastEpisodeIds.contains(activeYouTubeEpisode.id),
+                                    onBack = { vm.minimizeYouTubePlayer() },
+                                    onTogglePlayed = { vm.togglePodcastEpisodePlayed(activeYouTubeEpisode.id) },
+                                    onShare = { sharePodcastEpisode(activeYouTubeEpisode) }
+                                )
+                            }
                         }
 
                         if (openRecipe != null) {

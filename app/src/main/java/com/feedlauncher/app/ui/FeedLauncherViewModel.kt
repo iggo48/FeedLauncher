@@ -27,6 +27,7 @@ import com.feedlauncher.app.data.ServerConfig
 import com.feedlauncher.app.data.WebDavConfig
 import com.feedlauncher.app.data.WebDavSyncClient
 import com.feedlauncher.app.util.ArticleExtractor
+import com.feedlauncher.app.service.PlaybackControllerBridge
 import com.feedlauncher.app.util.PodcastAudioPlayer
 import com.feedlauncher.app.util.PodcastParser
 import com.feedlauncher.app.util.RecipeExtractor
@@ -43,6 +44,12 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+
+data class YouTubePlaybackSnapshot(
+    val isPlaying: Boolean = false,
+    val positionSec: Int = 0,
+    val durationSec: Int = 0
+)
 
 data class FeedLauncherUiState(
     val isLoggedIn: Boolean = false,
@@ -93,6 +100,12 @@ data class FeedLauncherUiState(
     val playbackState: PodcastPlaybackState = PodcastPlaybackState(),
     val isFullAudioPlayerOpen: Boolean = false,
     val openYouTubeEpisode: PodcastEpisode? = null,
+    val openYouTubeStartSeconds: Int = 0,
+    /** True while the YouTube player screen is shown; false = minimized (playback continues, widget shown). */
+    val youTubeScreenVisible: Boolean = false,
+    /** Bumped to force a fresh YouTube player session (e.g. "play from start" on the active video). */
+    val youTubeSessionNonce: Int = 0,
+    val youTubePlayback: YouTubePlaybackSnapshot = YouTubePlaybackSnapshot(),
     val podcastSearchResults: List<PodcastSearchResult> = emptyList(),
     val isSearchingPodcasts: Boolean = false,
     val podcastSearchError: String? = null,
@@ -139,14 +152,7 @@ class FeedLauncherViewModel(application: Application) : AndroidViewModel(applica
         context = application,
         scope = viewModelScope,
         onProgressUpdate = { episodeId, positionMs, durationMs ->
-            val nextPositions = _uiState.value.podcastPositionsMs.toMutableMap()
-            nextPositions[episodeId] = positionMs
-            prefs.savePodcastPositions(nextPositions)
-            _uiState.update { it.copy(podcastPositionsMs = nextPositions) }
-            scheduleWebDavSync(delayMs = 15_000L)
-            if (durationMs > 30_000L && positionMs >= durationMs - 15_000L) {
-                markPodcastEpisodePlayedInternal(episodeId, played = true)
-            }
+            recordPodcastProgress(episodeId, positionMs, durationMs)
         },
         onEpisodeCompleted = { episodeId ->
             markPodcastEpisodePlayedInternal(episodeId, played = true)
@@ -476,7 +482,7 @@ class FeedLauncherViewModel(application: Application) : AndroidViewModel(applica
                 isMenuOpen = false,
                 openArticle = null,
                 openRecipe = null,
-                openYouTubeEpisode = null,
+                youTubeScreenVisible = false,
                 isFullAudioPlayerOpen = false,
                 articlePendingBoardSave = null,
                 homePressNonce = it.homePressNonce + 1
@@ -2119,6 +2125,7 @@ class FeedLauncherViewModel(application: Application) : AndroidViewModel(applica
                 podcastEpisodes = updatedEpisodes,
                 selectedPodcastChannelId = if (cur.selectedPodcastChannelId == channelId) null else cur.selectedPodcastChannelId,
                 openYouTubeEpisode = if (cur.openYouTubeEpisode?.channelId == channelId) null else cur.openYouTubeEpisode,
+                youTubeScreenVisible = if (cur.openYouTubeEpisode?.channelId == channelId) false else cur.youTubeScreenVisible,
                 statusMessage = target?.let { str(R.string.vm_podcast_removed_named, it.title) } ?: str(R.string.vm_podcast_removed)
             )
         }
@@ -2183,16 +2190,55 @@ class FeedLauncherViewModel(application: Application) : AndroidViewModel(applica
             .take(300)
     }
 
-    fun playPodcastEpisode(episode: PodcastEpisode) {
+    /** Shared progress sink for both audio and in-app YouTube/video playback. */
+    fun recordPodcastProgress(episodeId: String, positionMs: Long, durationMs: Long) {
+        val nextPositions = _uiState.value.podcastPositionsMs.toMutableMap()
+        nextPositions[episodeId] = positionMs
+        prefs.savePodcastPositions(nextPositions)
+        _uiState.update { it.copy(podcastPositionsMs = nextPositions) }
+        scheduleWebDavSync(delayMs = 15_000L)
+        if (durationMs > 30_000L && positionMs >= durationMs - 15_000L) {
+            markPodcastEpisodePlayedInternal(episodeId, played = true)
+        }
+    }
+
+    fun playPodcastEpisode(episode: PodcastEpisode, fromStart: Boolean = false) {
+        val savedPos = if (fromStart) 0L else (_uiState.value.podcastPositionsMs[episode.id] ?: 0L)
         if (episode.sourceType == PodcastSourceType.YOUTUBE || episode.isVideoEnclosure || episode.audioUrl.isNullOrBlank()) {
             // Pause audio player if switching to YouTube video
             if (_uiState.value.playbackState.isPlaying) {
                 audioPlayer.togglePlayPause()
             }
-            _uiState.update { it.copy(openYouTubeEpisode = episode) }
+            if (fromStart) recordPodcastProgress(episode.id, 0L, 0L)
+            _uiState.update {
+                val sameActive = it.openYouTubeEpisode?.id == episode.id
+                if (sameActive && !fromStart) {
+                    // Already loaded (minimized): just bring the player back.
+                    it.copy(youTubeScreenVisible = true)
+                } else {
+                    it.copy(
+                        openYouTubeEpisode = episode,
+                        openYouTubeStartSeconds = (savedPos / 1000L).toInt(),
+                        youTubeScreenVisible = true,
+                        youTubeSessionNonce = it.youTubeSessionNonce + 1,
+                        youTubePlayback = YouTubePlaybackSnapshot(positionSec = (savedPos / 1000L).toInt())
+                    )
+                }
+            }
             return
         }
-        val savedPos = _uiState.value.podcastPositionsMs[episode.id] ?: 0L
+        // Only one thing plays at a time: starting audio stops any in-app YouTube/video session.
+        if (_uiState.value.openYouTubeEpisode != null) closeYouTubeEpisode()
+        if (fromStart) {
+            val current = _uiState.value.playbackState
+            if (current.currentEpisode?.id == episode.id) {
+                // Already loaded: rewind and make sure it is playing.
+                audioPlayer.seekTo(0L)
+                if (!current.isPlaying) audioPlayer.togglePlayPause()
+                return
+            }
+            recordPodcastProgress(episode.id, 0L, 0L)
+        }
         audioPlayer.playEpisode(episode, startPositionMs = savedPos)
     }
 
@@ -2231,8 +2277,38 @@ class FeedLauncherViewModel(application: Application) : AndroidViewModel(applica
         _uiState.update { it.copy(isFullAudioPlayerOpen = false) }
     }
 
+    /** Stops YouTube playback and removes the player entirely. */
     fun closeYouTubeEpisode() {
-        _uiState.update { it.copy(openYouTubeEpisode = null) }
+        _uiState.update {
+            it.copy(
+                openYouTubeEpisode = null,
+                openYouTubeStartSeconds = 0,
+                youTubeScreenVisible = false,
+                youTubePlayback = YouTubePlaybackSnapshot()
+            )
+        }
+    }
+
+    /** Hides the YouTube player screen but keeps the video playing (shown as the now-playing widget). */
+    fun minimizeYouTubePlayer() {
+        _uiState.update { it.copy(youTubeScreenVisible = false) }
+    }
+
+    fun showYouTubePlayer() {
+        _uiState.update { if (it.openYouTubeEpisode != null) it.copy(youTubeScreenVisible = true) else it }
+    }
+
+    fun toggleYouTubePlayPause() {
+        if (PlaybackControllerBridge.activeOwnerTag?.startsWith("video_player_") == true) {
+            PlaybackControllerBridge.onPlayPause?.invoke()
+        }
+    }
+
+    fun onYouTubePlaybackChanged(isPlaying: Boolean, positionSec: Int, durationSec: Int) {
+        _uiState.update {
+            if (it.openYouTubeEpisode == null) it
+            else it.copy(youTubePlayback = YouTubePlaybackSnapshot(isPlaying, positionSec, durationSec))
+        }
     }
 
     fun togglePodcastEpisodePlayed(episodeId: String) {

@@ -213,7 +213,6 @@
     <string name="podcasts_header_empty_subtitle">Search by name or paste a URL</string>
     <string name="podcasts_header_stats">%1$d channels · %2$d episodes</string>
     <string name="podcasts_refresh_cd">Refresh podcasts</string>
-    <string name="podcasts_search_pill">Search for a podcast or YouTube channel…</string>
     <string name="podcasts_adding_progress">Fetching channel and episodes…</string>
     <string name="podcasts_dismiss_error_cd">Dismiss error</string>
     <string name="podcasts_your_channels">YOUR CHANNELS (%1$d)</string>
@@ -235,6 +234,15 @@
     <string name="podcasts_play_video">Watch video</string>
     <string name="podcasts_resume_left">Resume · %1$s</string>
     <string name="podcasts_listen_duration">Listen · %1$s</string>
+    <string name="podcasts_play_from_start">From start</string>
+    <string name="podcasts_add_cd">Add podcast or YouTube channel</string>
+    <string name="podcasts_nothing_playing">Nothing is playing</string>
+    <string name="podcasts_yt_account_signed_out">Sign in to YouTube to save watch history and continue on other devices</string>
+    <string name="podcasts_yt_account_signed_in">Signed in to YouTube · watch history is saved</string>
+    <string name="podcasts_yt_sign_in">Sign in</string>
+    <string name="podcasts_yt_sign_out">Sign out</string>
+    <string name="podcasts_yt_sign_in_title">Sign in to YouTube</string>
+    <string name="podcasts_yt_sign_in_hint">Sign in with your Google account so videos you watch here appear in your YouTube history.</string>
     <string name="podcasts_listen">Listen</string>
     <string name="podcasts_mark_unplayed_cd">Mark as unplayed</string>
     <string name="podcasts_mark_played_cd">Mark as played</string>
