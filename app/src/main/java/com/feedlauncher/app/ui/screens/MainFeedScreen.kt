@@ -355,21 +355,7 @@ fun MainFeedScreen(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         bottomBar = {
-            // On the Podcasts tab the same player lives in the widget at the top, so no bottom bar there.
-            if (nowPlaying != null && !isHomeAppDrawerOpen && activeTab != MainTab.PODCASTS) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(MaterialTheme.colorScheme.surface)
-                ) {
-                    NowPlayingBar(
-                        info = nowPlaying,
-                        onOpenFullPlayer = openNowPlaying,
-                        onTogglePlayPause = toggleNowPlaying,
-                        onStop = stopNowPlaying
-                    )
-                }
-            }
+            // No bottom player bar: playback lives in the Podcasts-tab widget and a pill on Home.
         },
         topBar = {
             val isAmoled = state.themeMode == AppThemeMode.AMOLED
@@ -645,7 +631,10 @@ fun MainFeedScreen(
                         settingsSyncNonce = state.clockSettingsSyncNonce,
                         onClockSettingsChanged = onClockSettingsChanged,
                         onAppDrawerVisibilityChanged = { open -> isHomeAppDrawerOpen = open },
-                        onAmbientPaletteChanged = { pal -> ambientPalette = pal }
+                        onAmbientPaletteChanged = { pal -> ambientPalette = pal },
+                        nowPlayingTitle = nowPlaying?.episode?.title,
+                        isNowPlaying = nowPlaying?.isPlaying == true,
+                        onNowPlayingClick = { onSelectTab(MainTab.PODCASTS) }
                     )
                 }
 

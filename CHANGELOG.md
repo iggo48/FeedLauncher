@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.1
+- Removed the bottom player bar; the now-playing widget lives only in the Podcasts tab.
+- Home: now-playing pill under the date; tapping it opens the Podcasts tab.
+
 ## 1.2.0
 - Podcasts: now-playing widget at the top of the tab (replaces the search bar), shared by podcasts and YouTube.
 - YouTube: the video keeps playing when you leave the player screen (minimize to the widget / bottom bar).

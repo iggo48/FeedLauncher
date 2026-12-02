@@ -59,6 +59,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Search
@@ -462,7 +464,10 @@ fun ClockTabScreen(
     settingsSyncNonce: Int = 0,
     onClockSettingsChanged: () -> Unit = {},
     onAppDrawerVisibilityChanged: (Boolean) -> Unit = {},
-    onAmbientPaletteChanged: (WallpaperAmbientPalette) -> Unit = {}
+    onAmbientPaletteChanged: (WallpaperAmbientPalette) -> Unit = {},
+    nowPlayingTitle: String? = null,
+    isNowPlaying: Boolean = false,
+    onNowPlayingClick: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
@@ -802,6 +807,47 @@ fun ClockTabScreen(
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium
                     )
+                }
+            }
+
+            // Now-playing pill: shows what is playing; tap jumps to the Podcasts tab
+            if (!nowPlayingTitle.isNullOrBlank()) {
+                Spacer(modifier = Modifier.height(10.dp))
+                Surface(
+                    onClick = onNowPlayingClick,
+                    color = if (isLightClockText) {
+                        Color.Black.copy(alpha = 0.24f)
+                    } else {
+                        Color.White.copy(alpha = 0.42f)
+                    },
+                    shape = RoundedCornerShape(24.dp),
+                    border = BorderStroke(
+                        width = 1.dp,
+                        color = if (isLightClockText) Color.White.copy(alpha = 0.22f) else Color(0xFF7A3E1D).copy(alpha = 0.22f)
+                    ),
+                    modifier = Modifier.padding(horizontal = 32.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = if (isNowPlaying) Icons.Filled.GraphicEq else Icons.Filled.Pause,
+                            contentDescription = null,
+                            tint = primaryClockColor,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = nowPlayingTitle,
+                            color = primaryClockColor,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                    }
                 }
             }
         }
