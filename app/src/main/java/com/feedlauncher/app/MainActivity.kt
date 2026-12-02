@@ -52,12 +52,12 @@ class MainActivity : ComponentActivity() {
         ActivityResultContracts.RequestPermission()
     ) { /* Media notification controls become visible once granted */ }
 
-    private fun hideSystemNavigationBar() {
+    private fun hideSystemNavigationBar() /* hides status + navigation bars */ {
         try {
             val controller = WindowCompat.getInsetsController(window, window.decorView)
             controller.systemBarsBehavior =
                 WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            controller.hide(WindowInsetsCompat.Type.navigationBars())
+            controller.hide(WindowInsetsCompat.Type.systemBars())
         } catch (_: Exception) {}
     }
 
