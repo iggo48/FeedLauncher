@@ -93,6 +93,7 @@ data class FeedLauncherUiState(
     val playbackState: PodcastPlaybackState = PodcastPlaybackState(),
     val isFullAudioPlayerOpen: Boolean = false,
     val openYouTubeEpisode: PodcastEpisode? = null,
+    val openYouTubeStartSeconds: Int = 0,
     val podcastSearchResults: List<PodcastSearchResult> = emptyList(),
     val isSearchingPodcasts: Boolean = false,
     val podcastSearchError: String? = null,
@@ -139,14 +140,7 @@ class FeedLauncherViewModel(application: Application) : AndroidViewModel(applica
         context = application,
         scope = viewModelScope,
         onProgressUpdate = { episodeId, positionMs, durationMs ->
-            val nextPositions = _uiState.value.podcastPositionsMs.toMutableMap()
-            nextPositions[episodeId] = positionMs
-            prefs.savePodcastPositions(nextPositions)
-            _uiState.update { it.copy(podcastPositionsMs = nextPositions) }
-            scheduleWebDavSync(delayMs = 15_000L)
-            if (durationMs > 30_000L && positionMs >= durationMs - 15_000L) {
-                markPodcastEpisodePlayedInternal(episodeId, played = true)
-            }
+            recordPodcastProgress(episodeId, positionMs, durationMs)
         },
         onEpisodeCompleted = { episodeId ->
             markPodcastEpisodePlayedInternal(episodeId, played = true)
@@ -2183,16 +2177,44 @@ class FeedLauncherViewModel(application: Application) : AndroidViewModel(applica
             .take(300)
     }
 
-    fun playPodcastEpisode(episode: PodcastEpisode) {
+    /** Shared progress sink for both audio and in-app YouTube/video playback. */
+    fun recordPodcastProgress(episodeId: String, positionMs: Long, durationMs: Long) {
+        val nextPositions = _uiState.value.podcastPositionsMs.toMutableMap()
+        nextPositions[episodeId] = positionMs
+        prefs.savePodcastPositions(nextPositions)
+        _uiState.update { it.copy(podcastPositionsMs = nextPositions) }
+        scheduleWebDavSync(delayMs = 15_000L)
+        if (durationMs > 30_000L && positionMs >= durationMs - 15_000L) {
+            markPodcastEpisodePlayedInternal(episodeId, played = true)
+        }
+    }
+
+    fun playPodcastEpisode(episode: PodcastEpisode, fromStart: Boolean = false) {
+        val savedPos = if (fromStart) 0L else (_uiState.value.podcastPositionsMs[episode.id] ?: 0L)
         if (episode.sourceType == PodcastSourceType.YOUTUBE || episode.isVideoEnclosure || episode.audioUrl.isNullOrBlank()) {
             // Pause audio player if switching to YouTube video
             if (_uiState.value.playbackState.isPlaying) {
                 audioPlayer.togglePlayPause()
             }
-            _uiState.update { it.copy(openYouTubeEpisode = episode) }
+            if (fromStart) recordPodcastProgress(episode.id, 0L, 0L)
+            _uiState.update {
+                it.copy(
+                    openYouTubeEpisode = episode,
+                    openYouTubeStartSeconds = (savedPos / 1000L).toInt()
+                )
+            }
             return
         }
-        val savedPos = _uiState.value.podcastPositionsMs[episode.id] ?: 0L
+        if (fromStart) {
+            val current = _uiState.value.playbackState
+            if (current.currentEpisode?.id == episode.id) {
+                // Already loaded: rewind and make sure it is playing.
+                audioPlayer.seekTo(0L)
+                if (!current.isPlaying) audioPlayer.togglePlayPause()
+                return
+            }
+            recordPodcastProgress(episode.id, 0L, 0L)
+        }
         audioPlayer.playEpisode(episode, startPositionMs = savedPos)
     }
 
@@ -2232,7 +2254,7 @@ class FeedLauncherViewModel(application: Application) : AndroidViewModel(applica
     }
 
     fun closeYouTubeEpisode() {
-        _uiState.update { it.copy(openYouTubeEpisode = null) }
+        _uiState.update { it.copy(openYouTubeEpisode = null, openYouTubeStartSeconds = 0) }
     }
 
     fun togglePodcastEpisodePlayed(episodeId: String) {

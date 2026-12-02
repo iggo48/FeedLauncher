@@ -210,6 +210,7 @@ class MainActivity : ComponentActivity() {
                             onRefreshPodcasts = { vm.refreshPodcasts() },
                             onClearPodcastError = { vm.clearPodcastError() },
                             onPlayPodcastEpisode = { vm.playPodcastEpisode(it) },
+                            onPlayPodcastEpisodeFromStart = { vm.playPodcastEpisode(it, fromStart = true) },
                             onTogglePodcastEpisodePlayed = { vm.togglePodcastEpisodePlayed(it) },
                             onSharePodcastEpisode = { sharePodcastEpisode(it) },
                             onOpenExternalUrl = { openInBrowser(it) },
@@ -307,6 +308,8 @@ class MainActivity : ComponentActivity() {
                             BackHandler { vm.closeYouTubeEpisode() }
                             YouTubeEpisodePlayerScreen(
                                 episode = openYouTubeEpisode,
+                                startSeconds = state.openYouTubeStartSeconds,
+                                onProgress = { posMs, durMs -> vm.recordPodcastProgress(openYouTubeEpisode.id, posMs, durMs) },
                                 isPlayed = state.playedPodcastEpisodeIds.contains(openYouTubeEpisode.id),
                                 onBack = { vm.closeYouTubeEpisode() },
                                 onTogglePlayed = { vm.togglePodcastEpisodePlayed(openYouTubeEpisode.id) },

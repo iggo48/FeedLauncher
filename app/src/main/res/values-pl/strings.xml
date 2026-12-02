@@ -213,7 +213,6 @@
     <string name="podcasts_header_empty_subtitle">Wyszukaj po nazwie lub dodaj URL</string>
     <string name="podcasts_header_stats">%1$d kanałów · %2$d odcinków</string>
     <string name="podcasts_refresh_cd">Odśwież podcasty</string>
-    <string name="podcasts_search_pill">Wyszukaj podcast lub kanał YouTube po nazwie…</string>
     <string name="podcasts_adding_progress">Pobieranie kanału i listy odcinków…</string>
     <string name="podcasts_dismiss_error_cd">Zamknij błąd</string>
     <string name="podcasts_your_channels">TWOJE KANAŁY (%1$d)</string>
@@ -235,6 +234,8 @@
     <string name="podcasts_play_video">Odtwórz wideo</string>
     <string name="podcasts_resume_left">Wznów · %1$s</string>
     <string name="podcasts_listen_duration">Słuchaj · %1$s</string>
+    <string name="podcasts_play_from_start">Od początku</string>
+    <string name="podcasts_add_cd">Dodaj podcast lub kanał YouTube</string>
     <string name="podcasts_listen">Słuchaj</string>
     <string name="podcasts_mark_unplayed_cd">Oznacz jako nieprzesłuchane</string>
     <string name="podcasts_mark_played_cd">Oznacz jako przesłuchane</string>

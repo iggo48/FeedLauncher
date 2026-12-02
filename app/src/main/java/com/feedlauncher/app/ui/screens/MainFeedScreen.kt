@@ -171,6 +171,7 @@ fun MainFeedScreen(
     onRefreshPodcasts: () -> Unit = {},
     onClearPodcastError: () -> Unit = {},
     onPlayPodcastEpisode: (PodcastEpisode) -> Unit = {},
+    onPlayPodcastEpisodeFromStart: (PodcastEpisode) -> Unit = {},
     onTogglePodcastEpisodePlayed: (String) -> Unit = {},
     onSharePodcastEpisode: (PodcastEpisode) -> Unit = {},
     onOpenExternalUrl: (String) -> Unit = {},
@@ -603,6 +604,7 @@ fun MainFeedScreen(
                             onRefreshPodcasts = onRefreshPodcasts,
                             onClearError = onClearPodcastError,
                             onPlayEpisode = onPlayPodcastEpisode,
+                            onPlayEpisodeFromStart = onPlayPodcastEpisodeFromStart,
                             onToggleEpisodePlayed = onTogglePodcastEpisodePlayed,
                             onShareEpisode = onSharePodcastEpisode,
                             containerColor = Color.Transparent
