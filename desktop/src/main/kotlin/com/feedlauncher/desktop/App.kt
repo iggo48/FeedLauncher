@@ -82,6 +82,10 @@ fun FeedLauncherDesktopApp() {
             val activeYouTubeEpisode = state.openYouTubeEpisode
             val openYouTubeEpisode = activeYouTubeEpisode?.takeIf { state.youTubeScreenVisible }
             val isFullAudioPlayerOpen = state.isFullAudioPlayerOpen && state.playbackState.currentEpisode != null
+        androidx.compose.runtime.SideEffect {
+            com.feedlauncher.app.ui.screens.DesktopVideo.suppressed = state.isMenuOpen || openArticle != null ||
+                openRecipe != null || isFullAudioPlayerOpen || pendingSaveArticle != null
+        }
 
             if (!state.isLoggedIn) {
                 LoginScreen(

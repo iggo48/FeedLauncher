@@ -11,6 +11,7 @@ import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import com.feedlauncher.app.FeedLauncherApplication
 import com.feedlauncher.desktop.platform.BackDispatcher
+import com.feedlauncher.desktop.platform.KeyScroll
 
 fun main() {
     FeedLauncherApplication.appContext = FeedLauncherApplication()
@@ -22,7 +23,9 @@ fun main() {
             state = windowState,
             onPreviewKeyEvent = { e ->
                 // Escape acts as the Android "back" button.
-                e.type == KeyEventType.KeyDown && e.key == Key.Escape && BackDispatcher.dispatch()
+                e.type == KeyEventType.KeyDown && (
+                    (e.key == Key.Escape && BackDispatcher.dispatch()) || KeyScroll.onKey(e.key)
+                )
             }
         ) {
             FeedLauncherDesktopApp()

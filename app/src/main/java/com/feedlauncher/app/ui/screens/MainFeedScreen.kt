@@ -542,142 +542,146 @@ fun MainFeedScreen(
             userScrollEnabled = !isHomeAppDrawerOpen,
             modifier = Modifier.fillMaxSize()
         ) { pageIndex ->
-            when (tabs[pageIndex]) {
-                MainTab.FEED -> {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(MaterialTheme.colorScheme.surface)
-                            .padding(innerPadding)
-                    ) {
-                        UnifiedArticleFeedPage(
-                            articles = displayedArticles,
-                            listState = feedListState,
-                            state = state,
-                            showLoadMore = state.continuation != null,
-                            onSelectStreamFilter = onSelectStreamFilter,
-                            onToggleUnreadOnly = onToggleUnreadOnly,
-                            onRefresh = onRefresh,
-                            onLoadMore = onLoadMore,
-                            onOpenArticle = onOpenArticle,
-                            onToggleSave = onToggleSave,
-                            onToggleRead = onToggleRead,
-                            onShareArticle = onShareArticle
+            androidx.compose.runtime.CompositionLocalProvider(
+                LocalPageActive provides (pagerState.currentPage == pageIndex)
+            ) {
+                when (tabs[pageIndex]) {
+                    MainTab.FEED -> {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(MaterialTheme.colorScheme.surface)
+                                .padding(innerPadding)
+                        ) {
+                            UnifiedArticleFeedPage(
+                                articles = displayedArticles,
+                                listState = feedListState,
+                                state = state,
+                                showLoadMore = state.continuation != null,
+                                onSelectStreamFilter = onSelectStreamFilter,
+                                onToggleUnreadOnly = onToggleUnreadOnly,
+                                onRefresh = onRefresh,
+                                onLoadMore = onLoadMore,
+                                onOpenArticle = onOpenArticle,
+                                onToggleSave = onToggleSave,
+                                onToggleRead = onToggleRead,
+                                onShareArticle = onShareArticle
+                            )
+                        }
+                    }
+
+                    MainTab.PODCASTS -> {
+                        BorderingHomeWallpaperContainer(
+                            edgeColors = ambientPalette.leftEdge,
+                            glowOnRight = true,
+                            innerPadding = innerPadding
+                        ) {
+                            PodcastsScreen(
+                                channels = state.podcastChannels,
+                                episodes = state.podcastEpisodes,
+                                subscriptions = state.subscriptions,
+                                selectedChannelId = state.selectedPodcastChannelId,
+                                unplayedOnly = state.podcastUnplayedOnly,
+                                playedEpisodeIds = state.playedPodcastEpisodeIds,
+                                positionsMs = state.podcastPositionsMs,
+                                playbackState = state.playbackState,
+                                isAdding = state.isAddingPodcast,
+                                isRefreshing = state.isRefreshingPodcasts,
+                                errorMessage = state.podcastError,
+                                searchQuery = state.searchQuery,
+                                podcastSearchResults = state.podcastSearchResults,
+                                isSearchingPodcasts = state.isSearchingPodcasts,
+                                podcastSearchError = state.podcastSearchError,
+                                onSelectChannel = onSelectPodcastChannel,
+                                onToggleUnplayedOnly = onTogglePodcastUnplayedOnly,
+                                onSearchPodcasts = onSearchPodcasts,
+                                onClearPodcastSearch = onClearPodcastSearch,
+                                onAddFromSearchResult = onAddPodcastFromSearchResult,
+                                onAddChannelUrl = onAddPodcastUrl,
+                                onConnectExistingFeed = onConnectFeedAsPodcast,
+                                onRemoveChannel = onRemovePodcastChannel,
+                                onMoveChannel = onMovePodcastChannel,
+                                onRefreshPodcasts = onRefreshPodcasts,
+                                onClearError = onClearPodcastError,
+                                onPlayEpisode = onPlayPodcastEpisode,
+                                onPlayEpisodeFromStart = onPlayPodcastEpisodeFromStart,
+                                nowPlaying = nowPlaying,
+                                onOpenNowPlaying = openNowPlaying,
+                                onToggleNowPlaying = toggleNowPlaying,
+                                onStopNowPlaying = stopNowPlaying,
+                                onToggleEpisodePlayed = onTogglePodcastEpisodePlayed,
+                                onShareEpisode = onSharePodcastEpisode,
+                                containerColor = Color.Transparent
+                            )
+                        }
+                    }
+
+                    MainTab.HOME -> {
+                        ClockTabScreen(
+                            topContentPadding = innerPadding.calculateTopPadding(),
+                            bottomContentPadding = innerPadding.calculateBottomPadding(),
+                            controlsVisible = homeControlsVisible,
+                            homePressNonce = state.homePressNonce,
+                            onToggleControls = {
+                                val next = !homeControlsVisible
+                                homeControlsVisible = next
+                                isHomeTabBarVisible = next
+                            },
+                            onRevealTopBar = {
+                                isHomeTabBarVisible = true
+                                homeBarRevealNonce++
+                            },
+                            onOpenMenu = onOpenMenu,
+                            settingsSyncNonce = state.clockSettingsSyncNonce,
+                            onClockSettingsChanged = onClockSettingsChanged,
+                            onAppDrawerVisibilityChanged = { open -> isHomeAppDrawerOpen = open },
+                            onAmbientPaletteChanged = { pal -> ambientPalette = pal },
+                            nowPlayingTitle = nowPlaying?.episode?.title,
+                            isNowPlaying = nowPlaying?.isPlaying == true,
+                            onNowPlayingClick = { onSelectTab(MainTab.PODCASTS) }
                         )
                     }
-                }
 
-                MainTab.PODCASTS -> {
-                    BorderingHomeWallpaperContainer(
-                        edgeColors = ambientPalette.leftEdge,
-                        glowOnRight = true,
-                        innerPadding = innerPadding
-                    ) {
-                        PodcastsScreen(
-                            channels = state.podcastChannels,
-                            episodes = state.podcastEpisodes,
-                            subscriptions = state.subscriptions,
-                            selectedChannelId = state.selectedPodcastChannelId,
-                            unplayedOnly = state.podcastUnplayedOnly,
-                            playedEpisodeIds = state.playedPodcastEpisodeIds,
-                            positionsMs = state.podcastPositionsMs,
-                            playbackState = state.playbackState,
-                            isAdding = state.isAddingPodcast,
-                            isRefreshing = state.isRefreshingPodcasts,
-                            errorMessage = state.podcastError,
-                            searchQuery = state.searchQuery,
-                            podcastSearchResults = state.podcastSearchResults,
-                            isSearchingPodcasts = state.isSearchingPodcasts,
-                            podcastSearchError = state.podcastSearchError,
-                            onSelectChannel = onSelectPodcastChannel,
-                            onToggleUnplayedOnly = onTogglePodcastUnplayedOnly,
-                            onSearchPodcasts = onSearchPodcasts,
-                            onClearPodcastSearch = onClearPodcastSearch,
-                            onAddFromSearchResult = onAddPodcastFromSearchResult,
-                            onAddChannelUrl = onAddPodcastUrl,
-                            onConnectExistingFeed = onConnectFeedAsPodcast,
-                            onRemoveChannel = onRemovePodcastChannel,
-                            onMoveChannel = onMovePodcastChannel,
-                            onRefreshPodcasts = onRefreshPodcasts,
-                            onClearError = onClearPodcastError,
-                            onPlayEpisode = onPlayPodcastEpisode,
-                            onPlayEpisodeFromStart = onPlayPodcastEpisodeFromStart,
-                            nowPlaying = nowPlaying,
-                            onOpenNowPlaying = openNowPlaying,
-                            onToggleNowPlaying = toggleNowPlaying,
-                            onStopNowPlaying = stopNowPlaying,
-                            onToggleEpisodePlayed = onTogglePodcastEpisodePlayed,
-                            onShareEpisode = onSharePodcastEpisode,
-                            containerColor = Color.Transparent
-                        )
+                    MainTab.RECIPES -> {
+                        BorderingHomeWallpaperContainer(
+                            edgeColors = ambientPalette.rightEdge,
+                            glowOnRight = false,
+                            innerPadding = innerPadding
+                        ) {
+                            RecipesScreen(
+                                recipes = state.recipes,
+                                isScraping = state.isScrapingRecipe,
+                                scrapeError = state.recipeError,
+                                onScrapeUrl = onScrapeRecipe,
+                                onClearError = onClearRecipeError,
+                                onOpenRecipe = onOpenRecipe,
+                                onDeleteRecipe = onDeleteRecipe,
+                                containerColor = Color.Transparent
+                            )
+                        }
                     }
-                }
 
-                MainTab.HOME -> {
-                    ClockTabScreen(
-                        topContentPadding = innerPadding.calculateTopPadding(),
-                        bottomContentPadding = innerPadding.calculateBottomPadding(),
-                        controlsVisible = homeControlsVisible,
-                        homePressNonce = state.homePressNonce,
-                        onToggleControls = {
-                            val next = !homeControlsVisible
-                            homeControlsVisible = next
-                            isHomeTabBarVisible = next
-                        },
-                        onRevealTopBar = {
-                            isHomeTabBarVisible = true
-                            homeBarRevealNonce++
-                        },
-                        onOpenMenu = onOpenMenu,
-                        settingsSyncNonce = state.clockSettingsSyncNonce,
-                        onClockSettingsChanged = onClockSettingsChanged,
-                        onAppDrawerVisibilityChanged = { open -> isHomeAppDrawerOpen = open },
-                        onAmbientPaletteChanged = { pal -> ambientPalette = pal },
-                        nowPlayingTitle = nowPlaying?.episode?.title,
-                        isNowPlaying = nowPlaying?.isPlaying == true,
-                        onNowPlayingClick = { onSelectTab(MainTab.PODCASTS) }
-                    )
-                }
-
-                MainTab.RECIPES -> {
-                    BorderingHomeWallpaperContainer(
-                        edgeColors = ambientPalette.rightEdge,
-                        glowOnRight = false,
-                        innerPadding = innerPadding
-                    ) {
-                        RecipesScreen(
-                            recipes = state.recipes,
-                            isScraping = state.isScrapingRecipe,
-                            scrapeError = state.recipeError,
-                            onScrapeUrl = onScrapeRecipe,
-                            onClearError = onClearRecipeError,
-                            onOpenRecipe = onOpenRecipe,
-                            onDeleteRecipe = onDeleteRecipe,
-                            containerColor = Color.Transparent
-                        )
-                    }
-                }
-
-                MainTab.SAVED -> {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(MaterialTheme.colorScheme.surface)
-                            .padding(innerPadding)
-                    ) {
-                        SavedBoardsScreen(
-                            boards = state.savedBoards,
-                            savedEntries = state.savedEntries,
-                            selectedBoardFilter = state.selectedBoardFilter,
-                            searchQuery = state.searchQuery,
-                            onSelectBoardFilter = onSelectBoardFilter,
-                            onCreateBoard = onCreateSavedBoard,
-                            onRenameBoard = onRenameSavedBoard,
-                            onDeleteBoard = onDeleteSavedBoard,
-                            onOpenArticle = onOpenArticle,
-                            onEditArticleBoards = onToggleSave,
-                            onRemoveSaved = onRemoveSavedArticle
-                        )
+                    MainTab.SAVED -> {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(MaterialTheme.colorScheme.surface)
+                                .padding(innerPadding)
+                        ) {
+                            SavedBoardsScreen(
+                                boards = state.savedBoards,
+                                savedEntries = state.savedEntries,
+                                selectedBoardFilter = state.selectedBoardFilter,
+                                searchQuery = state.searchQuery,
+                                onSelectBoardFilter = onSelectBoardFilter,
+                                onCreateBoard = onCreateSavedBoard,
+                                onRenameBoard = onRenameSavedBoard,
+                                onDeleteBoard = onDeleteSavedBoard,
+                                onOpenArticle = onOpenArticle,
+                                onEditArticleBoards = onToggleSave,
+                                onRemoveSaved = onRemoveSavedArticle
+                            )
+                        }
                     }
                 }
             }

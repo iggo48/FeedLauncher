@@ -269,7 +269,7 @@ fun SavedBoardsScreen(
                     }
                 }
             } else {
-                LazyColumn(
+                ScrollableLazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -341,7 +341,7 @@ fun SavedBoardsScreen(
         } else {
             // Pinterest-style 2-column Staggered Masonry Grid of Pins
             val activeBoard = boards.find { it.id == selectedBoardFilter }
-            LazyVerticalStaggeredGrid(
+            ScrollableStaggeredGrid(
                 columns = StaggeredGridCells.Fixed(2),
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(10.dp),

@@ -93,7 +93,7 @@ class PodcastAudioPlayer(
             cmd += listOf("--no-video", "--force-window=no", "--ytdl-format=bestaudio/best")
         } else if (video && videoWindowId != 0L) {
             // video embedded into the app window (X11 window id of an AWT canvas)
-            cmd += listOf("--wid=$videoWindowId", "--force-window=yes", "--keep-open=no", "--osc=no",
+            cmd += listOf("--wid=$videoWindowId", "--gpu-context=x11egl", "--force-window=yes", "--keep-open=no", "--osc=no",
                 "--input-default-bindings=no", "--input-vo-keyboard=no", "--no-input-cursor", "--cursor-autohide=no",
                 "--ytdl-format=bestvideo[height<=1080]+bestaudio/best")
         } else if (video) {

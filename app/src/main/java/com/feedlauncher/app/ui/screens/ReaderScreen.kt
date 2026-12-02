@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -312,230 +313,238 @@ fun ReaderScreen(
         }
     ) { innerPadding ->
         SelectionContainer {
-            Column(
-                modifier = Modifier
+            val readerScrollState = rememberScrollState()
+            Box(modifier = Modifier
                     .fillMaxSize()
-                    .padding(innerPadding)
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 18.dp, vertical = 16.dp)
-            ) {
-                Text(
-                    text = article.title,
-                    fontSize = 23.sp,
-                    lineHeight = 30.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    SourceAvatar(
-                        title = article.sourceTitle,
-                        iconUrl = article.sourceIconUrl,
-                        domain = article.domain,
-                        sizeDp = 32
-                    )
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Column {
-                        Text(
-                            text = buildString {
-                                append(article.sourceTitle)
-                                if (!article.author.isNullOrBlank() && article.author != article.sourceTitle) {
-                                    append(" · ")
-                                    append(article.author)
-                                }
-                            },
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = formatRelativeTimePl(article.publishedSeconds),
-                            fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-
-                // Status banner when extracting full article from web page
-                if (isExtracting) {
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f))
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        CircularProgressIndicator(
-                            strokeWidth = 2.dp,
-                            modifier = Modifier.size(18.dp),
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Text(
-                            text = stringResource(R.string.reader_extracting),
-                            fontSize = 13.sp,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                } else if (!extractError.isNullOrBlank() && extractedHtml.isNullOrBlank()) {
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f))
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = extractError,
-                            fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.weight(1f)
-                        )
-                        TextButton(onClick = onRetryExtract) {
-                            Icon(
-                                imageVector = Icons.Filled.Refresh,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(stringResource(R.string.common_retry), fontSize = 12.sp)
-                        }
-                    }
-                }
-
-                if (!ytVideoId.isNullOrBlank()) {
-                    Spacer(modifier = Modifier.height(16.dp))
-                    InAppYouTubePlayerBox(
-                        videoId = ytVideoId,
-                        useMobileFallback = useYtMobileInReader,
-                        startSeconds = readerYtResumeSec,
-                        onTimeUpdate = { sec -> readerYtLastSec = sec },
-                        onEmbedRestrictedError = { _ ->
-                            readerYtResumeSec = readerYtLastSec
-                            useYtMobileInReader = true
-                        },
-                        onPlayStateChanged = { playing -> readerYtPlaying = playing },
-                        onWebViewReady = { wv -> readerYtWebView = wv },
-                        onEnterFullscreen = { v, cb ->
-                            readerFsView = v
-                            readerFsCb = cb
-                        },
-                        onExitFullscreen = exitReaderFullscreen,
-                        modifier = (if (useYtMobileInReader) Modifier.height(380.dp) else Modifier)
-                            .clip(RoundedCornerShape(12.dp))
-                    )
-                } else if (!article.imageUrl.isNullOrBlank()) {
-                    Spacer(modifier = Modifier.height(16.dp))
-                    AsyncImage(
-                        model = article.imageUrl,
-                        contentDescription = article.title,
-                        contentScale = ContentScale.FillWidth,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant)
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(18.dp))
-
-                if (blocks.isEmpty()) {
+                    .padding(innerPadding)) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(readerScrollState)
+                        .padding(horizontal = 18.dp, vertical = 16.dp)
+                ) {
                     Text(
-                        text = article.snippet.ifBlank { stringResource(R.string.reader_no_content_fallback) },
-                        fontSize = 16.sp,
-                        lineHeight = 25.sp,
+                        text = article.title,
+                        fontSize = 23.sp,
+                        lineHeight = 30.sp,
+                        fontWeight = FontWeight.ExtraBold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
-                } else {
-                    blocks.forEach { block ->
-                        when (block) {
-                            is ReaderBlock.Heading -> {
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Text(
-                                    text = block.text,
-                                    fontSize = 19.sp,
-                                    lineHeight = 26.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface
+    
+                    Spacer(modifier = Modifier.height(10.dp))
+    
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        SourceAvatar(
+                            title = article.sourceTitle,
+                            iconUrl = article.sourceIconUrl,
+                            domain = article.domain,
+                            sizeDp = 32
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Column {
+                            Text(
+                                text = buildString {
+                                    append(article.sourceTitle)
+                                    if (!article.author.isNullOrBlank() && article.author != article.sourceTitle) {
+                                        append(" · ")
+                                        append(article.author)
+                                    }
+                                },
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = formatRelativeTimePl(article.publishedSeconds),
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+    
+                    // Status banner when extracting full article from web page
+                    if (isExtracting) {
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f))
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            CircularProgressIndicator(
+                                strokeWidth = 2.dp,
+                                modifier = Modifier.size(18.dp),
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Text(
+                                text = stringResource(R.string.reader_extracting),
+                                fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    } else if (!extractError.isNullOrBlank() && extractedHtml.isNullOrBlank()) {
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f))
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = extractError,
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f)
+                            )
+                            TextButton(onClick = onRetryExtract) {
+                                Icon(
+                                    imageVector = Icons.Filled.Refresh,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
                                 )
-                                Spacer(modifier = Modifier.height(8.dp))
-                            }
-                            is ReaderBlock.Paragraph -> {
-                                Text(
-                                    text = block.text,
-                                    fontSize = 16.sp,
-                                    lineHeight = 25.sp,
-                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.92f)
-                                )
-                                Spacer(modifier = Modifier.height(12.dp))
-                            }
-                            is ReaderBlock.Quote -> {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(vertical = 8.dp)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
-                                        .padding(12.dp)
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .width(4.dp)
-                                            .height(40.dp)
-                                            .background(MaterialTheme.colorScheme.primary)
-                                    )
-                                    Spacer(modifier = Modifier.width(12.dp))
-                                    Text(
-                                        text = block.text,
-                                        fontSize = 15.sp,
-                                        lineHeight = 23.sp,
-                                        fontStyle = FontStyle.Italic,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                }
-                                Spacer(modifier = Modifier.height(8.dp))
-                            }
-                            is ReaderBlock.Image -> {
-                                AsyncImage(
-                                    model = block.url,
-                                    contentDescription = block.caption,
-                                    contentScale = ContentScale.FillWidth,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(MaterialTheme.colorScheme.surfaceVariant)
-                                )
-                                Spacer(modifier = Modifier.height(12.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(stringResource(R.string.common_retry), fontSize = 12.sp)
                             }
                         }
                     }
-                }
-
-                // Bottom action button when still viewing short RSS snippet
-                if (!isShowingFull && !isExtracting && article.link.isNotBlank()) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    OutlinedButton(
-                        onClick = onRetryExtract,
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(10.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.Article,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
+    
+                    if (!ytVideoId.isNullOrBlank()) {
+                        Spacer(modifier = Modifier.height(16.dp))
+                        InAppYouTubePlayerBox(
+                            videoId = ytVideoId,
+                            useMobileFallback = useYtMobileInReader,
+                            startSeconds = readerYtResumeSec,
+                            onTimeUpdate = { sec -> readerYtLastSec = sec },
+                            onEmbedRestrictedError = { _ ->
+                                readerYtResumeSec = readerYtLastSec
+                                useYtMobileInReader = true
+                            },
+                            onPlayStateChanged = { playing -> readerYtPlaying = playing },
+                            onWebViewReady = { wv -> readerYtWebView = wv },
+                            onEnterFullscreen = { v, cb ->
+                                readerFsView = v
+                                readerFsCb = cb
+                            },
+                            onExitFullscreen = exitReaderFullscreen,
+                            modifier = (if (useYtMobileInReader) Modifier.height(380.dp) else Modifier)
+                                .clip(RoundedCornerShape(12.dp))
                         )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(stringResource(R.string.reader_fetch_full_button), fontWeight = FontWeight.SemiBold)
+                    } else if (!article.imageUrl.isNullOrBlank()) {
+                        Spacer(modifier = Modifier.height(16.dp))
+                        AsyncImage(
+                            model = article.imageUrl,
+                            contentDescription = article.title,
+                            contentScale = ContentScale.FillWidth,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(MaterialTheme.colorScheme.surfaceVariant)
+                        )
                     }
+    
+                    Spacer(modifier = Modifier.height(18.dp))
+    
+                    if (blocks.isEmpty()) {
+                        Text(
+                            text = article.snippet.ifBlank { stringResource(R.string.reader_no_content_fallback) },
+                            fontSize = 16.sp,
+                            lineHeight = 25.sp,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    } else {
+                        blocks.forEach { block ->
+                            when (block) {
+                                is ReaderBlock.Heading -> {
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    Text(
+                                        text = block.text,
+                                        fontSize = 19.sp,
+                                        lineHeight = 26.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                }
+                                is ReaderBlock.Paragraph -> {
+                                    Text(
+                                        text = block.text,
+                                        fontSize = 16.sp,
+                                        lineHeight = 25.sp,
+                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.92f)
+                                    )
+                                    Spacer(modifier = Modifier.height(12.dp))
+                                }
+                                is ReaderBlock.Quote -> {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(vertical = 8.dp)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+                                            .padding(12.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .width(4.dp)
+                                                .height(40.dp)
+                                                .background(MaterialTheme.colorScheme.primary)
+                                        )
+                                        Spacer(modifier = Modifier.width(12.dp))
+                                        Text(
+                                            text = block.text,
+                                            fontSize = 15.sp,
+                                            lineHeight = 23.sp,
+                                            fontStyle = FontStyle.Italic,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                }
+                                is ReaderBlock.Image -> {
+                                    AsyncImage(
+                                        model = block.url,
+                                        contentDescription = block.caption,
+                                        contentScale = ContentScale.FillWidth,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                                    )
+                                    Spacer(modifier = Modifier.height(12.dp))
+                                }
+                            }
+                        }
+                    }
+    
+                    // Bottom action button when still viewing short RSS snippet
+                    if (!isShowingFull && !isExtracting && article.link.isNotBlank()) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        OutlinedButton(
+                            onClick = onRetryExtract,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.Article,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(stringResource(R.string.reader_fetch_full_button), fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+    
+                    Spacer(modifier = Modifier.height(24.dp))
                 }
-
-                Spacer(modifier = Modifier.height(24.dp))
+                PlatformVerticalScrollbar(
+                    state = readerScrollState,
+                    modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight().padding(end = 2.dp)
+                )
             }
         }
     }

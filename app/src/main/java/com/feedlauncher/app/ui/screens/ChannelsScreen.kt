@@ -175,7 +175,7 @@ fun ChannelsScreen(
             }
         }
 
-        LazyColumn(
+        ScrollableLazyColumn(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f),

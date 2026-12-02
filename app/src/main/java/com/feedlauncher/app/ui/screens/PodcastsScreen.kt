@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -198,7 +199,7 @@ fun PodcastsScreen(
             .fillMaxSize()
             .background(containerColor)
     ) {
-        LazyColumn(
+        ScrollableLazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -1936,7 +1937,11 @@ private fun NowPlayingWidget(
                 )
             }
         } else {
-            Box(modifier = Modifier.clip(RoundedCornerShape(12.dp))) {
+            Column(modifier = Modifier.clip(RoundedCornerShape(12.dp))) {
+                if (info.isVideo && PlatformVideoSurfaceSupported) {
+                    // Desktop: the video plays right here, inside the widget.
+                    PlatformVideoSurface(modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f))
+                }
                 NowPlayingBar(
                     info = info,
                     onOpenFullPlayer = onOpen,
@@ -2016,72 +2021,80 @@ fun FullPodcastPlayerScreen(
             )
         }
     ) { innerPadding ->
-        Column(
-            modifier = Modifier
+        val podcastScrollState = rememberScrollState()
+        Box(modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .navigationBarsPadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 18.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Box(
+                .navigationBarsPadding()) {
+            Column(
                 modifier = Modifier
-                    .fillMaxWidth(0.75f)
-                    .aspectRatio(1f)
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
-                contentAlignment = Alignment.Center
+                    .fillMaxSize()
+                    .verticalScroll(podcastScrollState)
+                    .padding(horizontal = 24.dp, vertical = 18.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                if (!episode.imageUrl.isNullOrBlank()) {
-                    AsyncImage(
-                        model = episode.imageUrl,
-                        contentDescription = episode.title,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                } else {
-                    Icon(
-                        imageVector = Icons.Filled.Headphones,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(72.dp)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(0.75f)
+                        .aspectRatio(1f)
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (!episode.imageUrl.isNullOrBlank()) {
+                        AsyncImage(
+                            model = episode.imageUrl,
+                            contentDescription = episode.title,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Filled.Headphones,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(72.dp)
+                        )
+                    }
+                }
+    
+                Spacer(modifier = Modifier.height(22.dp))
+    
+                PlayerTitleBlock(episode = episode, centered = true)
+    
+                if (!playbackState.errorMessage.isNullOrBlank()) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = playbackState.errorMessage,
+                        color = MaterialTheme.colorScheme.error,
+                        fontSize = 13.sp,
+                        textAlign = TextAlign.Center
                     )
                 }
-            }
-
-            Spacer(modifier = Modifier.height(22.dp))
-
-            PlayerTitleBlock(episode = episode, centered = true)
-
-            if (!playbackState.errorMessage.isNullOrBlank()) {
-                Spacer(modifier = Modifier.height(10.dp))
-                Text(
-                    text = playbackState.errorMessage,
-                    color = MaterialTheme.colorScheme.error,
-                    fontSize = 13.sp,
-                    textAlign = TextAlign.Center
+    
+                Spacer(modifier = Modifier.height(18.dp))
+    
+                PlayerTransportControls(
+                    resetKey = episode.id,
+                    positionMs = playbackState.positionMs,
+                    durationMs = playbackState.durationMs,
+                    isPlaying = playbackState.isPlaying,
+                    isBuffering = playbackState.isBuffering,
+                    playbackSpeed = playbackState.playbackSpeed,
+                    onTogglePlayPause = onTogglePlayPause,
+                    onSeekTo = onSeekTo,
+                    onSeekBy = onSeekBy,
+                    onCycleSpeed = onCycleSpeed
+                )
+    
+                PlayerDescription(
+                    header = stringResource(R.string.podcasts_episode_desc),
+                    text = episode.description
                 )
             }
-
-            Spacer(modifier = Modifier.height(18.dp))
-
-            PlayerTransportControls(
-                resetKey = episode.id,
-                positionMs = playbackState.positionMs,
-                durationMs = playbackState.durationMs,
-                isPlaying = playbackState.isPlaying,
-                isBuffering = playbackState.isBuffering,
-                playbackSpeed = playbackState.playbackSpeed,
-                onTogglePlayPause = onTogglePlayPause,
-                onSeekTo = onSeekTo,
-                onSeekBy = onSeekBy,
-                onCycleSpeed = onCycleSpeed
-            )
-
-            PlayerDescription(
-                header = stringResource(R.string.podcasts_episode_desc),
-                text = episode.description
+            PlatformVerticalScrollbar(
+                state = podcastScrollState,
+                modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight().padding(end = 2.dp)
             )
         }
     }

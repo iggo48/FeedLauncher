@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.2
+- Desktop: YouTube video plays inside the now-playing widget on the Podcasts tab (no separate window, no separate player screen); other tabs keep the audio going.
+- Desktop: scrollbars on all long lists and screens (Feed, Podcasts, Recipes, Saved, Settings menu, Reader, recipe and player pages).
+- Desktop: scroll with Up / Down / Page Up / Page Down.
+
 ## 1.3.1
 - Desktop: scrollbar in the Feed list.
 - Desktop: YouTube video now plays inside the app window (mpv embedded) instead of a separate window; minimizing keeps the audio playing.
