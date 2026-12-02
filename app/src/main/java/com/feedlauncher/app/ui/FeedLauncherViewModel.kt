@@ -6,6 +6,8 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.feedlauncher.app.data.AppThemeMode
+import com.feedlauncher.app.data.TabBarPosition
+import com.feedlauncher.app.data.TabBarVisibility
 import com.feedlauncher.app.data.Article
 import com.feedlauncher.app.data.DemoData
 import com.feedlauncher.app.data.BackupManager
@@ -55,6 +57,9 @@ data class FeedLauncherUiState(
     val isLoggedIn: Boolean = false,
     val config: ServerConfig? = null,
     val themeMode: AppThemeMode = AppThemeMode.AMOLED,
+    val tabBarPosition: TabBarPosition = TabBarPosition.TOP,
+    val tabBarVisibility: TabBarVisibility = TabBarVisibility.AUTO,
+    val youtubeEnabled: Boolean = true,
     val isLoading: Boolean = false,
     val isRefreshing: Boolean = false,
     val isLoadingMore: Boolean = false,
@@ -131,6 +136,9 @@ class FeedLauncherViewModel(application: Application) : AndroidViewModel(applica
     private val _uiState = MutableStateFlow(
         FeedLauncherUiState(
             themeMode = prefs.getThemeMode(),
+            tabBarPosition = prefs.getTabBarPosition(),
+            tabBarVisibility = prefs.getTabBarVisibility(),
+            youtubeEnabled = prefs.isYoutubeEnabled(),
             savedIds = prefs.getSavedIds(),
             defaultFullArticle = prefs.isDefaultFullArticle(),
             showFullText = prefs.isDefaultFullArticle(),
@@ -213,6 +221,34 @@ class FeedLauncherViewModel(application: Application) : AndroidViewModel(applica
         prefs.setThemeMode(mode)
         _uiState.update { it.copy(themeMode = mode) }
         scheduleWebDavSync()
+    }
+
+    fun setTabBarPosition(value: TabBarPosition) {
+        prefs.setTabBarPosition(value)
+        _uiState.update { it.copy(tabBarPosition = value) }
+    }
+
+    fun setTabBarVisibility(value: TabBarVisibility) {
+        prefs.setTabBarVisibility(value)
+        _uiState.update { it.copy(tabBarVisibility = value) }
+    }
+
+    fun setYoutubeEnabled(value: Boolean) {
+        prefs.setYoutubeEnabled(value)
+        _uiState.update {
+            // turning YouTube off also stops any running video
+            if (!value && it.openYouTubeEpisode != null) {
+                it.copy(
+                    youtubeEnabled = false,
+                    openYouTubeEpisode = null,
+                    openYouTubeStartSeconds = 0,
+                    youTubeScreenVisible = false,
+                    youTubePlayback = YouTubePlaybackSnapshot()
+                )
+            } else {
+                it.copy(youtubeEnabled = value)
+            }
+        }
     }
 
     fun toggleDefaultFullArticle() {
@@ -452,6 +488,9 @@ class FeedLauncherViewModel(application: Application) : AndroidViewModel(applica
         _uiState.update {
             FeedLauncherUiState(
                 themeMode = it.themeMode,
+                tabBarPosition = it.tabBarPosition,
+                tabBarVisibility = it.tabBarVisibility,
+                youtubeEnabled = it.youtubeEnabled,
                 savedIds = it.savedIds,
                 recipes = it.recipes,
                 savedBoards = it.savedBoards,

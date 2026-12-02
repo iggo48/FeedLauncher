@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -107,6 +108,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.feedlauncher.app.data.AppThemeMode
+import com.feedlauncher.app.data.TabBarPosition
+import com.feedlauncher.app.data.TabBarVisibility
 import com.feedlauncher.app.data.Article
 import com.feedlauncher.app.data.FeedCategory
 import com.feedlauncher.app.data.FeedSubscription
@@ -335,6 +338,8 @@ fun MainFeedScreen(
 
     val shouldShowTopBar = when {
         isHomeAppDrawerOpen -> false
+        state.tabBarVisibility == TabBarVisibility.NEVER -> false
+        state.tabBarVisibility == TabBarVisibility.ALWAYS -> true
         activeTab != MainTab.HOME -> true
         pagerState.isScrollInProgress || homeProgress < 0.98f -> true
         else -> isHomeTabBarVisible || homeControlsVisible
@@ -351,12 +356,135 @@ fun MainFeedScreen(
     val toggleNowPlaying: () -> Unit = { if (isYouTubeActive) onToggleYouTubePlayPause() else onToggleAudioPlayPause() }
     val stopNowPlaying: () -> Unit = { if (isYouTubeActive) onStopYouTube() else onStopAudioPlayback() }
 
+    val tabPosition = state.tabBarPosition
+
+    // The five primary tabs, shared by the top / bottom bars and the side rails.
+    @Composable
+    fun NavTabItems(itemModifier: Modifier) {
+                        FbTabItem(
+                            selected = activeTab == MainTab.FEED,
+                            selectedIcon = Icons.Filled.RssFeed,
+                            unselectedIcon = Icons.Filled.RssFeed,
+                            contentDescription = stringResource(R.string.tab_rss),
+                            wallpaperBlend = homeProgress,
+                            onClick = {
+                                if (!shouldShowTopBar) return@FbTabItem
+                                if (activeTab == MainTab.FEED) {
+                                    coroutineScope.launch { feedListState.animateScrollToItem(0) }
+                                } else {
+                                    onSelectTab(MainTab.FEED)
+                                    coroutineScope.launch {
+                                        pagerState.animateScrollToPage(tabs.indexOf(MainTab.FEED))
+                                    }
+                                }
+                            },
+                            modifier = itemModifier
+                        )
+                        FbTabItem(
+                            selected = activeTab == MainTab.PODCASTS,
+                            selectedIcon = Icons.Filled.Headphones,
+                            unselectedIcon = Icons.Outlined.Headphones,
+                            contentDescription = stringResource(R.string.tab_podcasts),
+                            wallpaperBlend = homeProgress,
+                            onClick = {
+                                if (!shouldShowTopBar) return@FbTabItem
+                                if (activeTab != MainTab.PODCASTS) {
+                                    onSelectTab(MainTab.PODCASTS)
+                                    coroutineScope.launch {
+                                        pagerState.animateScrollToPage(tabs.indexOf(MainTab.PODCASTS))
+                                    }
+                                }
+                            },
+                            modifier = itemModifier
+                        )
+                        FbTabItem(
+                            selected = activeTab == MainTab.HOME,
+                            selectedIcon = Icons.Filled.Home,
+                            unselectedIcon = Icons.Outlined.Home,
+                            contentDescription = stringResource(R.string.tab_home),
+                            wallpaperBlend = homeProgress,
+                            onClick = {
+                                if (!shouldShowTopBar) return@FbTabItem
+                                if (activeTab != MainTab.HOME) {
+                                    onSelectTab(MainTab.HOME)
+                                    coroutineScope.launch {
+                                        pagerState.animateScrollToPage(tabs.indexOf(MainTab.HOME))
+                                    }
+                                }
+                            },
+                            modifier = itemModifier
+                        )
+                        FbTabItem(
+                            selected = activeTab == MainTab.RECIPES,
+                            selectedIcon = Icons.Filled.Restaurant,
+                            unselectedIcon = Icons.Outlined.RestaurantMenu,
+                            contentDescription = stringResource(R.string.tab_recipes),
+                            wallpaperBlend = homeProgress,
+                            onClick = {
+                                if (!shouldShowTopBar) return@FbTabItem
+                                if (activeTab != MainTab.RECIPES) {
+                                    onSelectTab(MainTab.RECIPES)
+                                    coroutineScope.launch {
+                                        pagerState.animateScrollToPage(tabs.indexOf(MainTab.RECIPES))
+                                    }
+                                }
+                            },
+                            modifier = itemModifier
+                        )
+                        FbTabItem(
+                            selected = activeTab == MainTab.SAVED,
+                            selectedIcon = Icons.Filled.Bookmark,
+                            unselectedIcon = Icons.Filled.BookmarkBorder,
+                            contentDescription = stringResource(R.string.tab_saved),
+                            wallpaperBlend = homeProgress,
+                            onClick = {
+                                if (!shouldShowTopBar) return@FbTabItem
+                                if (activeTab != MainTab.SAVED) {
+                                    onSelectTab(MainTab.SAVED)
+                                    coroutineScope.launch {
+                                        pagerState.animateScrollToPage(tabs.indexOf(MainTab.SAVED))
+                                    }
+                                }
+                            },
+                            modifier = itemModifier
+                        )
+    }
+
+    // Tab bar styling for the bottom bar and side rails: opaque on normal tabs, a dark scrim over the Home wallpaper.
+    val sideBarBackground = Modifier
+        .background(MaterialTheme.colorScheme.surface.copy(alpha = (1f - homeProgress).coerceIn(0f, 1f)))
+        .background(Color.Black.copy(alpha = 0.40f * homeProgress))
+
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         bottomBar = {
-            // No bottom player bar: playback lives in the Podcasts-tab widget and a pill on Home.
+            // (Playback lives in the Podcasts-tab widget and a pill on Home - there is no player bar.)
+            if (tabPosition == TabBarPosition.BOTTOM) {
+                Column(
+                    modifier = sideBarBackground
+                        .navigationBarsPadding()
+                        .graphicsLayer { alpha = topBarVisibility }
+                        .height((64f * topBarVisibility).dp + (1f * topBarVisibility).dp)
+                        .clipToBounds()
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(1.dp)
+                            .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        NavTabItems(Modifier.weight(1f))
+                    }
+                }
+            }
         },
         topBar = {
             val isAmoled = state.themeMode == AppThemeMode.AMOLED
@@ -409,280 +537,229 @@ fun MainFeedScreen(
             val dividerLeftColor = lerp(baseDividerColor, recLeftTopColor.copy(alpha = 0.85f), recipesWeight)
             val dividerRightColor = lerp(baseDividerColor, podRightTopColor.copy(alpha = 0.85f), podcastsWeight)
 
-            Surface(
-                color = Color.Transparent,
-                shadowElevation = if (isAmoled || homeProgress > 0.05f || anyBorderGlow > 0.05f) 0.dp else 2.dp,
-                modifier = Modifier.graphicsLayer {
-                    alpha = topBarVisibility
-                    translationY = -size.height * (1f - topBarVisibility)
-                }
-            ) {
-                Column(
-                    modifier = topBarBgModifier.statusBarsPadding()
-                ) {
-                    // 5 centered primary navigation tabs:
-                    // RSS (leftmost) | Podcasty | Home (center) | Przepisy | Zapisane (rightmost)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        FbTabItem(
-                            selected = activeTab == MainTab.FEED,
-                            selectedIcon = Icons.Filled.RssFeed,
-                            unselectedIcon = Icons.Filled.RssFeed,
-                            contentDescription = stringResource(R.string.tab_rss),
-                            wallpaperBlend = homeProgress,
-                            onClick = {
-                                if (!shouldShowTopBar) return@FbTabItem
-                                if (activeTab == MainTab.FEED) {
-                                    coroutineScope.launch { feedListState.animateScrollToItem(0) }
-                                } else {
-                                    onSelectTab(MainTab.FEED)
-                                    coroutineScope.launch {
-                                        pagerState.animateScrollToPage(tabs.indexOf(MainTab.FEED))
-                                    }
-                                }
-                            },
-                            modifier = Modifier.weight(1f)
-                        )
-                        FbTabItem(
-                            selected = activeTab == MainTab.PODCASTS,
-                            selectedIcon = Icons.Filled.Headphones,
-                            unselectedIcon = Icons.Outlined.Headphones,
-                            contentDescription = stringResource(R.string.tab_podcasts),
-                            wallpaperBlend = homeProgress,
-                            onClick = {
-                                if (!shouldShowTopBar) return@FbTabItem
-                                if (activeTab != MainTab.PODCASTS) {
-                                    onSelectTab(MainTab.PODCASTS)
-                                    coroutineScope.launch {
-                                        pagerState.animateScrollToPage(tabs.indexOf(MainTab.PODCASTS))
-                                    }
-                                }
-                            },
-                            modifier = Modifier.weight(1f)
-                        )
-                        FbTabItem(
-                            selected = activeTab == MainTab.HOME,
-                            selectedIcon = Icons.Filled.Home,
-                            unselectedIcon = Icons.Outlined.Home,
-                            contentDescription = stringResource(R.string.tab_home),
-                            wallpaperBlend = homeProgress,
-                            onClick = {
-                                if (!shouldShowTopBar) return@FbTabItem
-                                if (activeTab != MainTab.HOME) {
-                                    onSelectTab(MainTab.HOME)
-                                    coroutineScope.launch {
-                                        pagerState.animateScrollToPage(tabs.indexOf(MainTab.HOME))
-                                    }
-                                }
-                            },
-                            modifier = Modifier.weight(1f)
-                        )
-                        FbTabItem(
-                            selected = activeTab == MainTab.RECIPES,
-                            selectedIcon = Icons.Filled.Restaurant,
-                            unselectedIcon = Icons.Outlined.RestaurantMenu,
-                            contentDescription = stringResource(R.string.tab_recipes),
-                            wallpaperBlend = homeProgress,
-                            onClick = {
-                                if (!shouldShowTopBar) return@FbTabItem
-                                if (activeTab != MainTab.RECIPES) {
-                                    onSelectTab(MainTab.RECIPES)
-                                    coroutineScope.launch {
-                                        pagerState.animateScrollToPage(tabs.indexOf(MainTab.RECIPES))
-                                    }
-                                }
-                            },
-                            modifier = Modifier.weight(1f)
-                        )
-                        FbTabItem(
-                            selected = activeTab == MainTab.SAVED,
-                            selectedIcon = Icons.Filled.Bookmark,
-                            unselectedIcon = Icons.Filled.BookmarkBorder,
-                            contentDescription = stringResource(R.string.tab_saved),
-                            wallpaperBlend = homeProgress,
-                            onClick = {
-                                if (!shouldShowTopBar) return@FbTabItem
-                                if (activeTab != MainTab.SAVED) {
-                                    onSelectTab(MainTab.SAVED)
-                                    coroutineScope.launch {
-                                        pagerState.animateScrollToPage(tabs.indexOf(MainTab.SAVED))
-                                    }
-                                }
-                            },
-                            modifier = Modifier.weight(1f)
-                        )
+            if (tabPosition == TabBarPosition.TOP) {
+                Surface(
+                    color = Color.Transparent,
+                    shadowElevation = if (isAmoled || homeProgress > 0.05f || anyBorderGlow > 0.05f) 0.dp else 2.dp,
+                    modifier = Modifier.graphicsLayer {
+                        alpha = topBarVisibility
+                        translationY = -size.height * (1f - topBarVisibility)
                     }
+                ) {
+                    Column(
+                        modifier = topBarBgModifier.statusBarsPadding()
+                    ) {
+                        // 5 centered primary navigation tabs:
+                        // RSS (leftmost) | Podcasty | Home (center) | Przepisy | Zapisane (rightmost)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            NavTabItems(Modifier.weight(1f))
+                        }
 
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(1.dp)
-                            .background(
-                                Brush.horizontalGradient(
-                                    colorStops = arrayOf(
-                                        0.00f to dividerLeftColor,
-                                        0.24f to baseDividerColor,
-                                        0.76f to baseDividerColor,
-                                        1.00f to dividerRightColor
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(1.dp)
+                                .background(
+                                    Brush.horizontalGradient(
+                                        colorStops = arrayOf(
+                                            0.00f to dividerLeftColor,
+                                            0.24f to baseDividerColor,
+                                            0.76f to baseDividerColor,
+                                            1.00f to dividerRightColor
+                                        )
                                     )
                                 )
-                            )
-                    )
+                        )
+                    }
                 }
             }
         }
     ) { innerPadding ->
-        HorizontalPager(
-            state = pagerState,
-            beyondViewportPageCount = 1,
-            userScrollEnabled = !isHomeAppDrawerOpen,
-            modifier = Modifier.fillMaxSize()
-        ) { pageIndex ->
-            androidx.compose.runtime.CompositionLocalProvider(
-                LocalPageActive provides (pagerState.currentPage == pageIndex)
-            ) {
-                when (tabs[pageIndex]) {
-                    MainTab.FEED -> {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(MaterialTheme.colorScheme.surface)
-                                .padding(innerPadding)
-                        ) {
-                            UnifiedArticleFeedPage(
-                                articles = displayedArticles,
-                                listState = feedListState,
-                                state = state,
-                                showLoadMore = state.continuation != null,
-                                onSelectStreamFilter = onSelectStreamFilter,
-                                onToggleUnreadOnly = onToggleUnreadOnly,
-                                onRefresh = onRefresh,
-                                onLoadMore = onLoadMore,
-                                onOpenArticle = onOpenArticle,
-                                onToggleSave = onToggleSave,
-                                onToggleRead = onToggleRead,
-                                onShareArticle = onShareArticle
-                            )
+        Row(modifier = Modifier.fillMaxSize()) {
+            if (tabPosition == TabBarPosition.LEFT) {
+                Column(
+                    modifier = sideBarBackground
+                        .fillMaxHeight()
+                        .width((64f * topBarVisibility).dp)
+                        .clipToBounds()
+                        .graphicsLayer { alpha = topBarVisibility }
+                        .padding(innerPadding),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    NavTabItems(Modifier.fillMaxWidth().height(64.dp))
+                }
+            }
+            Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                HorizontalPager(
+                    state = pagerState,
+                    beyondViewportPageCount = 1,
+                    userScrollEnabled = !isHomeAppDrawerOpen,
+                    modifier = Modifier.fillMaxSize()
+                ) { pageIndex ->
+                    androidx.compose.runtime.CompositionLocalProvider(
+                        LocalPageActive provides (pagerState.currentPage == pageIndex)
+                    ) {
+                        when (tabs[pageIndex]) {
+                            MainTab.FEED -> {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .background(MaterialTheme.colorScheme.surface)
+                                        .padding(innerPadding)
+                                ) {
+                                    UnifiedArticleFeedPage(
+                                        articles = displayedArticles,
+                                        listState = feedListState,
+                                        state = state,
+                                        showLoadMore = state.continuation != null,
+                                        onSelectStreamFilter = onSelectStreamFilter,
+                                        onToggleUnreadOnly = onToggleUnreadOnly,
+                                        onRefresh = onRefresh,
+                                        onLoadMore = onLoadMore,
+                                        onOpenArticle = onOpenArticle,
+                                        onToggleSave = onToggleSave,
+                                        onToggleRead = onToggleRead,
+                                        onShareArticle = onShareArticle
+                                    )
+                                }
+                            }
+
+                            MainTab.PODCASTS -> {
+                                BorderingHomeWallpaperContainer(
+                                    edgeColors = ambientPalette.leftEdge,
+                                    glowOnRight = true,
+                                    innerPadding = innerPadding
+                                ) {
+                                    PodcastsScreen(
+                                        channels = state.podcastChannels,
+                                        episodes = state.podcastEpisodes,
+                                        subscriptions = state.subscriptions,
+                                        selectedChannelId = state.selectedPodcastChannelId,
+                                        unplayedOnly = state.podcastUnplayedOnly,
+                                        playedEpisodeIds = state.playedPodcastEpisodeIds,
+                                        positionsMs = state.podcastPositionsMs,
+                                        playbackState = state.playbackState,
+                                        isAdding = state.isAddingPodcast,
+                                        isRefreshing = state.isRefreshingPodcasts,
+                                        errorMessage = state.podcastError,
+                                        searchQuery = state.searchQuery,
+                                        podcastSearchResults = state.podcastSearchResults,
+                                        isSearchingPodcasts = state.isSearchingPodcasts,
+                                        podcastSearchError = state.podcastSearchError,
+                                        onSelectChannel = onSelectPodcastChannel,
+                                        onToggleUnplayedOnly = onTogglePodcastUnplayedOnly,
+                                        onSearchPodcasts = onSearchPodcasts,
+                                        onClearPodcastSearch = onClearPodcastSearch,
+                                        onAddFromSearchResult = onAddPodcastFromSearchResult,
+                                        onAddChannelUrl = onAddPodcastUrl,
+                                        onConnectExistingFeed = onConnectFeedAsPodcast,
+                                        onRemoveChannel = onRemovePodcastChannel,
+                                        onMoveChannel = onMovePodcastChannel,
+                                        onRefreshPodcasts = onRefreshPodcasts,
+                                        onClearError = onClearPodcastError,
+                                        onPlayEpisode = onPlayPodcastEpisode,
+                                        onPlayEpisodeFromStart = onPlayPodcastEpisodeFromStart,
+                            youtubeEnabled = state.youtubeEnabled,
+                                        nowPlaying = nowPlaying,
+                                        onOpenNowPlaying = openNowPlaying,
+                                        onToggleNowPlaying = toggleNowPlaying,
+                                        onStopNowPlaying = stopNowPlaying,
+                                        onToggleEpisodePlayed = onTogglePodcastEpisodePlayed,
+                                        onShareEpisode = onSharePodcastEpisode,
+                                        containerColor = Color.Transparent
+                                    )
+                                }
+                            }
+
+                            MainTab.HOME -> {
+                                ClockTabScreen(
+                                    topContentPadding = innerPadding.calculateTopPadding(),
+                                    bottomContentPadding = innerPadding.calculateBottomPadding(),
+                                    controlsVisible = homeControlsVisible,
+                                    homePressNonce = state.homePressNonce,
+                                    onToggleControls = {
+                                        val next = !homeControlsVisible
+                                        homeControlsVisible = next
+                                        isHomeTabBarVisible = next
+                                    },
+                                    onRevealTopBar = {
+                                        isHomeTabBarVisible = true
+                                        homeBarRevealNonce++
+                                    },
+                                    onOpenMenu = onOpenMenu,
+                                    settingsSyncNonce = state.clockSettingsSyncNonce,
+                                    onClockSettingsChanged = onClockSettingsChanged,
+                                    onAppDrawerVisibilityChanged = { open -> isHomeAppDrawerOpen = open },
+                                    onAmbientPaletteChanged = { pal -> ambientPalette = pal },
+                                    nowPlayingTitle = nowPlaying?.episode?.title,
+                                    isNowPlaying = nowPlaying?.isPlaying == true,
+                                    onNowPlayingClick = { onSelectTab(MainTab.PODCASTS) }
+                                )
+                            }
+
+                            MainTab.RECIPES -> {
+                                BorderingHomeWallpaperContainer(
+                                    edgeColors = ambientPalette.rightEdge,
+                                    glowOnRight = false,
+                                    innerPadding = innerPadding
+                                ) {
+                                    RecipesScreen(
+                                        recipes = state.recipes,
+                                        isScraping = state.isScrapingRecipe,
+                                        scrapeError = state.recipeError,
+                                        onScrapeUrl = onScrapeRecipe,
+                                        onClearError = onClearRecipeError,
+                                        onOpenRecipe = onOpenRecipe,
+                                        onDeleteRecipe = onDeleteRecipe,
+                                        containerColor = Color.Transparent
+                                    )
+                                }
+                            }
+
+                            MainTab.SAVED -> {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .background(MaterialTheme.colorScheme.surface)
+                                        .padding(innerPadding)
+                                ) {
+                                    SavedBoardsScreen(
+                                        boards = state.savedBoards,
+                                        savedEntries = state.savedEntries,
+                                        selectedBoardFilter = state.selectedBoardFilter,
+                                        searchQuery = state.searchQuery,
+                                        onSelectBoardFilter = onSelectBoardFilter,
+                                        onCreateBoard = onCreateSavedBoard,
+                                        onRenameBoard = onRenameSavedBoard,
+                                        onDeleteBoard = onDeleteSavedBoard,
+                                        onOpenArticle = onOpenArticle,
+                                        onEditArticleBoards = onToggleSave,
+                                        onRemoveSaved = onRemoveSavedArticle
+                                    )
+                                }
+                            }
                         }
                     }
-
-                    MainTab.PODCASTS -> {
-                        BorderingHomeWallpaperContainer(
-                            edgeColors = ambientPalette.leftEdge,
-                            glowOnRight = true,
-                            innerPadding = innerPadding
-                        ) {
-                            PodcastsScreen(
-                                channels = state.podcastChannels,
-                                episodes = state.podcastEpisodes,
-                                subscriptions = state.subscriptions,
-                                selectedChannelId = state.selectedPodcastChannelId,
-                                unplayedOnly = state.podcastUnplayedOnly,
-                                playedEpisodeIds = state.playedPodcastEpisodeIds,
-                                positionsMs = state.podcastPositionsMs,
-                                playbackState = state.playbackState,
-                                isAdding = state.isAddingPodcast,
-                                isRefreshing = state.isRefreshingPodcasts,
-                                errorMessage = state.podcastError,
-                                searchQuery = state.searchQuery,
-                                podcastSearchResults = state.podcastSearchResults,
-                                isSearchingPodcasts = state.isSearchingPodcasts,
-                                podcastSearchError = state.podcastSearchError,
-                                onSelectChannel = onSelectPodcastChannel,
-                                onToggleUnplayedOnly = onTogglePodcastUnplayedOnly,
-                                onSearchPodcasts = onSearchPodcasts,
-                                onClearPodcastSearch = onClearPodcastSearch,
-                                onAddFromSearchResult = onAddPodcastFromSearchResult,
-                                onAddChannelUrl = onAddPodcastUrl,
-                                onConnectExistingFeed = onConnectFeedAsPodcast,
-                                onRemoveChannel = onRemovePodcastChannel,
-                                onMoveChannel = onMovePodcastChannel,
-                                onRefreshPodcasts = onRefreshPodcasts,
-                                onClearError = onClearPodcastError,
-                                onPlayEpisode = onPlayPodcastEpisode,
-                                onPlayEpisodeFromStart = onPlayPodcastEpisodeFromStart,
-                                nowPlaying = nowPlaying,
-                                onOpenNowPlaying = openNowPlaying,
-                                onToggleNowPlaying = toggleNowPlaying,
-                                onStopNowPlaying = stopNowPlaying,
-                                onToggleEpisodePlayed = onTogglePodcastEpisodePlayed,
-                                onShareEpisode = onSharePodcastEpisode,
-                                containerColor = Color.Transparent
-                            )
-                        }
-                    }
-
-                    MainTab.HOME -> {
-                        ClockTabScreen(
-                            topContentPadding = innerPadding.calculateTopPadding(),
-                            bottomContentPadding = innerPadding.calculateBottomPadding(),
-                            controlsVisible = homeControlsVisible,
-                            homePressNonce = state.homePressNonce,
-                            onToggleControls = {
-                                val next = !homeControlsVisible
-                                homeControlsVisible = next
-                                isHomeTabBarVisible = next
-                            },
-                            onRevealTopBar = {
-                                isHomeTabBarVisible = true
-                                homeBarRevealNonce++
-                            },
-                            onOpenMenu = onOpenMenu,
-                            settingsSyncNonce = state.clockSettingsSyncNonce,
-                            onClockSettingsChanged = onClockSettingsChanged,
-                            onAppDrawerVisibilityChanged = { open -> isHomeAppDrawerOpen = open },
-                            onAmbientPaletteChanged = { pal -> ambientPalette = pal },
-                            nowPlayingTitle = nowPlaying?.episode?.title,
-                            isNowPlaying = nowPlaying?.isPlaying == true,
-                            onNowPlayingClick = { onSelectTab(MainTab.PODCASTS) }
-                        )
-                    }
-
-                    MainTab.RECIPES -> {
-                        BorderingHomeWallpaperContainer(
-                            edgeColors = ambientPalette.rightEdge,
-                            glowOnRight = false,
-                            innerPadding = innerPadding
-                        ) {
-                            RecipesScreen(
-                                recipes = state.recipes,
-                                isScraping = state.isScrapingRecipe,
-                                scrapeError = state.recipeError,
-                                onScrapeUrl = onScrapeRecipe,
-                                onClearError = onClearRecipeError,
-                                onOpenRecipe = onOpenRecipe,
-                                onDeleteRecipe = onDeleteRecipe,
-                                containerColor = Color.Transparent
-                            )
-                        }
-                    }
-
-                    MainTab.SAVED -> {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(MaterialTheme.colorScheme.surface)
-                                .padding(innerPadding)
-                        ) {
-                            SavedBoardsScreen(
-                                boards = state.savedBoards,
-                                savedEntries = state.savedEntries,
-                                selectedBoardFilter = state.selectedBoardFilter,
-                                searchQuery = state.searchQuery,
-                                onSelectBoardFilter = onSelectBoardFilter,
-                                onCreateBoard = onCreateSavedBoard,
-                                onRenameBoard = onRenameSavedBoard,
-                                onDeleteBoard = onDeleteSavedBoard,
-                                onOpenArticle = onOpenArticle,
-                                onEditArticleBoards = onToggleSave,
-                                onRemoveSaved = onRemoveSavedArticle
-                            )
-                        }
-                    }
+                }
+            }
+            if (tabPosition == TabBarPosition.RIGHT) {
+                Column(
+                    modifier = sideBarBackground
+                        .fillMaxHeight()
+                        .width((64f * topBarVisibility).dp)
+                        .clipToBounds()
+                        .graphicsLayer { alpha = topBarVisibility }
+                        .padding(innerPadding),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    NavTabItems(Modifier.fillMaxWidth().height(64.dp))
                 }
             }
         }

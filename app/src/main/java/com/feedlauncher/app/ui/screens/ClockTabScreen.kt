@@ -63,6 +63,7 @@ import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ColorScheme
@@ -695,35 +696,7 @@ fun ClockTabScreen(
             )
         }
 
-        // 2. Top-Right Menu ("trzy paski") revealed only on wallpaper tap
-        AnimatedVisibility(
-            visible = controlsVisible && !isAppDrawerOpen,
-            enter = fadeIn(),
-            exit = fadeOut(),
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(top = topContentPadding + 12.dp, end = 14.dp)
-        ) {
-            Surface(
-                onClick = {
-                    onToggleControls()
-                    onOpenMenu()
-                },
-                color = Color.Black.copy(alpha = 0.42f),
-                shape = CircleShape,
-                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.24f)),
-                modifier = Modifier.size(44.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Filled.Menu,
-                        contentDescription = stringResource(R.string.menu_title),
-                        tint = Color.White,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
-            }
-        }
+        // (Settings now live in the clock & wallpaper customization sheet - long-press the clock.)
 
         // 3. Center Clock Display (tap opens system Clock app, long-press opens customization)
         Column(
@@ -906,12 +879,39 @@ fun ClockTabScreen(
                     .padding(bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Text(
-                    text = stringResource(R.string.clock_customize_title),
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 18.sp,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(R.string.clock_customize_title),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 18.sp,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f)
+                    )
+                    // Gear: opens all app settings
+                    OutlinedButton(
+                        onClick = {
+                            showCustomizeSheet = false
+                            onOpenMenu()
+                        },
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Settings,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = stringResource(R.string.settings_open_all),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
 
                 // Wallpaper thumbnails strip
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

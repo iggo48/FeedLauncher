@@ -151,6 +151,7 @@ fun PodcastsScreen(
     onClearError: () -> Unit,
     onPlayEpisode: (PodcastEpisode) -> Unit,
     onPlayEpisodeFromStart: (PodcastEpisode) -> Unit = {},
+    youtubeEnabled: Boolean = true,
     nowPlaying: NowPlayingInfo? = null,
     onOpenNowPlaying: () -> Unit = {},
     onToggleNowPlaying: () -> Unit = {},
@@ -159,6 +160,12 @@ fun PodcastsScreen(
     onShareEpisode: (PodcastEpisode) -> Unit,
     containerColor: Color = MaterialTheme.colorScheme.background
 ) {
+    // With YouTube switched off in settings, hide YouTube channels and their episodes.
+    @Suppress("NAME_SHADOWING")
+    val channels = if (youtubeEnabled) channels else channels.filter { it.sourceType != PodcastSourceType.YOUTUBE }
+    @Suppress("NAME_SHADOWING")
+    val episodes = if (youtubeEnabled) episodes else episodes.filter { it.sourceType != PodcastSourceType.YOUTUBE }
+
     val isAmoled = LocalThemeMode.current == AppThemeMode.AMOLED
     val cardBorder = if (isAmoled) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null
 
@@ -269,7 +276,7 @@ fun PodcastsScreen(
                             onStop = onStopNowPlaying
                         )
 
-                        if (YouTubeAccountSupported) {
+                        if (YouTubeAccountSupported && youtubeEnabled) {
                             Spacer(modifier = Modifier.height(4.dp))
 
                             YouTubeAccountRow(
@@ -531,23 +538,25 @@ fun PodcastsScreen(
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(stringResource(R.string.podcasts_search_podcast_btn))
                                 }
-                                OutlinedButton(
-                                    onClick = {
-                                        onClearError()
-                                        onClearPodcastSearch()
-                                        initialDiscoverTab = 1
-                                        showDiscoverDialog = true
-                                    },
-                                    shape = RoundedCornerShape(10.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.SmartDisplay,
-                                        contentDescription = null,
-                                        tint = YouTubeAccentRed,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(stringResource(R.string.podcasts_search_yt_btn))
+                                if (youtubeEnabled) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            onClearError()
+                                            onClearPodcastSearch()
+                                            initialDiscoverTab = 1
+                                            showDiscoverDialog = true
+                                        },
+                                        shape = RoundedCornerShape(10.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.SmartDisplay,
+                                            contentDescription = null,
+                                            tint = YouTubeAccentRed,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(stringResource(R.string.podcasts_search_yt_btn))
+                                    }
                                 }
                             }
                         }
@@ -624,6 +633,7 @@ fun PodcastsScreen(
     if (showDiscoverDialog) {
         DiscoverAndAddPodcastDialog(
             initialTab = initialDiscoverTab,
+            youtubeEnabled = youtubeEnabled,
             subscriptions = subscriptions,
             existingChannels = channels,
             searchResults = podcastSearchResults,
@@ -1192,6 +1202,7 @@ private fun PodcastEpisodeCard(
 @Composable
 private fun DiscoverAndAddPodcastDialog(
     initialTab: Int,
+    youtubeEnabled: Boolean,
     subscriptions: List<FeedSubscription>,
     existingChannels: List<PodcastChannel>,
     searchResults: List<PodcastSearchResult>,
@@ -1255,18 +1266,20 @@ private fun DiscoverAndAddPodcastDialog(
                         label = { Text(stringResource(R.string.tab_podcasts), fontSize = 12.sp, maxLines = 1) },
                         modifier = Modifier.weight(1f)
                     )
-                    FilterChip(
-                        selected = activeMode == 1,
-                        onClick = {
-                            if (activeMode != 1) {
-                                activeMode = 1
-                                onClearSearch()
-                                if (searchInput.isNotBlank()) onSearch(searchInput, true)
-                            }
-                        },
-                        label = { Text("YouTube", fontSize = 12.sp, maxLines = 1) },
-                        modifier = Modifier.weight(1f)
-                    )
+                    if (youtubeEnabled) {
+                        FilterChip(
+                            selected = activeMode == 1,
+                            onClick = {
+                                if (activeMode != 1) {
+                                    activeMode = 1
+                                    onClearSearch()
+                                    if (searchInput.isNotBlank()) onSearch(searchInput, true)
+                                }
+                            },
+                            label = { Text("YouTube", fontSize = 12.sp, maxLines = 1) },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                     FilterChip(
                         selected = activeMode == 2,
                         onClick = { activeMode = 2 },

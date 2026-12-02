@@ -51,6 +51,19 @@ enum class AppThemeMode(@StringRes val labelRes: Int) {
     MATERIAL_YOU(R.string.theme_material_you)
 }
 
+enum class TabBarPosition(@StringRes val labelRes: Int) {
+    TOP(R.string.tabbar_position_top),
+    BOTTOM(R.string.tabbar_position_bottom),
+    LEFT(R.string.tabbar_position_left),
+    RIGHT(R.string.tabbar_position_right)
+}
+
+enum class TabBarVisibility(@StringRes val labelRes: Int) {
+    ALWAYS(R.string.tabbar_visibility_always),
+    AUTO(R.string.tabbar_visibility_auto),
+    NEVER(R.string.tabbar_visibility_never)
+}
+
 enum class MainTab {
     FEED,
     PODCASTS,

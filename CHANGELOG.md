@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.0
+- Settings rebuilt into sections: Sync (RSS login, WebDAV login, backup), Appearance (theme, tab bar position and visibility), Defaults (default launcher, Android only), RSS (folders & subscriptions) and Playback (YouTube on/off).
+- The settings button moved into the clock & wallpaper customization sheet and is now a labelled gear (the hamburger on Home is gone).
+- New: tab bar position (top, bottom, left, right) and tab bar visibility (always show, auto-hide, always hide).
+- New: switch to turn YouTube support off (hides YouTube channels, search and video playback).
+
 ## 1.3.3
 - Desktop: video no longer restarts when switching tabs or opening menus (the video surface is shrunk instead of removed).
 - Desktop: fixed the pause button of the now-playing widget for videos.

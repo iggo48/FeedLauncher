@@ -92,6 +92,27 @@ class PreferencesStore(context: Context) {
         sqlite.putSetting(KEY_THEME_MODE, mode.name)
     }
 
+    // Device-local layout / feature preferences (not synced between devices)
+    fun getTabBarPosition(): TabBarPosition =
+        runCatching { TabBarPosition.valueOf(prefs.getString(KEY_TAB_BAR_POSITION, null) ?: "") }.getOrDefault(TabBarPosition.TOP)
+
+    fun setTabBarPosition(value: TabBarPosition) {
+        prefs.edit().putString(KEY_TAB_BAR_POSITION, value.name).apply()
+    }
+
+    fun getTabBarVisibility(): TabBarVisibility =
+        runCatching { TabBarVisibility.valueOf(prefs.getString(KEY_TAB_BAR_VISIBILITY, null) ?: "") }.getOrDefault(TabBarVisibility.AUTO)
+
+    fun setTabBarVisibility(value: TabBarVisibility) {
+        prefs.edit().putString(KEY_TAB_BAR_VISIBILITY, value.name).apply()
+    }
+
+    fun isYoutubeEnabled(): Boolean = prefs.getBoolean(KEY_YOUTUBE_ENABLED, true)
+
+    fun setYoutubeEnabled(value: Boolean) {
+        prefs.edit().putBoolean(KEY_YOUTUBE_ENABLED, value).apply()
+    }
+
     fun isDefaultFullArticle(): Boolean =
         sqlite.getSetting(KEY_DEFAULT_FULL_ARTICLE)?.toBooleanStrictOrNull() ?: true
 
@@ -290,6 +311,9 @@ class PreferencesStore(context: Context) {
 
     companion object {
         private const val KEY_SERVER_URL = "server_url"
+        private const val KEY_TAB_BAR_POSITION = "tab_bar_position"
+        private const val KEY_TAB_BAR_VISIBILITY = "tab_bar_visibility"
+        private const val KEY_YOUTUBE_ENABLED = "youtube_enabled"
         private const val KEY_USERNAME = "username"
         private const val KEY_API_PASSWORD = "api_password"
         private const val KEY_AUTH_TOKEN = "auth_token"

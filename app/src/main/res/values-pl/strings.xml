@@ -81,7 +81,7 @@
     <string name="share_recipe_chooser">Udostępnij przepis</string>
     <string name="share_episode_chooser">Udostępnij odcinek</string>
     <string name="share_article_chooser">Udostępnij artykuł</string>
-    <string name="menu_title">Kanały i menu</string>
+    <string name="menu_title">Ustawienia</string>
     <string name="menu_demo_mode">Tryb Demo</string>
     <string name="menu_demo_subtitle">Dane podglądowe offline</string>
     <string name="menu_add_rss">Dodaj RSS</string>
@@ -153,7 +153,7 @@
     <string name="clock_show_seconds_title">Pokazuj sekundy</string>
     <string name="clock_show_seconds_subtitle">Wyświetlaj sekundnik w zegarze cyfrowym i analogowym</string>
     <string name="clock_dimmer_label">Przyciemnienie tła</string>
-    <string name="clock_gestures_hint">Gesty: przesuń w górę, aby otworzyć listę aplikacji · dotknij tapety, aby pokazać menu i pasek zakładek · przytrzymaj tapetę, aby otworzyć te ustawienia · kliknij zegar, aby otworzyć aplikację Zegar.</string>
+    <string name="clock_gestures_hint">Gesty: przesuń w górę, aby otworzyć listę aplikacji · dotknij tapety, aby pokazać pasek zakładek · przytrzymaj tapetę, aby dostosować i otworzyć Ustawienia · kliknij zegar, aby otworzyć aplikację Zegar.</string>
     <string name="drawer_search_placeholder">Szukaj aplikacji…</string>
     <string name="drawer_apps_count">Aplikacje (%1$d)</string>
     <string name="drawer_search_cd">Szukaj aplikacji</string>
@@ -390,4 +390,23 @@
     <string name="demo_art3_title">Astronomowie odkryli układ planetarny z wyjątkowo stabilnymi orbitami</string>
     <string name="demo_art3_snippet">Międzynarodowy zespół badaczy zaobserwował sześć planet krążących w idealnym rezonansie orbitalnym wokół pobliskiej gwiazdy podobnej do Słońca.</string>
     <string name="demo_art3_html">&lt;p&gt;Odkrycie daje astronomom rzadką szansę zbadania, jak powstają i ewoluują układy planetarne bez gwałtownych zderzeń w początkowych milionach lat istnienia gwiazdy.&lt;/p&gt;&lt;p&gt;Dane z teleskopów kosmicznych sugerują, że atmosfera przynajmniej dwóch obiektów może zawierać parę wodną oraz lekkie gazy.&lt;/p&gt;</string>
+    <string name="settings_section_sync">Synchronizacja</string>
+    <string name="settings_section_appearance">Wygląd</string>
+    <string name="settings_section_defaults">Ustawienia domyślne</string>
+    <string name="settings_section_rss">Obsługa RSS</string>
+    <string name="settings_section_playback">Odtwarzanie (podcasty)</string>
+    <string name="settings_rss_login">Logowanie do RSS</string>
+    <string name="settings_webdav_login">Logowanie do WebDAV</string>
+    <string name="settings_tabbar_position_title">Pozycja paska zakładek</string>
+    <string name="settings_tabbar_visibility_title">Ukrywanie paska zakładek</string>
+    <string name="tabbar_position_top">Góra</string>
+    <string name="tabbar_position_bottom">Dół</string>
+    <string name="tabbar_position_left">Lewo</string>
+    <string name="tabbar_position_right">Prawo</string>
+    <string name="tabbar_visibility_always">Zawsze pokazuj</string>
+    <string name="tabbar_visibility_auto">Ukrywaj automatycznie</string>
+    <string name="tabbar_visibility_never">Zawsze ukrywaj</string>
+    <string name="settings_youtube_title">YouTube</string>
+    <string name="settings_youtube_subtitle">Pokazuj kanały YouTube, wyszukiwanie i odtwarzanie wideo</string>
+    <string name="settings_open_all">Ustawienia</string>
 </resources>
