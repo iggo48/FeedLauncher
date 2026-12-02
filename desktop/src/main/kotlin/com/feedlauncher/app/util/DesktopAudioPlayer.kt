@@ -40,6 +40,8 @@ class PodcastAudioPlayer(
     @Volatile private var channel: SocketChannel? = null
     @Volatile private var lastSavedAtMs = 0L
     @Volatile private var loaded = false
+    @Volatile private var videoWindowId = 0L
+    @Volatile private var videoAudioOnly = false
 
     fun playEpisode(episode: PodcastEpisode, startPositionMs: Long = 0L) {
         val url = episode.audioUrl
@@ -55,7 +57,15 @@ class PodcastAudioPlayer(
     }
 
     /** Plays an arbitrary URL (e.g. a YouTube page handled by mpv's yt-dlp hook) for the given episode. */
-    fun playUrl(episode: PodcastEpisode, url: String, startPositionMs: Long = 0L) {
+    fun playUrl(
+        episode: PodcastEpisode,
+        url: String,
+        startPositionMs: Long = 0L,
+        windowId: Long = 0L,
+        audioOnly: Boolean = false
+    ) {
+        videoWindowId = windowId
+        videoAudioOnly = audioOnly
         launch(episode, url, startPositionMs)
     }
 
@@ -78,7 +88,15 @@ class PodcastAudioPlayer(
         val sock = File(AppDirs.cacheDir, "mpv-$id-${ProcessHandle.current().pid()}.sock")
         sock.delete()
         val cmd = mutableListOf("mpv", "--no-terminal", "--input-ipc-server=${sock.absolutePath}", "--speed=$speed")
-        if (video) {
+        if (video && videoAudioOnly) {
+            // minimized video: keep the sound, drop the picture
+            cmd += listOf("--no-video", "--force-window=no", "--ytdl-format=bestaudio/best")
+        } else if (video && videoWindowId != 0L) {
+            // video embedded into the app window (X11 window id of an AWT canvas)
+            cmd += listOf("--wid=$videoWindowId", "--force-window=yes", "--keep-open=no", "--osc=no",
+                "--input-default-bindings=no", "--input-vo-keyboard=no", "--no-input-cursor", "--cursor-autohide=no",
+                "--ytdl-format=bestvideo[height<=1080]+bestaudio/best")
+        } else if (video) {
             cmd += listOf("--force-window=immediate", "--keep-open=no", "--title=${episode.title}",
                 "--ytdl-format=bestvideo[height<=1080]+bestaudio/best")
         } else {

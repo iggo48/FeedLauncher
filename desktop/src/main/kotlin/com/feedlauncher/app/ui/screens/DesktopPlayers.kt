@@ -31,10 +31,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.awt.SwingPanel
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -132,8 +136,8 @@ fun InAppYouTubePlayerBox(
 }
 
 /**
- * Desktop video player screen: playback runs in an mpv window (YouTube via yt-dlp), controlled from the same
- * transport UI as podcasts.
+ * Desktop video player screen: mpv (YouTube via yt-dlp) renders the video into a canvas inside this window and is
+ * controlled from the same transport UI as podcasts. While the screen is minimized only the audio keeps playing.
  */
 @Composable
 fun YouTubeEpisodePlayerScreen(
@@ -161,11 +165,23 @@ fun YouTubeEpisodePlayerScreen(
     }
     val state by player.state.collectAsState()
 
-    LaunchedEffect(episode.id) {
-        val url = episode.videoUrl?.takeIf { it.isNotBlank() }
+    // X11 window id of the in-app video canvas (0 = none yet, e.g. while minimized).
+    var windowId by remember { mutableLongStateOf(0L) }
+    val mediaUrl = remember(episode.id) {
+        episode.videoUrl?.takeIf { it.isNotBlank() }
             ?: episode.videoId?.takeIf { it.isNotBlank() }?.let { "https://www.youtube.com/watch?v=$it" }
             ?: episode.audioUrl
-        if (url != null) player.playUrl(episode, url, startSeconds * 1000L)
+    }
+    var started by remember(episode.id) { mutableStateOf(false) }
+    // Embedded video while the screen is visible; audio-only while minimized (the canvas is gone then).
+    // `mode` is -1 while minimized (so losing the canvas does not restart playback twice), else the canvas id.
+    val mode = if (visible) windowId else -1L
+    LaunchedEffect(episode.id, mode) {
+        val url = mediaUrl ?: return@LaunchedEffect
+        if (visible && windowId == 0L) return@LaunchedEffect   // wait for the canvas
+        val resumeMs = if (started) player.state.value.positionMs else startSeconds * 1000L
+        started = true
+        player.playUrl(episode, url, resumeMs, windowId = if (visible) windowId else 0L, audioOnly = !visible)
     }
     DisposableEffect(episode.id) {
         onDispose { player.stop() }
@@ -201,31 +217,28 @@ fun YouTubeEpisodePlayerScreen(
                 .padding(horizontal = 24.dp, vertical = 18.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Box(
+            // The video is rendered by mpv straight into this canvas, inside the app window.
+            SwingPanel(
                 modifier = Modifier
-                    .fillMaxWidth(0.75f)
+                    .fillMaxWidth()
                     .aspectRatio(16f / 9f)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Color.Black),
-                contentAlignment = Alignment.Center
-            ) {
-                if (artwork != null) {
-                    AsyncImage(
-                        model = artwork,
-                        contentDescription = episode.title,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-            }
+                    .clip(RoundedCornerShape(12.dp)),
+                factory = {
+                    object : java.awt.Canvas() {
+                        override fun addNotify() {
+                            super.addNotify()
+                            val id = try { com.sun.jna.Native.getComponentID(this) } catch (_: Throwable) { 0L }
+                            javax.swing.SwingUtilities.invokeLater { windowId = id }
+                        }
 
-            androidx.compose.foundation.layout.Spacer(Modifier.size(width = 0.dp, height = 8.dp))
-            Text(
-                text = "Video plays in the mpv window",
-                fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
+                        override fun removeNotify() {
+                            windowId = 0L
+                            super.removeNotify()
+                        }
+                    }.apply { background = java.awt.Color.BLACK }
+                }
             )
+
             androidx.compose.foundation.layout.Spacer(Modifier.size(width = 0.dp, height = 14.dp))
 
             PlayerTitleBlock(episode = episode, centered = true)

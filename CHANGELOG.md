@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.1
+- Desktop: scrollbar in the Feed list.
+- Desktop: YouTube video now plays inside the app window (mpv embedded) instead of a separate window; minimizing keeps the audio playing.
+- Desktop: fixed the bundled Java runtime (java.sql etc.) so the packaged app starts.
+
 ## 1.3.0
 - New: Linux desktop version (Compose Multiplatform) sharing the Android code: Home clock & wallpapers, Feed, Podcasts & YouTube, Recipes, Saved. No app drawer. See `desktop/README.md`.
 - Android: no functional changes (code split to share it with desktop).
