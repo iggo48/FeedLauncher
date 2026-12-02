@@ -2,7 +2,7 @@ name: Build FeedLauncher Desktop (Linux)
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main, master, 'claude/**' ]
   workflow_dispatch:
 
 jobs:
