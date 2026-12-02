@@ -8,6 +8,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.awt.SwingPanel
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.unit.dp
 
 internal const val PlatformVideoSurfaceSupported = true
 
@@ -21,10 +23,11 @@ object DesktopVideo {
 
 @Composable
 internal fun PlatformVideoSurface(modifier: Modifier = Modifier) {
-    // Pager neighbours stay composed off-screen; a native canvas must only exist on the visible page.
-    if (!LocalPageActive.current || DesktopVideo.suppressed) return
+    // A native canvas is drawn above all Compose content, so while another tab or an overlay is showing it is shrunk to a
+    // single pixel instead of being removed: mpv keeps playing into it and does not have to restart.
+    val shown = LocalPageActive.current && !DesktopVideo.suppressed
     SwingPanel(
-        modifier = modifier,
+        modifier = if (shown) modifier else Modifier.size(1.dp),
         background = Color.Black,
         factory = {
             object : java.awt.Canvas() {

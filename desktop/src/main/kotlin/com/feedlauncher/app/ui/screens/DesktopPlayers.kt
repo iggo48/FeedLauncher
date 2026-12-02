@@ -69,6 +69,7 @@ internal fun YouTubeSignInDialog(onDismiss: () -> Unit, onSignedIn: () -> Unit) 
 // --- app drawer: intentionally not part of the desktop version -----------------------------------
 
 internal const val AppDrawerSupported = false
+internal const val DefaultLauncherSettingSupported = false
 
 internal suspend fun loadInstalledLauncherApps(context: Context): List<InstalledLauncherApp> = emptyList()
 
@@ -160,7 +161,8 @@ fun YouTubeEpisodePlayerScreen(
             scope = scope,
             onProgressUpdate = { _, pos, dur -> onProgress(pos, dur) },
             onEpisodeCompleted = { onProgress(episode.durationSeconds * 1000L, episode.durationSeconds * 1000L) },
-            video = true
+            video = true,
+            ownerTag = "video_player_${episode.id}"
         )
     }
     val state by player.state.collectAsState()

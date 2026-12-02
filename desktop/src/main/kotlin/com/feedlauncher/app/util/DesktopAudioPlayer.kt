@@ -30,7 +30,8 @@ class PodcastAudioPlayer(
     private val scope: CoroutineScope,
     private val onProgressUpdate: (episodeId: String, positionMs: Long, durationMs: Long) -> Unit,
     private val onEpisodeCompleted: (episodeId: String) -> Unit,
-    private val video: Boolean = false
+    private val video: Boolean = false,
+    private val ownerTag: String = "podcast_audio"
 ) {
     private val _state = MutableStateFlow(PodcastPlaybackState())
     val state: StateFlow<PodcastPlaybackState> = _state.asStateFlow()
@@ -259,11 +260,12 @@ class PodcastAudioPlayer(
         _state.value.currentEpisode?.let { onProgressUpdate(it.id, _state.value.positionMs, _state.value.durationMs) }
         killProcess()
         _state.value = PodcastPlaybackState(playbackSpeed = _state.value.playbackSpeed)
-        PlaybackControllerBridge.clearIfOwner(OWNER_TAG)
+        PlaybackControllerBridge.clearIfOwner(ownerTag)
     }
 
     fun release() {
         killProcess()
+        PlaybackControllerBridge.clearIfOwner(ownerTag)
     }
 
     private fun killProcess() {
@@ -284,7 +286,7 @@ class PodcastAudioPlayer(
 
     private fun registerMediaControlsBridge() {
         PlaybackControllerBridge.register(
-            ownerTag = OWNER_TAG,
+            ownerTag = ownerTag,
             onPlayPause = { togglePlayPause() },
             onRewind10 = { seekBy(-10_000L) },
             onForward30 = { seekBy(30_000L) },
@@ -292,7 +294,4 @@ class PodcastAudioPlayer(
         )
     }
 
-    private companion object {
-        const val OWNER_TAG = "podcast_audio"
-    }
 }

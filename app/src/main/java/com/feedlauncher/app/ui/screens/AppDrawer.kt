@@ -48,6 +48,9 @@ import java.util.Locale
 
 internal const val AppDrawerSupported = true
 
+/** "Set as default launcher" only makes sense on Android. */
+internal const val DefaultLauncherSettingSupported = true
+
 internal suspend fun loadInstalledLauncherApps(context: Context): List<InstalledLauncherApp> =
     withContext(Dispatchers.IO) {
         val pm = context.packageManager

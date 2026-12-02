@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.3
+- Desktop: video no longer restarts when switching tabs or opening menus (the video surface is shrunk instead of removed).
+- Desktop: fixed the pause button of the now-playing widget for videos.
+- Desktop: removed the "Default launcher" option from the menu.
+
 ## 1.3.2
 - Desktop: YouTube video plays inside the now-playing widget on the Podcasts tab (no separate window, no separate player screen); other tabs keep the audio going.
 - Desktop: scrollbars on all long lists and screens (Feed, Podcasts, Recipes, Saved, Settings menu, Reader, recipe and player pages).
