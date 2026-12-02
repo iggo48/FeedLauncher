@@ -81,6 +81,12 @@ The signed APK will be generated at `app/build/outputs/apk/release/app-release.a
 
 ---
 
+## Desktop (Linux)
+
+A desktop version for Linux lives in [`desktop/`](desktop/README.md) (Compose Multiplatform, shares code with the Android app).
+
+---
+
 ## Contributing Translations
 
 FeedLauncher uses standard Android XML string resources:
