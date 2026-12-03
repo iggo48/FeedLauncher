@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -28,6 +29,7 @@ import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.foundation.shape.CircleShape
 import com.feedlauncher.app.ui.theme.RoundedCornerShape
+import com.feedlauncher.app.ui.theme.windowColumns
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bookmark
@@ -137,6 +139,7 @@ fun SavedBoardsScreen(
 
     val isOverviewMode = selectedBoardFilter == BOARD_FILTER_OVERVIEW && q.isBlank()
     val selectedBoard = boards.find { it.id == selectedBoardFilter }
+    val boardColumns = windowColumns(minColumn = 230.dp).coerceAtLeast(2)
 
     Column(
         modifier = Modifier
@@ -245,6 +248,7 @@ fun SavedBoardsScreen(
                 shape = RoundedCornerShape(12.dp),
                 border = cardBorder,
                 modifier = Modifier
+                    .widthIn(max = 784.dp)
                     .fillMaxWidth()
                     .padding(start = 12.dp, end = 12.dp, top = 12.dp)
             ) {
@@ -347,7 +351,7 @@ fun SavedBoardsScreen(
                     contentPadding = PaddingValues(12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    val rows = boards.chunked(2)
+                    val rows = boards.chunked(boardColumns)
                     items(rows, key = { row -> row.joinToString("_") { it.id } }) { rowBoards ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -367,7 +371,7 @@ fun SavedBoardsScreen(
                                     modifier = Modifier.weight(1f)
                                 )
                             }
-                            if (rowBoards.size == 1) {
+                            repeat(boardColumns - rowBoards.size) {
                                 Spacer(modifier = Modifier.weight(1f))
                             }
                         }
@@ -417,7 +421,7 @@ fun SavedBoardsScreen(
             // Pinterest-style 2-column Staggered Masonry Grid of Pins
             val activeBoard = boards.find { it.id == selectedBoardFilter }
             ScrollableStaggeredGrid(
-                columns = StaggeredGridCells.Fixed(2),
+                columns = StaggeredGridCells.Adaptive(190.dp),
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(10.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),

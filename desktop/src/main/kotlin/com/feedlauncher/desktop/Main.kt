@@ -1,5 +1,6 @@
 package com.feedlauncher.desktop
 
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -16,7 +17,7 @@ import com.feedlauncher.desktop.platform.KeyScroll
 fun main() {
     FeedLauncherApplication.appContext = FeedLauncherApplication()
     application {
-        val windowState = rememberWindowState(size = DpSize(480.dp, 860.dp))
+        val windowState = rememberWindowState(size = DpSize(1280.dp, 720.dp)) // opens in 16:9
         Window(
             onCloseRequest = ::exitApplication,
             title = "FeedLauncher",
@@ -28,6 +29,7 @@ fun main() {
                 )
             }
         ) {
+            LaunchedEffect(Unit) { window.minimumSize = java.awt.Dimension(900, 506) }
             FeedLauncherDesktopApp()
         }
     }

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.9.0
+- **Wide layouts** for 16:9 desktop windows, tablets and phones in landscape (decided by the window width, so it also reacts to resizing and rotation):
+  - Feed, Podcasts and recipe lists flow into several columns; Saved pins and boards use more columns; Games get larger icons.
+  - Settings, the reader, recipe details and the full player are centred reading columns instead of stretching across the screen.
+  - The tab bar capsule / bar keeps a sensible width; the Home clock scales down in short windows so it always fits.
+- Desktop: the app opens in a 16:9 window (1280x720, minimum 900x506).
+- Portrait phones keep the single-column layout.
+
 ## 1.8.4
 - Auto-hide: the tab bar no longer pops up while you scroll a list. Only real pointer movement or a press on the bar / its edge brings it back, and tiny sideways nudges from touchpad scrolling no longer count as swiping between tabs. The right-edge reveal zone sits next to (not on) the scrollbar.
 

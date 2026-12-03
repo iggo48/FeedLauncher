@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -196,6 +197,8 @@ fun ChannelsScreen(
 
         ScrollableLazyColumn(
             modifier = Modifier
+                .align(Alignment.CenterHorizontally)
+                .widthIn(max = 760.dp)
                 .fillMaxWidth()
                 .weight(1f),
             contentPadding = PaddingValues(12.dp),

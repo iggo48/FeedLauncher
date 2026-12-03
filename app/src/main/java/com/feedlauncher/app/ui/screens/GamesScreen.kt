@@ -41,6 +41,8 @@ import coil.compose.AsyncImage
 import com.feedlauncher.app.R
 import com.feedlauncher.app.data.GameEntry
 import com.feedlauncher.app.data.GamesEmptyHintRes
+import com.feedlauncher.app.ui.theme.LocalWindowWidth
+import com.feedlauncher.app.ui.theme.isWideWindow
 
 /** Games tab: square icons with the game name underneath. */
 @Composable
@@ -119,7 +121,7 @@ fun GamesScreen(
             }
         } else {
             ScrollableGrid(
-                columns = GridCells.Adaptive(104.dp),
+                columns = GridCells.Adaptive(if (LocalWindowWidth.current.isWideWindow) 150.dp else 104.dp),
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(12.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),

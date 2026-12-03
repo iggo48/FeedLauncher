@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import com.feedlauncher.app.ui.theme.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -319,6 +320,8 @@ fun ReaderScreen(
                     .padding(innerPadding)) {
                 Column(
                     modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .widthIn(max = 840.dp)
                         .fillMaxSize()
                         .verticalScroll(readerScrollState)
                         .padding(horizontal = 18.dp, vertical = 16.dp)

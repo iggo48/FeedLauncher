@@ -30,11 +30,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
+import androidx.compose.foundation.lazy.staggeredgrid.items
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
@@ -200,7 +207,7 @@ fun MainFeedScreen(
     onClockSettingsChanged: () -> Unit = {}
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
-    val feedListState = rememberLazyListState()
+    val feedListState = rememberLazyStaggeredGridState()
     val coroutineScope = rememberCoroutineScope()
     var showAddDialog by remember { mutableStateOf(false) }
 
@@ -475,10 +482,12 @@ fun MainFeedScreen(
                     modifier = Modifier
                         .slideCollapse(fromTop = false) { topBarVisibility }
                         .onPointerActivity(pingBar)
+                        .fillMaxWidth()
                         .navigationBarsPadding()
-                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    contentAlignment = Alignment.Center
                 ) {
-                    PillBar(vertical = false, modifier = Modifier.fillMaxWidth())
+                    PillBar(vertical = false, modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth())
                 }
             } else if (tabPosition == TabBarPosition.BOTTOM) {
                 Column(
@@ -497,6 +506,8 @@ fun MainFeedScreen(
                     )
                     Row(
                         modifier = Modifier
+                            .align(Alignment.CenterHorizontally)
+                            .widthIn(max = 560.dp)
                             .fillMaxWidth()
                             .padding(horizontal = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -562,10 +573,12 @@ fun MainFeedScreen(
                     modifier = Modifier
                         .slideCollapse(fromTop = true) { topBarVisibility }
                         .onPointerActivity(pingBar)
+                        .fillMaxWidth()
                         .statusBarsPadding()
-                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    contentAlignment = Alignment.Center
                 ) {
-                    PillBar(vertical = false, modifier = Modifier.fillMaxWidth())
+                    PillBar(vertical = false, modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth())
                 }
             } else if (tabPosition == TabBarPosition.TOP) {
                 Surface(
@@ -860,7 +873,7 @@ fun MainFeedScreen(
 @Composable
 private fun UnifiedArticleFeedPage(
     articles: List<Article>,
-    listState: LazyListState,
+    listState: LazyStaggeredGridState,
     state: FeedLauncherUiState,
     showLoadMore: Boolean,
     onSelectStreamFilter: (String, String) -> Unit,
@@ -877,13 +890,16 @@ private fun UnifiedArticleFeedPage(
         onRefresh = onRefresh,
         modifier = Modifier.fillMaxSize()
     ) {
-        LazyColumn(
+        // One column on phones, several on wide windows (desktop, tablets, landscape)
+        LazyVerticalStaggeredGrid(
+            columns = StaggeredGridCells.Adaptive(400.dp),
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(top = 6.dp, bottom = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalItemSpacing = 8.dp
         ) {
-            item {
+            item(span = StaggeredGridItemSpan.FullLine) {
                 Surface(
                     color = MaterialTheme.colorScheme.surface,
                     modifier = Modifier.fillMaxWidth()
@@ -978,7 +994,7 @@ private fun UnifiedArticleFeedPage(
             }
 
             if (state.isLoading && articles.isEmpty()) {
-                item {
+                item(span = StaggeredGridItemSpan.FullLine) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -989,7 +1005,7 @@ private fun UnifiedArticleFeedPage(
                     }
                 }
             } else if (articles.isEmpty()) {
-                item {
+                item(span = StaggeredGridItemSpan.FullLine) {
                     Surface(
                         color = MaterialTheme.colorScheme.surface,
                         modifier = Modifier.fillMaxWidth()
@@ -1041,7 +1057,7 @@ private fun UnifiedArticleFeedPage(
                 }
 
                 if (showLoadMore) {
-                    item {
+                    item(span = StaggeredGridItemSpan.FullLine) {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()

@@ -95,6 +95,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import com.feedlauncher.app.ui.theme.LocalWindowHeight
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -699,9 +701,12 @@ fun ClockTabScreen(
         // (Settings now live in the clock & wallpaper customization sheet - long-press the clock.)
 
         // 3. Center Clock Display (tap opens system Clock app, long-press opens customization)
+        // Short windows (landscape phones, 16:9 desktop windows) shrink the clock so it always fits
+        val clockScale = (LocalWindowHeight.current / 780.dp).coerceIn(0.5f, 1.15f)
         Column(
             modifier = Modifier
                 .align(Alignment.Center)
+                .scale(clockScale)
                 .fillMaxWidth()
                 .padding(
                     start = 24.dp,

@@ -3,7 +3,10 @@ package com.feedlauncher.app.ui.theme
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.CornerBasedShape
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.Modifier
 import androidx.compose.material3.Shapes
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -192,6 +195,18 @@ private val MaterialYouFallbackDarkColors = darkColorScheme(
 
 val LocalThemeMode = staticCompositionLocalOf { AppThemeMode.AMOLED }
 
+/** Width / height of the app window in dp (updates on rotation and window resize). */
+val LocalWindowWidth = staticCompositionLocalOf { 400.dp }
+val LocalWindowHeight = staticCompositionLocalOf { 800.dp }
+
+/** Wide layouts (desktop windows, tablets and phones in landscape) use multi-column content. */
+val Dp.isWideWindow: Boolean get() = this >= 720.dp
+
+/** Number of equal columns of at least [minColumn] that fit in the window width (at least 1). */
+@Composable
+fun windowColumns(minColumn: Dp, max: Int = 6): Int =
+    (LocalWindowWidth.current / minColumn).toInt().coerceIn(1, max)
+
 @Composable
 fun FeedLauncherTheme(
     themeMode: AppThemeMode,
@@ -234,8 +249,15 @@ fun FeedLauncherTheme(
     CompositionLocalProvider(LocalThemeMode provides themeMode) {
         MaterialTheme(
             colorScheme = scheme,
-            shapes = if (themeMode == AppThemeMode.CLEAN) CleanShapes else MaterialTheme.shapes,
-            content = content
-        )
+            shapes = if (themeMode == AppThemeMode.CLEAN) CleanShapes else MaterialTheme.shapes
+        ) {
+            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                CompositionLocalProvider(
+                    LocalWindowWidth provides maxWidth,
+                    LocalWindowHeight provides maxHeight,
+                    content = content
+                )
+            }
+        }
     }
 }

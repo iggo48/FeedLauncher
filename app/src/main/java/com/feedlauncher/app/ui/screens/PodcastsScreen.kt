@@ -26,9 +26,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.staggeredgrid.items
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -206,17 +211,20 @@ fun PodcastsScreen(
             .fillMaxSize()
             .background(containerColor)
     ) {
-        ScrollableLazyColumn(
+        ScrollableStaggeredGrid(
+            columns = StaggeredGridCells.Adaptive(420.dp),
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalItemSpacing = 10.dp
         ) {
             // Top actions + quick search launcher card
-            item {
+            item(span = StaggeredGridItemSpan.FullLine) {
                 Card(
                     shape = RoundedCornerShape(14.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = cardBorder
+                    border = cardBorder,
+                    modifier = Modifier.wrapContentWidth(Alignment.Start).widthIn(max = 760.dp)
                 ) {
                     Column(modifier = Modifier.padding(14.dp)) {
                         Row(
@@ -346,7 +354,7 @@ fun PodcastsScreen(
 
             // Channels strip + Edit toggle (always shown: it hosts the "Add" button)
             run {
-                item {
+                item(span = StaggeredGridItemSpan.FullLine) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(
                             modifier = Modifier
@@ -430,7 +438,7 @@ fun PodcastsScreen(
                 }
 
                 // Filter strip (Unplayed only)
-                if (channels.isNotEmpty()) item {
+                if (channels.isNotEmpty()) item(span = StaggeredGridItemSpan.FullLine) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -486,7 +494,7 @@ fun PodcastsScreen(
 
             // Empty state or episodes list
             if (channels.isEmpty()) {
-                item {
+                item(span = StaggeredGridItemSpan.FullLine) {
                     Card(
                         shape = RoundedCornerShape(14.dp),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -563,7 +571,7 @@ fun PodcastsScreen(
                     }
                 }
             } else if (filteredEpisodes.isEmpty()) {
-                item {
+                item(span = StaggeredGridItemSpan.FullLine) {
                     Card(
                         shape = RoundedCornerShape(14.dp),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -626,7 +634,7 @@ fun PodcastsScreen(
                 }
             }
 
-            item { Spacer(modifier = Modifier.height(20.dp)) }
+            item(span = StaggeredGridItemSpan.FullLine) { Spacer(modifier = Modifier.height(20.dp)) }
         }
     }
 
@@ -2041,6 +2049,8 @@ fun FullPodcastPlayerScreen(
                 .navigationBarsPadding()) {
             Column(
                 modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .widthIn(max = 640.dp)
                     .fillMaxSize()
                     .verticalScroll(podcastScrollState)
                     .padding(horizontal = 24.dp, vertical = 18.dp),

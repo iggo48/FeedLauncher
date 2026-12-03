@@ -22,7 +22,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.staggeredgrid.items
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -102,19 +107,22 @@ fun RecipesScreen(
         }
     }
 
-    ScrollableLazyColumn(
+    ScrollableStaggeredGrid(
+        columns = StaggeredGridCells.Adaptive(340.dp),
         modifier = Modifier
             .fillMaxSize()
             .background(containerColor),
         contentPadding = PaddingValues(12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalItemSpacing = 12.dp
     ) {
         // Scraper input card
-        item {
+        item(span = StaggeredGridItemSpan.FullLine) {
             Card(
                 shape = RoundedCornerShape(14.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = cardBorder
+                border = cardBorder,
+                modifier = Modifier.wrapContentWidth(Alignment.Start).widthIn(max = 760.dp)
             ) {
                 Column(modifier = Modifier.padding(14.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -228,7 +236,7 @@ fun RecipesScreen(
 
         // Saved recipes header + optional filter
         if (recipes.isNotEmpty()) {
-            item {
+            item(span = StaggeredGridItemSpan.FullLine) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -267,7 +275,7 @@ fun RecipesScreen(
         }
 
         if (filteredRecipes.isEmpty()) {
-            item {
+            item(span = StaggeredGridItemSpan.FullLine) {
                 Card(
                     shape = RoundedCornerShape(14.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -503,6 +511,8 @@ fun RecipeDetailScreen(
                 .padding(innerPadding)) {
             Column(
                 modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .widthIn(max = 760.dp)
                     .fillMaxSize()
                     .verticalScroll(recipeScrollState)
                     .padding(horizontal = 16.dp, vertical = 14.dp)
