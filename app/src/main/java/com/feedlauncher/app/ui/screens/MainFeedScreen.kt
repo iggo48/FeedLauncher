@@ -99,6 +99,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerEventPass
+import kotlin.math.roundToInt
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -329,22 +335,36 @@ fun MainFeedScreen(
         }
     }
 
-    LaunchedEffect(activeTab, isHomeAppDrawerOpen, pagerState.isScrollInProgress, homeControlsVisible, homeBarRevealNonce) {
+    // Auto-hide mode hides the tab bar on every tab: it shows for a moment after arriving on a tab, while swiping between
+    // tabs and whenever the pointer touches the bar or its screen edge, then hides again.
+    val autoHide = state.tabBarVisibility == TabBarVisibility.AUTO
+    LaunchedEffect(activeTab, isHomeAppDrawerOpen, pagerState.isScrollInProgress, homeControlsVisible, homeBarRevealNonce, autoHide) {
         if (activeTab != MainTab.HOME) {
             homeControlsVisible = false
             isHomeAppDrawerOpen = false
-            isHomeTabBarVisible = true
-        } else if (isHomeAppDrawerOpen) {
+        }
+        if (isHomeAppDrawerOpen) {
             isHomeTabBarVisible = false
         } else if (pagerState.isScrollInProgress) {
             isHomeTabBarVisible = true
-        } else if (!homeControlsVisible) {
-            // Shortly after arriving on Home, auto-hide the tab bar
+        } else if (activeTab == MainTab.HOME && homeControlsVisible) {
+            isHomeTabBarVisible = true
+        } else if (activeTab != MainTab.HOME && !autoHide) {
+            isHomeTabBarVisible = true
+        } else {
             isHomeTabBarVisible = true
             delay(2200L)
             isHomeTabBarVisible = false
-        } else {
-            isHomeTabBarVisible = true
+        }
+    }
+
+    // Pointer activity over the bar / its edge wakes the bar (throttled so it does not restart the timer every frame)
+    val lastBarPing = remember { longArrayOf(0L) }
+    val pingBar: () -> Unit = {
+        val now = System.currentTimeMillis()
+        if (now - lastBarPing[0] > 500L) {
+            lastBarPing[0] = now
+            homeBarRevealNonce++
         }
     }
 
@@ -352,8 +372,7 @@ fun MainFeedScreen(
         isHomeAppDrawerOpen -> false
         state.tabBarVisibility == TabBarVisibility.NEVER -> false
         state.tabBarVisibility == TabBarVisibility.ALWAYS -> true
-        activeTab != MainTab.HOME -> true
-        pagerState.isScrollInProgress || homeProgress < 0.98f -> true
+        pagerState.isScrollInProgress -> true
         else -> isHomeTabBarVisible || homeControlsVisible
     }
     val topBarVisibility by animateFloatAsState(
@@ -450,18 +469,17 @@ fun MainFeedScreen(
             if (tabPosition == TabBarPosition.BOTTOM && cleanTheme) {
                 Box(
                     modifier = Modifier
+                        .slideCollapse(fromTop = false) { topBarVisibility }
+                        .onPointerActivity(pingBar)
                         .navigationBarsPadding()
                         .padding(horizontal = 16.dp, vertical = 8.dp)
-                        .graphicsLayer {
-                            alpha = topBarVisibility
-                            translationY = size.height * (1f - topBarVisibility)
-                        }
                 ) {
                     PillBar(vertical = false, modifier = Modifier.fillMaxWidth())
                 }
             } else if (tabPosition == TabBarPosition.BOTTOM) {
                 Column(
                     modifier = sideBarBackground
+                        .onPointerActivity(pingBar)
                         .navigationBarsPadding()
                         .graphicsLayer { alpha = topBarVisibility }
                         .height((64f * topBarVisibility).dp + (1f * topBarVisibility).dp)
@@ -538,12 +556,10 @@ fun MainFeedScreen(
             if (tabPosition == TabBarPosition.TOP && cleanTheme) {
                 Box(
                     modifier = Modifier
+                        .slideCollapse(fromTop = true) { topBarVisibility }
+                        .onPointerActivity(pingBar)
                         .statusBarsPadding()
                         .padding(horizontal = 16.dp, vertical = 8.dp)
-                        .graphicsLayer {
-                            alpha = topBarVisibility
-                            translationY = -size.height * (1f - topBarVisibility)
-                        }
                 ) {
                     PillBar(vertical = false, modifier = Modifier.fillMaxWidth())
                 }
@@ -551,10 +567,9 @@ fun MainFeedScreen(
                 Surface(
                     color = Color.Transparent,
                     shadowElevation = if (isAmoled || cleanTheme || homeProgress > 0.05f || anyBorderGlow > 0.05f) 0.dp else 2.dp,
-                    modifier = Modifier.graphicsLayer {
-                        alpha = topBarVisibility
-                        translationY = -size.height * (1f - topBarVisibility)
-                    }
+                    modifier = Modifier
+                        .slideCollapse(fromTop = true) { topBarVisibility }
+                        .onPointerActivity(pingBar)
                 ) {
                     Column(
                         modifier = topBarBgModifier.statusBarsPadding()
@@ -596,6 +611,7 @@ fun MainFeedScreen(
             Box(
                 modifier = Modifier
                     .align(if (fromStart) Alignment.CenterStart else Alignment.CenterEnd)
+                    .onPointerActivity(pingBar)
                     .padding(innerPadding)
                     .padding(horizontal = 8.dp)
                     .graphicsLayer {
@@ -624,29 +640,42 @@ fun MainFeedScreen(
         // Pages next to Home get the wallpaper's edge glow on the side facing Home; the other pages are plain.
         @Composable
         fun GlowPage(pageIndex: Int, content: @Composable (containerColor: Color) -> Unit) {
+            // Other tabs shrink to make room for the side panel (Home keeps the full-bleed wallpaper under it).
+            val roomForPanel = tabPosition == TabBarPosition.LEFT || tabPosition == TabBarPosition.RIGHT
+            val pageContent: @Composable (Color) -> Unit = { color ->
+                if (roomForPanel) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .sideInset(left = tabPosition == TabBarPosition.LEFT) { topBarVisibility }
+                    ) { content(color) }
+                } else {
+                    content(color)
+                }
+            }
             when {
                 cleanTheme -> Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .background(MaterialTheme.colorScheme.background)
                         .padding(innerPadding)
-                ) { content(MaterialTheme.colorScheme.background) }
+                ) { pageContent(MaterialTheme.colorScheme.background) }
                 pageIndex == homePageIndex - 1 -> BorderingHomeWallpaperContainer(
                     edgeColors = ambientPalette.leftEdge,
                     glowOnRight = true,
                     innerPadding = innerPadding
-                ) { content(Color.Transparent) }
+                ) { pageContent(Color.Transparent) }
                 pageIndex == homePageIndex + 1 -> BorderingHomeWallpaperContainer(
                     edgeColors = ambientPalette.rightEdge,
                     glowOnRight = false,
                     innerPadding = innerPadding
-                ) { content(Color.Transparent) }
+                ) { pageContent(Color.Transparent) }
                 else -> Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .background(MaterialTheme.colorScheme.surface)
                         .padding(innerPadding)
-                ) { content(MaterialTheme.colorScheme.background) }
+                ) { pageContent(MaterialTheme.colorScheme.background) }
             }
         }
         Box(modifier = Modifier.fillMaxSize()) {
@@ -796,6 +825,16 @@ fun MainFeedScreen(
             }
             if (tabPosition == TabBarPosition.RIGHT) {
                 SideRail(fromStart = false)
+            }
+            // Invisible strip along the bar's edge: touching / hovering it wakes an auto-hidden bar.
+            if (autoHide) {
+                val edgeModifier = when (tabPosition) {
+                    TabBarPosition.TOP -> Modifier.align(Alignment.TopCenter).fillMaxWidth().height(14.dp)
+                    TabBarPosition.BOTTOM -> Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(14.dp)
+                    TabBarPosition.LEFT -> Modifier.align(Alignment.CenterStart).fillMaxHeight(0.7f).width(14.dp)
+                    TabBarPosition.RIGHT -> Modifier.align(Alignment.CenterEnd).fillMaxHeight(0.7f).width(14.dp)
+                }
+                Box(modifier = edgeModifier.onPointerActivity(pingBar))
             }
         }
     }
@@ -1299,6 +1338,43 @@ private fun BorderingHomeWallpaperContainer(
                 )
             }
             drawRect(brush = rimMask, blendMode = BlendMode.DstIn)
+        }
+    }
+}
+
+
+/** Collapses the layout height with [visibility] (1 = fully shown) and slides the bar out towards the top or bottom edge. */
+private fun Modifier.slideCollapse(fromTop: Boolean, visibility: () -> Float): Modifier = this
+    .layout { measurable, constraints ->
+        val placeable = measurable.measure(constraints)
+        val shown = visibility().coerceIn(0f, 1f)
+        val h = (placeable.height * shown).roundToInt()
+        layout(placeable.width, h) {
+            placeable.placeRelative(0, if (fromTop) h - placeable.height else 0)
+        }
+    }
+    .graphicsLayer { alpha = visibility().coerceIn(0f, 1f) }
+
+/** Leaves room for the side panel: the content is narrower by [SIDE_PANEL_WIDTH] * visibility on the panel's side. */
+private fun Modifier.sideInset(left: Boolean, visibility: () -> Float): Modifier = this.layout { measurable, constraints ->
+    val inset = (SIDE_PANEL_WIDTH.toPx() * visibility().coerceIn(0f, 1f)).roundToInt()
+    val width = (constraints.maxWidth - inset).coerceAtLeast(0)
+    val placeable = measurable.measure(Constraints.fixed(width, constraints.maxHeight))
+    layout(constraints.maxWidth, constraints.maxHeight) {
+        placeable.placeRelative(if (left) inset else 0, 0)
+    }
+}
+
+private val SIDE_PANEL_WIDTH = 80.dp
+
+/** Reports pointer entering / moving / pressing over this element without consuming anything. */
+private fun Modifier.onPointerActivity(onActivity: () -> Unit): Modifier = this.pointerInput(Unit) {
+    awaitPointerEventScope {
+        while (true) {
+            val event = awaitPointerEvent(PointerEventPass.Initial)
+            if (event.type == PointerEventType.Enter || event.type == PointerEventType.Move || event.type == PointerEventType.Press) {
+                onActivity()
+            }
         }
     }
 }

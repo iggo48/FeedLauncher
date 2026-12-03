@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.8.3
+- Tab bar "Auto-hide" now works on every tab, not just Home: the bar shows for a moment after you arrive on a tab and while swiping, then hides. Hover or touch the bar's screen edge to bring it back; it stays while the pointer is on it.
+- Side panel: tabs other than Home now shrink to make room when the panel is out (Home keeps the full-screen wallpaper with the panel floating over it) and grow back when it hides.
+- Top / bottom bars also give their space back to the page when hidden.
+
 ## 1.8.2
 - Side tab bar (left / right): only the tab panel slides in, floating over the content. The page keeps the full screen width and the white strip is gone.
 
