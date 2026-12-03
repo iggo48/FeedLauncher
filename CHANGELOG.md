@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.8.4
+- Auto-hide: the tab bar no longer pops up while you scroll a list. Only real pointer movement or a press on the bar / its edge brings it back, and tiny sideways nudges from touchpad scrolling no longer count as swiping between tabs. The right-edge reveal zone sits next to (not on) the scrollbar.
+
 ## 1.8.3
 - Tab bar "Auto-hide" now works on every tab, not just Home: the bar shows for a moment after you arrive on a tab and while swiping, then hides. Hover or touch the bar's screen edge to bring it back; it stays while the pointer is on it.
 - Side panel: tabs other than Home now shrink to make room when the panel is out (Home keeps the full-screen wallpaper with the panel floating over it) and grow back when it hides.

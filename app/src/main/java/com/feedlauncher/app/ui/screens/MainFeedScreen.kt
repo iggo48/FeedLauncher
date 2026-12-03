@@ -338,14 +338,18 @@ fun MainFeedScreen(
     // Auto-hide mode hides the tab bar on every tab: it shows for a moment after arriving on a tab, while swiping between
     // tabs and whenever the pointer touches the bar or its screen edge, then hides again.
     val autoHide = state.tabBarVisibility == TabBarVisibility.AUTO
-    LaunchedEffect(activeTab, isHomeAppDrawerOpen, pagerState.isScrollInProgress, homeControlsVisible, homeBarRevealNonce, autoHide) {
+    // A genuine swipe between tabs (not the tiny sideways nudge a touchpad adds while scrolling a list)
+    val isSwipingTabs by remember {
+        derivedStateOf { pagerState.isScrollInProgress && kotlin.math.abs(pagerState.currentPageOffsetFraction) > 0.08f }
+    }
+    LaunchedEffect(activeTab, isHomeAppDrawerOpen, isSwipingTabs, homeControlsVisible, homeBarRevealNonce, autoHide) {
         if (activeTab != MainTab.HOME) {
             homeControlsVisible = false
             isHomeAppDrawerOpen = false
         }
         if (isHomeAppDrawerOpen) {
             isHomeTabBarVisible = false
-        } else if (pagerState.isScrollInProgress) {
+        } else if (isSwipingTabs) {
             isHomeTabBarVisible = true
         } else if (activeTab == MainTab.HOME && homeControlsVisible) {
             isHomeTabBarVisible = true
@@ -372,7 +376,7 @@ fun MainFeedScreen(
         isHomeAppDrawerOpen -> false
         state.tabBarVisibility == TabBarVisibility.NEVER -> false
         state.tabBarVisibility == TabBarVisibility.ALWAYS -> true
-        pagerState.isScrollInProgress -> true
+        isSwipingTabs -> true
         else -> isHomeTabBarVisible || homeControlsVisible
     }
     val topBarVisibility by animateFloatAsState(
@@ -832,7 +836,7 @@ fun MainFeedScreen(
                     TabBarPosition.TOP -> Modifier.align(Alignment.TopCenter).fillMaxWidth().height(14.dp)
                     TabBarPosition.BOTTOM -> Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(14.dp)
                     TabBarPosition.LEFT -> Modifier.align(Alignment.CenterStart).fillMaxHeight(0.7f).width(14.dp)
-                    TabBarPosition.RIGHT -> Modifier.align(Alignment.CenterEnd).fillMaxHeight(0.7f).width(14.dp)
+                    TabBarPosition.RIGHT -> Modifier.align(Alignment.CenterEnd).padding(end = 14.dp).fillMaxHeight(0.7f).width(14.dp)
                 }
                 Box(modifier = edgeModifier.onPointerActivity(pingBar))
             }
@@ -1367,12 +1371,19 @@ private fun Modifier.sideInset(left: Boolean, visibility: () -> Float): Modifier
 
 private val SIDE_PANEL_WIDTH = 80.dp
 
-/** Reports pointer entering / moving / pressing over this element without consuming anything. */
+/**
+ * Reports a pointer pressing, or really moving, over this element without consuming anything. Synthetic events (the
+ * content scrolling under a stationary pointer) have an unchanged position and are ignored.
+ */
 private fun Modifier.onPointerActivity(onActivity: () -> Unit): Modifier = this.pointerInput(Unit) {
     awaitPointerEventScope {
+        var last: Offset? = null
         while (true) {
             val event = awaitPointerEvent(PointerEventPass.Initial)
-            if (event.type == PointerEventType.Enter || event.type == PointerEventType.Move || event.type == PointerEventType.Press) {
+            val pos = event.changes.firstOrNull()?.position
+            val moved = pos != null && last != null && pos != last
+            if (event.type == PointerEventType.Exit) last = null else if (pos != null) last = pos
+            if (event.type == PointerEventType.Press || (event.type == PointerEventType.Move && moved)) {
                 onActivity()
             }
         }
