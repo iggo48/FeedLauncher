@@ -66,6 +66,9 @@ data class FeedLauncherUiState(
     val tabBarPosition: TabBarPosition = TabBarPosition.TOP,
     val tabBarVisibility: TabBarVisibility = TabBarVisibility.AUTO,
     val youtubeEnabled: Boolean = true,
+    /** All tabs in display order, including disabled ones (shown dimmed in Settings -> Layout). */
+    val tabOrder: List<MainTab> = MainTab.entries,
+    val disabledTabs: Set<MainTab> = emptySet(),
     val games: List<GameEntry> = emptyList(),
     val isLoadingGames: Boolean = false,
     val isLoading: Boolean = false,
@@ -127,7 +130,11 @@ data class FeedLauncherUiState(
     val lastWebDavSyncMs: Long = 0L,
     val webDavSyncMessage: String? = null,
     val clockSettingsSyncNonce: Int = 0
-)
+) {
+    /** Tabs actually shown, in order. Home is always shown. */
+    val visibleTabs: List<MainTab>
+        get() = tabOrder.filter { it == MainTab.HOME || it !in disabledTabs }
+}
 
 private const val DEFAULT_RECIPE_BOARD_ID = "recipes-default"
 
@@ -149,6 +156,8 @@ class FeedLauncherViewModel(application: Application) : AndroidViewModel(applica
             tabBarPosition = prefs.getTabBarPosition(),
             tabBarVisibility = prefs.getTabBarVisibility(),
             youtubeEnabled = prefs.isYoutubeEnabled(),
+            tabOrder = prefs.getTabOrder(),
+            disabledTabs = prefs.getDisabledTabs(),
             savedIds = prefs.getSavedIds(),
             defaultFullArticle = prefs.isDefaultFullArticle(),
             showFullText = prefs.isDefaultFullArticle(),
@@ -239,6 +248,30 @@ class FeedLauncherViewModel(application: Application) : AndroidViewModel(applica
         prefs.setThemeMode(mode)
         _uiState.update { it.copy(themeMode = mode) }
         scheduleWebDavSync()
+    }
+
+    fun setTabEnabled(tab: MainTab, enabled: Boolean) {
+        if (tab == MainTab.HOME) return
+        val next = if (enabled) _uiState.value.disabledTabs - tab else _uiState.value.disabledTabs + tab
+        prefs.setDisabledTabs(next)
+        _uiState.update { it.copy(disabledTabs = next, currentTab = if (!enabled && it.currentTab == tab) MainTab.HOME else it.currentTab) }
+        if (!enabled && tab == MainTab.PODCASTS) {
+            // its player widget would be unreachable, so stop what is playing
+            stopAudioPlayback()
+            closeYouTubeEpisode()
+        }
+    }
+
+    /** Moves [tab] one step earlier (delta = -1) or later (delta = +1) in the order. */
+    fun moveTab(tab: MainTab, delta: Int) {
+        val order = _uiState.value.tabOrder.toMutableList()
+        val from = order.indexOf(tab)
+        val to = (from + delta).coerceIn(0, order.lastIndex)
+        if (from < 0 || from == to) return
+        order.removeAt(from)
+        order.add(to, tab)
+        prefs.setTabOrder(order)
+        _uiState.update { it.copy(tabOrder = order) }
     }
 
     fun setTabBarPosition(value: TabBarPosition) {
@@ -509,6 +542,8 @@ class FeedLauncherViewModel(application: Application) : AndroidViewModel(applica
                 tabBarPosition = it.tabBarPosition,
                 tabBarVisibility = it.tabBarVisibility,
                 youtubeEnabled = it.youtubeEnabled,
+                tabOrder = it.tabOrder,
+                disabledTabs = it.disabledTabs,
                 savedIds = it.savedIds,
                 recipes = it.recipes,
                 savedBoards = it.savedBoards,

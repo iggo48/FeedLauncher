@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.7.0
+- New Settings section **Layout**: every tab (Feed, Podcasts, Saved, Games) can be turned on or off and moved earlier/later; Home can only be moved, never turned off.
+- Tab bar position and visibility moved from Appearance to Layout.
+- The wallpaper edge glow now follows whichever tabs sit next to Home. Turning Podcasts off also stops playback and hides the Home now-playing pill.
+
 ## 1.6.0
 - New **Games** tab (fifth tab): square icons with the game name underneath, tap to launch.
   - Android: lists installed apps that Android classifies as games.

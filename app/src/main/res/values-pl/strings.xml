@@ -420,4 +420,10 @@
     <string name="games_empty_title">Nie znaleziono gier</string>
     <string name="games_empty_android">Nie znaleziono zainstalowanych gier. Pojawiają się tu aplikacje, które Android klasyfikuje jako gry.</string>
     <string name="games_empty_desktop">Nie znaleziono gier ze Steama. Zainstaluj Steama i gry albo sprawdź, czy biblioteka Steam jest w ~/.local/share/Steam.</string>
+    <string name="settings_section_layout">Układ</string>
+    <string name="settings_layout_tabs_title">Zakładki</string>
+    <string name="settings_layout_tabs_hint">Włączaj i wyłączaj zakładki oraz zmieniaj ich kolejność. Home nie można wyłączyć.</string>
+    <string name="settings_layout_move_up_cd">Przesuń wcześniej</string>
+    <string name="settings_layout_move_down_cd">Przesuń później</string>
+    <string name="settings_layout_home_always">Zawsze włączone</string>
 </resources>

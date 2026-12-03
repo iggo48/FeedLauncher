@@ -420,4 +420,10 @@
     <string name="games_empty_title">No games found</string>
     <string name="games_empty_android">No installed games were found. Games that Android classifies as games appear here.</string>
     <string name="games_empty_desktop">No Steam games were found. Install Steam and some games, or check that your Steam library is in ~/.local/share/Steam.</string>
+    <string name="settings_section_layout">Layout</string>
+    <string name="settings_layout_tabs_title">Tabs</string>
+    <string name="settings_layout_tabs_hint">Turn tabs on or off and change their order. Home cannot be turned off.</string>
+    <string name="settings_layout_move_up_cd">Move earlier</string>
+    <string name="settings_layout_move_down_cd">Move later</string>
+    <string name="settings_layout_home_always">Always on</string>
 </resources>

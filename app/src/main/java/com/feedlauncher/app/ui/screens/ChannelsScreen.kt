@@ -50,6 +50,9 @@ import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.RssFeed
 import androidx.compose.material.icons.filled.SmartDisplay
+import androidx.compose.material.icons.filled.SportsEsports
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -89,6 +92,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.feedlauncher.app.data.AppThemeMode
+import com.feedlauncher.app.data.MainTab
 import com.feedlauncher.app.data.TabBarPosition
 import com.feedlauncher.app.data.TabBarVisibility
 import com.feedlauncher.app.data.FeedCategory
@@ -124,6 +128,10 @@ fun ChannelsScreen(
     onSelectTabBarVisibility: (TabBarVisibility) -> Unit = {},
     youtubeEnabled: Boolean = true,
     onToggleYoutubeEnabled: (Boolean) -> Unit = {},
+    tabOrder: List<MainTab> = MainTab.entries,
+    disabledTabs: Set<MainTab> = emptySet(),
+    onToggleTab: (MainTab, Boolean) -> Unit = { _, _ -> },
+    onMoveTab: (MainTab, Int) -> Unit = { _, _ -> },
     onToggleDefaultFullArticle: () -> Unit,
     webDavConfig: WebDavConfig = WebDavConfig(),
     isWebDavSyncing: Boolean = false,
@@ -479,8 +487,18 @@ fun ChannelsScreen(
                         }
                     }
 
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
+                }
+            }
+        }
+        item { SettingsSectionHeader(stringResource(R.string.settings_section_layout)) }
+        item {
+            Card(
+                shape = RoundedCornerShape(12.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = cardBorder
+            ) {
+                Column {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -519,6 +537,91 @@ fun ChannelsScreen(
                             label = { stringResource(it.labelRes) },
                             onSelect = onSelectTabBarVisibility
                         )
+                    }
+                }
+            }
+        }
+        item {
+            Card(
+                shape = RoundedCornerShape(12.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = cardBorder
+            ) {
+                Column {
+                    Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+                        Text(
+                            text = stringResource(R.string.settings_layout_tabs_title),
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                        Text(
+                            text = stringResource(R.string.settings_layout_tabs_hint),
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    val tabInfo = mapOf(
+                        MainTab.FEED to (Icons.Filled.RssFeed to R.string.tab_rss),
+                        MainTab.PODCASTS to (Icons.Filled.Headphones to R.string.tab_podcasts),
+                        MainTab.HOME to (Icons.Filled.Home to R.string.tab_home),
+                        MainTab.SAVED to (Icons.Filled.Bookmark to R.string.tab_saved),
+                        MainTab.GAMES to (Icons.Filled.SportsEsports to R.string.tab_games)
+                    )
+                    tabOrder.forEachIndexed { index, tab ->
+                        val info = tabInfo[tab] ?: return@forEachIndexed
+                        val enabled = tab == MainTab.HOME || tab !in disabledTabs
+                        if (index > 0) {
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 14.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = info.first,
+                                contentDescription = null,
+                                tint = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(info.second),
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+                                )
+                                if (tab == MainTab.HOME) {
+                                    Text(
+                                        text = stringResource(R.string.settings_layout_home_always),
+                                        fontSize = 12.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                            IconButton(onClick = { onMoveTab(tab, -1) }, enabled = index > 0) {
+                                Icon(
+                                    imageVector = Icons.Filled.KeyboardArrowUp,
+                                    contentDescription = stringResource(R.string.settings_layout_move_up_cd)
+                                )
+                            }
+                            IconButton(onClick = { onMoveTab(tab, 1) }, enabled = index < tabOrder.lastIndex) {
+                                Icon(
+                                    imageVector = Icons.Filled.KeyboardArrowDown,
+                                    contentDescription = stringResource(R.string.settings_layout_move_down_cd)
+                                )
+                            }
+                            if (tab == MainTab.HOME) {
+                                Spacer(modifier = Modifier.width(52.dp))
+                            } else {
+                                Switch(
+                                    checked = enabled,
+                                    onCheckedChange = { onToggleTab(tab, it) }
+                                )
+                            }
+                        }
                     }
                 }
             }

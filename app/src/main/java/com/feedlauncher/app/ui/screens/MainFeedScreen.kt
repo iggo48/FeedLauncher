@@ -197,12 +197,12 @@ fun MainFeedScreen(
     val coroutineScope = rememberCoroutineScope()
     var showAddDialog by remember { mutableStateOf(false) }
 
-    val tabs = remember { MainTab.entries }
+    val tabs = state.visibleTabs
     val initialPage = tabs.indexOf(state.currentTab).coerceAtLeast(0)
     val pagerState = rememberPagerState(initialPage = initialPage, pageCount = { tabs.size })
 
     // Sync external tab changes -> smooth pager slide
-    LaunchedEffect(state.currentTab) {
+    LaunchedEffect(state.currentTab, tabs) {
         val targetIdx = tabs.indexOf(state.currentTab).coerceAtLeast(0)
         if (pagerState.currentPage != targetIdx) {
             pagerState.animateScrollToPage(targetIdx)
@@ -273,8 +273,9 @@ fun MainFeedScreen(
 
     val activeTab = tabs.getOrElse(pagerState.currentPage) { state.currentTab }
     val homePageIndex = remember(tabs) { tabs.indexOf(MainTab.HOME) }
-    val podcastsPageIndex = remember(tabs) { tabs.indexOf(MainTab.PODCASTS) }
-    val recipesPageIndex = remember(tabs) { tabs.indexOf(MainTab.SAVED) } // right neighbour of Home
+    // The pages directly left / right of Home pick up the wallpaper's edge glow (names kept from the old fixed layout)
+    val podcastsPageIndex = remember(tabs) { if (homePageIndex > 0) homePageIndex - 1 else -1 }
+    val recipesPageIndex = remember(tabs) { if (homePageIndex in 0 until tabs.lastIndex) homePageIndex + 1 else -1 }
 
     val homeProgress by remember(homePageIndex) {
         derivedStateOf {
@@ -366,93 +367,36 @@ fun MainFeedScreen(
     // The five primary tabs, shared by the top / bottom bars and the side rails.
     @Composable
     fun NavTabItems(itemModifier: Modifier) {
-                        FbTabItem(
-                            selected = activeTab == MainTab.FEED,
-                            selectedIcon = Icons.Filled.RssFeed,
-                            unselectedIcon = Icons.Filled.RssFeed,
-                            contentDescription = stringResource(R.string.tab_rss),
-                            wallpaperBlend = homeProgress,
-                            onClick = {
-                                if (!shouldShowTopBar) return@FbTabItem
-                                if (activeTab == MainTab.FEED) {
-                                    coroutineScope.launch { feedListState.animateScrollToItem(0) }
-                                } else {
-                                    onSelectTab(MainTab.FEED)
-                                    coroutineScope.launch {
-                                        pagerState.animateScrollToPage(tabs.indexOf(MainTab.FEED))
-                                    }
-                                }
-                            },
-                            modifier = itemModifier
-                        )
-                        FbTabItem(
-                            selected = activeTab == MainTab.PODCASTS,
-                            selectedIcon = Icons.Filled.Headphones,
-                            unselectedIcon = Icons.Outlined.Headphones,
-                            contentDescription = stringResource(R.string.tab_podcasts),
-                            wallpaperBlend = homeProgress,
-                            onClick = {
-                                if (!shouldShowTopBar) return@FbTabItem
-                                if (activeTab != MainTab.PODCASTS) {
-                                    onSelectTab(MainTab.PODCASTS)
-                                    coroutineScope.launch {
-                                        pagerState.animateScrollToPage(tabs.indexOf(MainTab.PODCASTS))
-                                    }
-                                }
-                            },
-                            modifier = itemModifier
-                        )
-                        FbTabItem(
-                            selected = activeTab == MainTab.HOME,
-                            selectedIcon = Icons.Filled.Home,
-                            unselectedIcon = Icons.Outlined.Home,
-                            contentDescription = stringResource(R.string.tab_home),
-                            wallpaperBlend = homeProgress,
-                            onClick = {
-                                if (!shouldShowTopBar) return@FbTabItem
-                                if (activeTab != MainTab.HOME) {
-                                    onSelectTab(MainTab.HOME)
-                                    coroutineScope.launch {
-                                        pagerState.animateScrollToPage(tabs.indexOf(MainTab.HOME))
-                                    }
-                                }
-                            },
-                            modifier = itemModifier
-                        )
-                        FbTabItem(
-                            selected = activeTab == MainTab.SAVED,
-                            selectedIcon = Icons.Filled.Bookmark,
-                            unselectedIcon = Icons.Filled.BookmarkBorder,
-                            contentDescription = stringResource(R.string.tab_saved),
-                            wallpaperBlend = homeProgress,
-                            onClick = {
-                                if (!shouldShowTopBar) return@FbTabItem
-                                if (activeTab != MainTab.SAVED) {
-                                    onSelectTab(MainTab.SAVED)
-                                    coroutineScope.launch {
-                                        pagerState.animateScrollToPage(tabs.indexOf(MainTab.SAVED))
-                                    }
-                                }
-                            },
-                            modifier = itemModifier
-                        )
-                        FbTabItem(
-                            selected = activeTab == MainTab.GAMES,
-                            selectedIcon = Icons.Filled.SportsEsports,
-                            unselectedIcon = Icons.Outlined.SportsEsports,
-                            contentDescription = stringResource(R.string.tab_games),
-                            wallpaperBlend = homeProgress,
-                            onClick = {
-                                if (!shouldShowTopBar) return@FbTabItem
-                                if (activeTab != MainTab.GAMES) {
-                                    onSelectTab(MainTab.GAMES)
-                                    coroutineScope.launch {
-                                        pagerState.animateScrollToPage(tabs.indexOf(MainTab.GAMES))
-                                    }
-                                }
-                            },
-                            modifier = itemModifier
-                        )
+        tabs.forEach { tab ->
+            val (selectedIcon, unselectedIcon, labelRes) = when (tab) {
+                MainTab.FEED -> Triple(Icons.Filled.RssFeed, Icons.Filled.RssFeed, R.string.tab_rss)
+                MainTab.PODCASTS -> Triple(Icons.Filled.Headphones, Icons.Outlined.Headphones, R.string.tab_podcasts)
+                MainTab.HOME -> Triple(Icons.Filled.Home, Icons.Outlined.Home, R.string.tab_home)
+                MainTab.SAVED -> Triple(Icons.Filled.Bookmark, Icons.Filled.BookmarkBorder, R.string.tab_saved)
+                MainTab.GAMES -> Triple(Icons.Filled.SportsEsports, Icons.Outlined.SportsEsports, R.string.tab_games)
+            }
+            FbTabItem(
+                selected = activeTab == tab,
+                selectedIcon = selectedIcon,
+                unselectedIcon = unselectedIcon,
+                contentDescription = stringResource(labelRes),
+                wallpaperBlend = homeProgress,
+                onClick = {
+                    if (!shouldShowTopBar) return@FbTabItem
+                    if (activeTab == tab) {
+                        if (tab == MainTab.FEED) {
+                            coroutineScope.launch { feedListState.animateScrollToItem(0) }
+                        }
+                    } else {
+                        onSelectTab(tab)
+                        coroutineScope.launch {
+                            pagerState.animateScrollToPage(tabs.indexOf(tab))
+                        }
+                    }
+                },
+                modifier = itemModifier
+            )
+        }
     }
 
     // Tab bar styling for the bottom bar and side rails: opaque on normal tabs, a dark scrim over the Home wallpaper.
@@ -585,6 +529,28 @@ fun MainFeedScreen(
             }
         }
     ) { innerPadding ->
+        // Pages next to Home get the wallpaper's edge glow on the side facing Home; the other pages are plain.
+        @Composable
+        fun GlowPage(pageIndex: Int, content: @Composable (containerColor: Color) -> Unit) {
+            when (pageIndex) {
+                homePageIndex - 1 -> BorderingHomeWallpaperContainer(
+                    edgeColors = ambientPalette.leftEdge,
+                    glowOnRight = true,
+                    innerPadding = innerPadding
+                ) { content(Color.Transparent) }
+                homePageIndex + 1 -> BorderingHomeWallpaperContainer(
+                    edgeColors = ambientPalette.rightEdge,
+                    glowOnRight = false,
+                    innerPadding = innerPadding
+                ) { content(Color.Transparent) }
+                else -> Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(MaterialTheme.colorScheme.surface)
+                        .padding(innerPadding)
+                ) { content(MaterialTheme.colorScheme.background) }
+            }
+        }
         Row(modifier = Modifier.fillMaxSize()) {
             if (tabPosition == TabBarPosition.LEFT) {
                 Column(
@@ -612,12 +578,7 @@ fun MainFeedScreen(
                     ) {
                         when (tabs[pageIndex]) {
                             MainTab.FEED -> {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .background(MaterialTheme.colorScheme.surface)
-                                        .padding(innerPadding)
-                                ) {
+                                GlowPage(pageIndex) { _ ->
                                     UnifiedArticleFeedPage(
                                         articles = displayedArticles,
                                         listState = feedListState,
@@ -636,11 +597,7 @@ fun MainFeedScreen(
                             }
 
                             MainTab.PODCASTS -> {
-                                BorderingHomeWallpaperContainer(
-                                    edgeColors = ambientPalette.leftEdge,
-                                    glowOnRight = true,
-                                    innerPadding = innerPadding
-                                ) {
+                                GlowPage(pageIndex) { pageColor ->
                                     PodcastsScreen(
                                         channels = state.podcastChannels,
                                         episodes = state.podcastEpisodes,
@@ -677,7 +634,7 @@ fun MainFeedScreen(
                                         onStopNowPlaying = stopNowPlaying,
                                         onToggleEpisodePlayed = onTogglePodcastEpisodePlayed,
                                         onShareEpisode = onSharePodcastEpisode,
-                                        containerColor = Color.Transparent
+                                        containerColor = pageColor
                                     )
                                 }
                             }
@@ -702,7 +659,7 @@ fun MainFeedScreen(
                                     onClockSettingsChanged = onClockSettingsChanged,
                                     onAppDrawerVisibilityChanged = { open -> isHomeAppDrawerOpen = open },
                                     onAmbientPaletteChanged = { pal -> ambientPalette = pal },
-                                    nowPlayingTitle = nowPlaying?.episode?.title,
+                                    nowPlayingTitle = if (MainTab.PODCASTS in tabs) nowPlaying?.episode?.title else null,
                                     isNowPlaying = nowPlaying?.isPlaying == true,
                                     onNowPlayingClick = { onSelectTab(MainTab.PODCASTS) }
                                 )
@@ -710,11 +667,7 @@ fun MainFeedScreen(
 
 
                             MainTab.SAVED -> {
-                                BorderingHomeWallpaperContainer(
-                                    edgeColors = ambientPalette.rightEdge,
-                                    glowOnRight = false,
-                                    innerPadding = innerPadding
-                                ) {
+                                GlowPage(pageIndex) { pageColor ->
                                     SavedBoardsScreen(
                                         boards = state.savedBoards,
                                         savedEntries = state.savedEntries,
@@ -734,23 +687,19 @@ fun MainFeedScreen(
                                         onClearRecipeError = onClearRecipeError,
                                         onOpenRecipe = onOpenRecipe,
                                         onDeleteRecipe = onDeleteRecipe,
-                                        containerColor = Color.Transparent
+                                        containerColor = pageColor
                                     )
                                 }
                             }
 
                             MainTab.GAMES -> {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .background(MaterialTheme.colorScheme.surface)
-                                        .padding(innerPadding)
-                                ) {
+                                GlowPage(pageIndex) { pageColor ->
                                     GamesScreen(
                                         games = state.games,
                                         isLoading = state.isLoadingGames,
                                         onLaunchGame = onLaunchGame,
-                                        onRefresh = onRefreshGames
+                                        onRefresh = onRefreshGames,
+                                        containerColor = pageColor
                                     )
                                 }
                             }

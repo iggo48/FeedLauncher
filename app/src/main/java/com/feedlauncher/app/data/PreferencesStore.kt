@@ -107,6 +107,31 @@ class PreferencesStore(context: Context) {
         prefs.edit().putString(KEY_TAB_BAR_VISIBILITY, value.name).apply()
     }
 
+    /** All tabs in display order (disabled tabs included); always contains every [MainTab] exactly once. */
+    fun getTabOrder(): List<MainTab> {
+        val stored = prefs.getString(KEY_TAB_ORDER, null).orEmpty()
+            .split(",")
+            .mapNotNull { name -> runCatching { MainTab.valueOf(name.trim()) }.getOrNull() }
+            .distinct()
+        return stored + MainTab.entries.filterNot { it in stored }
+    }
+
+    fun setTabOrder(order: List<MainTab>) {
+        prefs.edit().putString(KEY_TAB_ORDER, order.joinToString(",") { it.name }).apply()
+    }
+
+    /** Tabs the user switched off. Home can never be disabled. */
+    fun getDisabledTabs(): Set<MainTab> =
+        prefs.getString(KEY_DISABLED_TABS, null).orEmpty()
+            .split(",")
+            .mapNotNull { name -> runCatching { MainTab.valueOf(name.trim()) }.getOrNull() }
+            .filter { it != MainTab.HOME }
+            .toSet()
+
+    fun setDisabledTabs(tabs: Set<MainTab>) {
+        prefs.edit().putString(KEY_DISABLED_TABS, tabs.filter { it != MainTab.HOME }.joinToString(",") { it.name }).apply()
+    }
+
     fun isYoutubeEnabled(): Boolean = prefs.getBoolean(KEY_YOUTUBE_ENABLED, true)
 
     fun setYoutubeEnabled(value: Boolean) {
@@ -314,6 +339,8 @@ class PreferencesStore(context: Context) {
         private const val KEY_TAB_BAR_POSITION = "tab_bar_position"
         private const val KEY_TAB_BAR_VISIBILITY = "tab_bar_visibility"
         private const val KEY_YOUTUBE_ENABLED = "youtube_enabled"
+        private const val KEY_TAB_ORDER = "tab_order"
+        private const val KEY_DISABLED_TABS = "disabled_tabs"
         private const val KEY_USERNAME = "username"
         private const val KEY_API_PASSWORD = "api_password"
         private const val KEY_AUTH_TOKEN = "auth_token"
