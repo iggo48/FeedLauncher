@@ -68,7 +68,8 @@ enum class MainTab {
     FEED,
     PODCASTS,
     HOME,
-    SAVED
+    SAVED,
+    GAMES
 }
 
 data class RecipeIngredient(
@@ -110,6 +111,18 @@ sealed class ReaderBlock {
 
 /** What a board holds: saved articles, or recipes imported from URLs. */
 enum class BoardType { ARTICLES, RECIPES }
+
+/** A game shown in the Games tab: an installed Android game, or a Steam game on desktop. */
+data class GameEntry(
+    val id: String,
+    val name: String,
+    /** Ready bitmap icon (Android app icons). */
+    val icon: androidx.compose.ui.graphics.ImageBitmap? = null,
+    /** Image URL or local file path (Steam artwork). */
+    val iconSource: String? = null,
+    /** Android: package name. Steam: app id. */
+    val launchTarget: String = id
+)
 
 data class SavedBoard(
     val id: String,

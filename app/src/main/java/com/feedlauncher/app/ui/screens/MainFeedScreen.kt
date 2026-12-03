@@ -53,6 +53,8 @@ import androidx.compose.material.icons.filled.MarkEmailUnread
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Restaurant
+import androidx.compose.material.icons.outlined.SportsEsports
+import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material.icons.filled.RssFeed
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Search
@@ -186,6 +188,8 @@ fun MainFeedScreen(
     onShowYouTubePlayer: () -> Unit = {},
     onToggleYouTubePlayPause: () -> Unit = {},
     onStopYouTube: () -> Unit = {},
+    onLaunchGame: (com.feedlauncher.app.data.GameEntry) -> Unit = {},
+    onRefreshGames: () -> Unit = {},
     onClockSettingsChanged: () -> Unit = {}
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
@@ -427,6 +431,23 @@ fun MainFeedScreen(
                                     onSelectTab(MainTab.SAVED)
                                     coroutineScope.launch {
                                         pagerState.animateScrollToPage(tabs.indexOf(MainTab.SAVED))
+                                    }
+                                }
+                            },
+                            modifier = itemModifier
+                        )
+                        FbTabItem(
+                            selected = activeTab == MainTab.GAMES,
+                            selectedIcon = Icons.Filled.SportsEsports,
+                            unselectedIcon = Icons.Outlined.SportsEsports,
+                            contentDescription = stringResource(R.string.tab_games),
+                            wallpaperBlend = homeProgress,
+                            onClick = {
+                                if (!shouldShowTopBar) return@FbTabItem
+                                if (activeTab != MainTab.GAMES) {
+                                    onSelectTab(MainTab.GAMES)
+                                    coroutineScope.launch {
+                                        pagerState.animateScrollToPage(tabs.indexOf(MainTab.GAMES))
                                     }
                                 }
                             },
@@ -714,6 +735,22 @@ fun MainFeedScreen(
                                         onOpenRecipe = onOpenRecipe,
                                         onDeleteRecipe = onDeleteRecipe,
                                         containerColor = Color.Transparent
+                                    )
+                                }
+                            }
+
+                            MainTab.GAMES -> {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .background(MaterialTheme.colorScheme.surface)
+                                        .padding(innerPadding)
+                                ) {
+                                    GamesScreen(
+                                        games = state.games,
+                                        isLoading = state.isLoadingGames,
+                                        onLaunchGame = onLaunchGame,
+                                        onRefresh = onRefreshGames
                                     )
                                 }
                             }

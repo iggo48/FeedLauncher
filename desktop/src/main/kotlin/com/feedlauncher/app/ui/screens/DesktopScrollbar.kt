@@ -5,6 +5,7 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.VerticalScrollbar
 import androidx.compose.foundation.v2.ScrollbarAdapter
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState
 import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -79,6 +80,16 @@ internal fun PlatformVerticalScrollbar(state: ScrollState, modifier: Modifier = 
         scrollable = state,
         adapter = rememberScrollbarAdapter(state),
         viewportPx = { state.viewportSize.toFloat() },
+        modifier = modifier
+    )
+}
+
+@Composable
+internal fun PlatformVerticalScrollbar(state: LazyGridState, modifier: Modifier = Modifier) {
+    ScrollbarWithKeyboard(
+        scrollable = state,
+        adapter = rememberScrollbarAdapter(state),
+        viewportPx = { state.layoutInfo.viewportSize.height.toFloat() },
         modifier = modifier
     )
 }

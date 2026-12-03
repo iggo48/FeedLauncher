@@ -169,7 +169,9 @@ fun FeedLauncherDesktopApp() {
                         onShowYouTubePlayer = { vm.showYouTubePlayer() },
                         onToggleYouTubePlayPause = { vm.toggleYouTubePlayPause() },
                         onStopYouTube = { vm.closeYouTubeEpisode() },
-                        onClockSettingsChanged = { vm.onClockOrWallpaperChanged() }
+                        onLaunchGame = { vm.launchGameEntry(it) },
+                            onRefreshGames = { vm.loadGames() },
+                            onClockSettingsChanged = { vm.onClockOrWallpaperChanged() }
                     )
 
 

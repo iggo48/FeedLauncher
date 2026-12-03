@@ -7,6 +7,9 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.feedlauncher.app.data.AppThemeMode
 import com.feedlauncher.app.data.BoardType
+import com.feedlauncher.app.data.GameEntry
+import com.feedlauncher.app.data.launchGame
+import com.feedlauncher.app.data.loadInstalledGames
 import com.feedlauncher.app.data.TabBarPosition
 import com.feedlauncher.app.data.TabBarVisibility
 import com.feedlauncher.app.data.Article
@@ -63,6 +66,8 @@ data class FeedLauncherUiState(
     val tabBarPosition: TabBarPosition = TabBarPosition.TOP,
     val tabBarVisibility: TabBarVisibility = TabBarVisibility.AUTO,
     val youtubeEnabled: Boolean = true,
+    val games: List<GameEntry> = emptyList(),
+    val isLoadingGames: Boolean = false,
     val isLoading: Boolean = false,
     val isRefreshing: Boolean = false,
     val isLoadingMore: Boolean = false,
@@ -545,6 +550,7 @@ class FeedLauncherViewModel(application: Application) : AndroidViewModel(applica
     fun selectTab(tab: MainTab) {
         val current = _uiState.value
         _uiState.update { it.copy(currentTab = tab) }
+        if (tab == MainTab.GAMES) loadGames()
 
         if (tab == MainTab.PODCASTS && current.podcastChannels.isNotEmpty() && current.podcastEpisodes.isEmpty()) {
             refreshPodcasts()
@@ -554,6 +560,26 @@ class FeedLauncherViewModel(application: Application) : AndroidViewModel(applica
         if (tab == MainTab.FEED && current.articles.isEmpty()) {
             loadStream(reset = true)
         }
+    }
+
+    private var gamesJob: Job? = null
+
+    /** (Re)loads the Games tab: installed games on Android, the Steam library on desktop. */
+    fun loadGames() {
+        if (gamesJob?.isActive == true) return
+        gamesJob = viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingGames = true) }
+            val loaded = try {
+                loadInstalledGames(getApplication())
+            } catch (_: Exception) {
+                emptyList()
+            }
+            _uiState.update { it.copy(games = loaded, isLoadingGames = false) }
+        }
+    }
+
+    fun launchGameEntry(game: GameEntry) {
+        launchGame(getApplication(), game)
     }
 
     fun toggleUnreadOnly() {

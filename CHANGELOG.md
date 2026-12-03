@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.0
+- New **Games** tab (fifth tab): square icons with the game name underneath, tap to launch.
+  - Android: lists installed apps that Android classifies as games.
+  - Desktop: lists installed Steam games (native, legacy and Flatpak Steam, all library folders) and launches them through Steam.
+
 ## 1.5.0
 - Recipes are merged into the Saved tab (the separate Recipes tab is gone; the tab bar has four tabs).
 - New board type: **recipe boards**. Create one with "New board" -> Recipes, then paste recipe URLs into it to import them. Article boards work as before.

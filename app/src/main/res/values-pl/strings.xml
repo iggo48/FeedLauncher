@@ -413,4 +413,11 @@
     <string name="boards_type_recipes">Przepisy</string>
     <string name="boards_recipes_count">Przepisów: %1$d</string>
     <string name="boards_delete_recipes_body">Tablica i wszystkie zapisane w niej przepisy zostaną usunięte.</string>
+    <string name="tab_games">Gry</string>
+    <string name="games_title">Gry</string>
+    <string name="games_count">Gry: %1$d</string>
+    <string name="games_refresh_cd">Odśwież gry</string>
+    <string name="games_empty_title">Nie znaleziono gier</string>
+    <string name="games_empty_android">Nie znaleziono zainstalowanych gier. Pojawiają się tu aplikacje, które Android klasyfikuje jako gry.</string>
+    <string name="games_empty_desktop">Nie znaleziono gier ze Steama. Zainstaluj Steama i gry albo sprawdź, czy biblioteka Steam jest w ~/.local/share/Steam.</string>
 </resources>

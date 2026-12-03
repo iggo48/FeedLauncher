@@ -222,6 +222,8 @@ class MainActivity : ComponentActivity() {
                             onShowYouTubePlayer = { vm.showYouTubePlayer() },
                             onToggleYouTubePlayPause = { vm.toggleYouTubePlayPause() },
                             onStopYouTube = { vm.closeYouTubeEpisode() },
+                            onLaunchGame = { vm.launchGameEntry(it) },
+                            onRefreshGames = { vm.loadGames() },
                             onClockSettingsChanged = { vm.onClockOrWallpaperChanged() }
                         )
 
