@@ -43,6 +43,7 @@ class PodcastAudioPlayer(
     @Volatile private var loaded = false
     @Volatile private var videoWindowId = 0L
     @Volatile private var videoAudioOnly = false
+    @Volatile private var startPaused = false
 
     fun playEpisode(episode: PodcastEpisode, startPositionMs: Long = 0L) {
         val url = episode.audioUrl
@@ -54,6 +55,7 @@ class PodcastAudioPlayer(
             togglePlayPause()
             return
         }
+        startPaused = false
         launch(episode, url, startPositionMs)
     }
 
@@ -63,10 +65,12 @@ class PodcastAudioPlayer(
         url: String,
         startPositionMs: Long = 0L,
         windowId: Long = 0L,
-        audioOnly: Boolean = false
+        audioOnly: Boolean = false,
+        paused: Boolean = false
     ) {
         videoWindowId = windowId
         videoAudioOnly = audioOnly
+        startPaused = paused
         launch(episode, url, startPositionMs)
     }
 
@@ -105,6 +109,7 @@ class PodcastAudioPlayer(
                 "--user-agent=Mozilla/5.0 (X11; Linux x86_64) FeedLauncher")
         }
         if (startPositionMs > 1500L) cmd += "--start=${startPositionMs / 1000.0}"
+        if (startPaused) cmd += "--pause=yes"
         cmd += "--"
         cmd += url
 
@@ -173,7 +178,7 @@ class PodcastAudioPlayer(
         when (o.optString("event")) {
             "file-loaded" -> {
                 loaded = true
-                _state.update { it.copy(isBuffering = false, isPlaying = true, errorMessage = null) }
+                _state.update { it.copy(isBuffering = false, isPlaying = !startPaused, errorMessage = null) }
             }
             "end-file" -> {
                 val reason = o.optString("reason")

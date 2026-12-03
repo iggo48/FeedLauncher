@@ -46,7 +46,9 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import com.feedlauncher.app.ui.theme.LocalWindowWidth
 import com.feedlauncher.app.ui.theme.RoundedCornerShape
+import com.feedlauncher.app.ui.theme.isWideWindow
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bookmark
@@ -121,6 +123,8 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.feedlauncher.app.data.AppThemeMode
@@ -399,6 +403,8 @@ fun MainFeedScreen(
     val stopNowPlaying: () -> Unit = { if (isYouTubeActive) onStopYouTube() else onStopAudioPlayback() }
 
     val tabPosition = state.tabBarPosition
+    // Bigger tab bar on wide windows (desktop, tablets, landscape)
+    val barScale = if (LocalWindowWidth.current.isWideWindow) 1.3f else 1f
 
     // The five primary tabs, shared by the top / bottom bars and the side rails.
     @Composable
@@ -418,6 +424,7 @@ fun MainFeedScreen(
                 contentDescription = stringResource(labelRes),
                 wallpaperBlend = barBlend,
                 pill = cleanTheme,
+                scale = barScale,
                 onClick = {
                     if (!shouldShowTopBar) return@FbTabItem
                     if (activeTab == tab) {
@@ -452,7 +459,7 @@ fun MainFeedScreen(
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    NavTabItems(Modifier.width(52.dp).height(46.dp))
+                    NavTabItems(Modifier.width(52.dp * barScale).height(46.dp * barScale))
                 }
             } else {
                 Row(
@@ -460,7 +467,7 @@ fun MainFeedScreen(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    NavTabItems(Modifier.weight(1f).height(46.dp))
+                    NavTabItems(Modifier.weight(1f).height(46.dp * barScale))
                 }
             }
         }
@@ -487,7 +494,7 @@ fun MainFeedScreen(
                         .padding(horizontal = 16.dp, vertical = 8.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    PillBar(vertical = false, modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth())
+                    PillBar(vertical = false, modifier = Modifier.widthIn(max = 480.dp * barScale).fillMaxWidth())
                 }
             } else if (tabPosition == TabBarPosition.BOTTOM) {
                 Column(
@@ -495,7 +502,7 @@ fun MainFeedScreen(
                         .onPointerActivity(pingBar)
                         .navigationBarsPadding()
                         .graphicsLayer { alpha = topBarVisibility }
-                        .height((64f * topBarVisibility).dp + (1f * topBarVisibility).dp)
+                        .height((64f * barScale * topBarVisibility).dp + (1f * topBarVisibility).dp)
                         .clipToBounds()
                 ) {
                     Box(
@@ -507,7 +514,7 @@ fun MainFeedScreen(
                     Row(
                         modifier = Modifier
                             .align(Alignment.CenterHorizontally)
-                            .widthIn(max = 560.dp)
+                            .widthIn(max = 560.dp * barScale)
                             .fillMaxWidth()
                             .padding(horizontal = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -578,7 +585,7 @@ fun MainFeedScreen(
                         .padding(horizontal = 16.dp, vertical = 8.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    PillBar(vertical = false, modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth())
+                    PillBar(vertical = false, modifier = Modifier.widthIn(max = 480.dp * barScale).fillMaxWidth())
                 }
             } else if (tabPosition == TabBarPosition.TOP) {
                 Surface(
@@ -648,7 +655,7 @@ fun MainFeedScreen(
                         verticalArrangement = Arrangement.Center,
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        NavTabItems(Modifier.width(56.dp).height(60.dp))
+                        NavTabItems(Modifier.width(56.dp * barScale).height(60.dp * barScale))
                     }
                 }
             }
@@ -664,7 +671,7 @@ fun MainFeedScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .sideInset(left = tabPosition == TabBarPosition.LEFT) { topBarVisibility }
+                            .sideInset(left = tabPosition == TabBarPosition.LEFT, panelWidth = 80.dp * barScale) { topBarVisibility }
                     ) { content(color) }
                 } else {
                     content(color)
@@ -890,14 +897,17 @@ private fun UnifiedArticleFeedPage(
         onRefresh = onRefresh,
         modifier = Modifier.fillMaxSize()
     ) {
-        // One column on phones, several on wide windows (desktop, tablets, landscape)
+        // A single timeline column (like a social feed): full width on phones, centred and capped on wide windows
         LazyVerticalStaggeredGrid(
-            columns = StaggeredGridCells.Adaptive(400.dp),
+            columns = StaggeredGridCells.Fixed(1),
             state = listState,
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 14.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalItemSpacing = 8.dp
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .widthIn(max = 640.dp)
+                .fillMaxSize(),
+            contentPadding = PaddingValues(top = 0.dp, bottom = 24.dp),
+            horizontalArrangement = Arrangement.spacedBy(0.dp),
+            verticalItemSpacing = 0.dp
         ) {
             item(span = StaggeredGridItemSpan.FullLine) {
                 Surface(
@@ -991,6 +1001,13 @@ private fun UnifiedArticleFeedPage(
                         }
                     }
                 }
+            }
+            item(span = StaggeredGridItemSpan.FullLine) {
+                FeedStoriesRow(
+                    subscriptions = state.subscriptions,
+                    selectedStreamId = state.selectedStreamId,
+                    onSelect = { sub -> onSelectStreamFilter(sub.id, sub.title) }
+                )
             }
 
             if (state.isLoading && articles.isEmpty()) {
@@ -1103,7 +1120,8 @@ private fun FbTabItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     wallpaperBlend: Float = 0f,
-    pill: Boolean = false
+    pill: Boolean = false,
+    scale: Float = 1f
 ) {
     if (pill) {
         // Clean theme: the selected tab is a filled capsule, no underline.
@@ -1115,14 +1133,14 @@ private fun FbTabItem(
                 modifier = Modifier
                     .clip(CircleShape)
                     .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent)
-                    .padding(horizontal = 18.dp, vertical = 9.dp),
+                    .padding(horizontal = 18.dp * scale, vertical = 9.dp * scale),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = if (selected) selectedIcon else unselectedIcon,
                     contentDescription = contentDescription,
                     tint = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(22.dp)
+                    modifier = Modifier.size(22.dp * scale)
                 )
             }
         }
@@ -1141,7 +1159,7 @@ private fun FbTabItem(
             imageVector = if (selected) selectedIcon else unselectedIcon,
             contentDescription = contentDescription,
             tint = if (selected) activeColor else inactiveColor,
-            modifier = Modifier.size(24.dp)
+            modifier = Modifier.size(24.dp * scale)
         )
         Spacer(modifier = Modifier.height(6.dp))
         Box(
@@ -1375,9 +1393,9 @@ private fun Modifier.slideCollapse(fromTop: Boolean, visibility: () -> Float): M
     }
     .graphicsLayer { alpha = visibility().coerceIn(0f, 1f) }
 
-/** Leaves room for the side panel: the content is narrower by [SIDE_PANEL_WIDTH] * visibility on the panel's side. */
-private fun Modifier.sideInset(left: Boolean, visibility: () -> Float): Modifier = this.layout { measurable, constraints ->
-    val inset = (SIDE_PANEL_WIDTH.toPx() * visibility().coerceIn(0f, 1f)).roundToInt()
+/** Leaves room for the side panel: the content is narrower by [panelWidth] * visibility on the panel's side. */
+private fun Modifier.sideInset(left: Boolean, panelWidth: Dp, visibility: () -> Float): Modifier = this.layout { measurable, constraints ->
+    val inset = (panelWidth.toPx() * visibility().coerceIn(0f, 1f)).roundToInt()
     val width = (constraints.maxWidth - inset).coerceAtLeast(0)
     val placeable = measurable.measure(Constraints.fixed(width, constraints.maxHeight))
     layout(constraints.maxWidth, constraints.maxHeight) {
@@ -1385,7 +1403,6 @@ private fun Modifier.sideInset(left: Boolean, visibility: () -> Float): Modifier
     }
 }
 
-private val SIDE_PANEL_WIDTH = 80.dp
 
 /**
  * Reports a pointer pressing, or really moving, over this element without consuming anything. Synthetic events (the
@@ -1401,6 +1418,58 @@ private fun Modifier.onPointerActivity(onActivity: () -> Unit): Modifier = this.
             if (event.type == PointerEventType.Exit) last = null else if (pos != null) last = pos
             if (event.type == PointerEventType.Press || (event.type == PointerEventType.Move && moved)) {
                 onActivity()
+            }
+        }
+    }
+}
+
+
+/** "Stories"-style row of your sources: avatars with a ring (accent ring = unread posts), tap to filter the feed. */
+@Composable
+private fun FeedStoriesRow(
+    subscriptions: List<FeedSubscription>,
+    selectedStreamId: String?,
+    onSelect: (FeedSubscription) -> Unit
+) {
+    val ordered = remember(subscriptions) { subscriptions.sortedByDescending { it.unreadCount }.take(30) }
+    if (ordered.isEmpty()) return
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        items(ordered, key = { it.id }) { sub ->
+            val ringColor = when {
+                sub.id == selectedStreamId -> MaterialTheme.colorScheme.onSurface
+                sub.unreadCount > 0 -> MaterialTheme.colorScheme.primary
+                else -> MaterialTheme.colorScheme.outlineVariant
+            }
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier
+                    .width(72.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .clickable { onSelect(sub) }
+                    .padding(vertical = 4.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(64.dp)
+                        .border(2.5.dp, ringColor, CircleShape)
+                        .padding(4.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    SourceAvatar(title = sub.title, iconUrl = sub.iconUrl, sizeDp = 54)
+                }
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = sub.title,
+                    fontSize = 11.sp,
+                    fontWeight = if (sub.unreadCount > 0) FontWeight.SemiBold else FontWeight.Normal,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center
+                )
             }
         }
     }

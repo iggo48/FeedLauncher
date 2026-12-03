@@ -3,6 +3,16 @@ package com.feedlauncher.app.ui.theme
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.CornerBasedShape
+import androidx.compose.foundation.IndicationNodeFactory
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.HoverInteraction
+import androidx.compose.foundation.interaction.InteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+import androidx.compose.ui.node.DelegatableNode
+import androidx.compose.ui.node.DrawModifierNode
+import androidx.compose.ui.node.invalidateDraw
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
@@ -193,6 +203,43 @@ private val MaterialYouFallbackDarkColors = darkColorScheme(
     outlineVariant = Color(0xFF43483E)
 )
 
+/**
+ * Hover / press feedback for every clickable: a plain translucent overlay (no ripple). The Material ripple drew a
+ * glitchy lighter band over buttons on desktop.
+ */
+object SoftIndication : IndicationNodeFactory {
+    override fun create(interactionSource: InteractionSource): DelegatableNode = SoftIndicationNode(interactionSource)
+    override fun equals(other: Any?): Boolean = other === SoftIndication
+    override fun hashCode(): Int = -1
+}
+
+private class SoftIndicationNode(private val interactionSource: InteractionSource) : Modifier.Node(), DrawModifierNode {
+    private var hovered = false
+    private var pressed = false
+
+    override fun onAttach() {
+        coroutineScope.launch {
+            interactionSource.interactions.collect { interaction ->
+                when (interaction) {
+                    is HoverInteraction.Enter -> hovered = true
+                    is HoverInteraction.Exit -> hovered = false
+                    is PressInteraction.Press -> pressed = true
+                    is PressInteraction.Release, is PressInteraction.Cancel -> pressed = false
+                }
+                invalidateDraw()
+            }
+        }
+    }
+
+    override fun ContentDrawScope.draw() {
+        drawContent()
+        when {
+            pressed -> drawRect(Color(0x33808080))
+            hovered -> drawRect(Color(0x1F808080))
+        }
+    }
+}
+
 val LocalThemeMode = staticCompositionLocalOf { AppThemeMode.AMOLED }
 
 /** Width / height of the app window in dp (updates on rotation and window resize). */
@@ -255,6 +302,7 @@ fun FeedLauncherTheme(
                 CompositionLocalProvider(
                     LocalWindowWidth provides maxWidth,
                     LocalWindowHeight provides maxHeight,
+                    LocalIndication provides SoftIndication,
                     content = content
                 )
             }

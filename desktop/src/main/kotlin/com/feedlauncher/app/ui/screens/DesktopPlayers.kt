@@ -174,14 +174,20 @@ fun YouTubeEpisodePlayerScreen(
             ?: episode.audioUrl
     }
     var started by remember(episode.id) { mutableStateOf(false) }
+    var launchedWindowId by remember(episode.id) { mutableLongStateOf(-1L) }
     // Embedded video while the widget canvas exists, audio-only otherwise. The short delay lets the canvas appear
     // first, so starting an episode does not launch mpv twice.
     LaunchedEffect(episode.id, windowId) {
         val url = mediaUrl ?: return@LaunchedEffect
         kotlinx.coroutines.delay(350)
-        val resumeMs = if (started) player.state.value.positionMs else startSeconds * 1000L
+        if (started && launchedWindowId == windowId) return@LaunchedEffect   // already playing into this window
+        val before = player.state.value
+        val resumeMs = if (started) before.positionMs else startSeconds * 1000L
+        // Switching between embedded video and audio-only restarts mpv; keep a paused video paused.
+        val keepPaused = started && !before.isPlaying && !before.isBuffering
         started = true
-        player.playUrl(episode, url, resumeMs, windowId = windowId, audioOnly = windowId == 0L)
+        launchedWindowId = windowId
+        player.playUrl(episode, url, resumeMs, windowId = windowId, audioOnly = windowId == 0L, paused = keepPaused)
     }
     DisposableEffect(episode.id) {
         onDispose { player.stop() }

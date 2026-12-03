@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.10.0
+- **Social-style Feed:** one centred timeline column (full width on phones, capped on wide windows); a "stories" row of your sources (ring = unread) above the posts; each post is flat with an avatar, source, "domain - time", a bold title, a big rounded picture, an icon-only action row (read, save, share, mark read) and hairline separators instead of boxed cards.
+- **Bigger tab bar** on wide windows (desktop, tablets, landscape): larger icons, pills and bars.
+- **Hover / press feedback** is now a plain translucent overlay on every button, replacing the Material ripple that drew a lighter band over buttons on desktop.
+- Desktop: a paused video stays paused when mpv has to restart (for example after opening Settings and coming back).
+
 ## 1.9.0
 - **Wide layouts** for 16:9 desktop windows, tablets and phones in landscape (decided by the window width, so it also reacts to resizing and rotation):
   - Feed, Podcasts and recipe lists flow into several columns; Saved pins and boards use more columns; Games get larger icons.
