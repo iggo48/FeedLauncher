@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.8.1
+- Clean white: monochrome (near-black) accent instead of blue.
+- Clean white: the tab bar is now a floating capsule with a filled pill marking the selected tab (top, bottom and side positions).
+
 ## 1.8.0
 - New theme **Clean white** (Settings -> Appearance): pure white pages, soft grey cards, crisp blue accent and much rounder corners everywhere (buttons, chips, cards, dialogs and the app's own shapes).
 - In the Clean theme the tab bar is always solid: no transparency, no dark gradient and no wallpaper glow over Home or the neighbouring tabs.

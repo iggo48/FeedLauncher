@@ -386,6 +386,7 @@ fun MainFeedScreen(
                 unselectedIcon = unselectedIcon,
                 contentDescription = stringResource(labelRes),
                 wallpaperBlend = barBlend,
+                pill = cleanTheme,
                 onClick = {
                     if (!shouldShowTopBar) return@FbTabItem
                     if (activeTab == tab) {
@@ -404,6 +405,36 @@ fun MainFeedScreen(
         }
     }
 
+    // Clean theme: a floating capsule that holds the tabs (horizontal for top / bottom, vertical for the side rails).
+    @Composable
+    fun PillBar(vertical: Boolean, modifier: Modifier = Modifier) {
+        Surface(
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.surface,
+            shadowElevation = 6.dp,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            modifier = modifier
+        ) {
+            if (vertical) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    NavTabItems(Modifier.width(52.dp).height(46.dp))
+                }
+            } else {
+                Row(
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    NavTabItems(Modifier.weight(1f).height(46.dp))
+                }
+            }
+        }
+    }
+
     // Tab bar styling for the bottom bar and side rails: opaque on normal tabs, a dark scrim over the Home wallpaper.
     val sideBarBackground = Modifier
         .background(MaterialTheme.colorScheme.surface.copy(alpha = (1f - barBlend).coerceIn(0f, 1f)))
@@ -415,7 +446,19 @@ fun MainFeedScreen(
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         bottomBar = {
             // (Playback lives in the Podcasts-tab widget and a pill on Home - there is no player bar.)
-            if (tabPosition == TabBarPosition.BOTTOM) {
+            if (tabPosition == TabBarPosition.BOTTOM && cleanTheme) {
+                Box(
+                    modifier = Modifier
+                        .navigationBarsPadding()
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                        .graphicsLayer {
+                            alpha = topBarVisibility
+                            translationY = size.height * (1f - topBarVisibility)
+                        }
+                ) {
+                    PillBar(vertical = false, modifier = Modifier.fillMaxWidth())
+                }
+            } else if (tabPosition == TabBarPosition.BOTTOM) {
                 Column(
                     modifier = sideBarBackground
                         .navigationBarsPadding()
@@ -491,7 +534,19 @@ fun MainFeedScreen(
             val dividerLeftColor = lerp(baseDividerColor, recLeftTopColor.copy(alpha = 0.85f), recipesWeight)
             val dividerRightColor = lerp(baseDividerColor, podRightTopColor.copy(alpha = 0.85f), podcastsWeight)
 
-            if (tabPosition == TabBarPosition.TOP) {
+            if (tabPosition == TabBarPosition.TOP && cleanTheme) {
+                Box(
+                    modifier = Modifier
+                        .statusBarsPadding()
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                        .graphicsLayer {
+                            alpha = topBarVisibility
+                            translationY = -size.height * (1f - topBarVisibility)
+                        }
+                ) {
+                    PillBar(vertical = false, modifier = Modifier.fillMaxWidth())
+                }
+            } else if (tabPosition == TabBarPosition.TOP) {
                 Surface(
                     color = Color.Transparent,
                     shadowElevation = if (isAmoled || cleanTheme || homeProgress > 0.05f || anyBorderGlow > 0.05f) 0.dp else 2.dp,
@@ -534,6 +589,36 @@ fun MainFeedScreen(
             }
         }
     ) { innerPadding ->
+        @Composable
+        fun SideRail() {
+            if (cleanTheme) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .width((76f * topBarVisibility).dp)
+                        .clipToBounds()
+                        .graphicsLayer { alpha = topBarVisibility }
+                        .padding(innerPadding),
+                    contentAlignment = Alignment.Center
+                ) {
+                    PillBar(vertical = true)
+                }
+            } else {
+                Column(
+                    modifier = sideBarBackground
+                        .fillMaxHeight()
+                        .width((64f * topBarVisibility).dp)
+                        .clipToBounds()
+                        .graphicsLayer { alpha = topBarVisibility }
+                        .padding(innerPadding),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    NavTabItems(Modifier.fillMaxWidth().height(64.dp))
+                }
+            }
+        }
+
         // Pages next to Home get the wallpaper's edge glow on the side facing Home; the other pages are plain.
         @Composable
         fun GlowPage(pageIndex: Int, content: @Composable (containerColor: Color) -> Unit) {
@@ -564,18 +649,7 @@ fun MainFeedScreen(
         }
         Row(modifier = Modifier.fillMaxSize()) {
             if (tabPosition == TabBarPosition.LEFT) {
-                Column(
-                    modifier = sideBarBackground
-                        .fillMaxHeight()
-                        .width((64f * topBarVisibility).dp)
-                        .clipToBounds()
-                        .graphicsLayer { alpha = topBarVisibility }
-                        .padding(innerPadding),
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    NavTabItems(Modifier.fillMaxWidth().height(64.dp))
-                }
+                SideRail()
             }
             Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
                 HorizontalPager(
@@ -719,18 +793,7 @@ fun MainFeedScreen(
                 }
             }
             if (tabPosition == TabBarPosition.RIGHT) {
-                Column(
-                    modifier = sideBarBackground
-                        .fillMaxHeight()
-                        .width((64f * topBarVisibility).dp)
-                        .clipToBounds()
-                        .graphicsLayer { alpha = topBarVisibility }
-                        .padding(innerPadding),
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    NavTabItems(Modifier.fillMaxWidth().height(64.dp))
-                }
+                SideRail()
             }
         }
     }
@@ -978,8 +1041,32 @@ private fun FbTabItem(
     contentDescription: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    wallpaperBlend: Float = 0f
+    wallpaperBlend: Float = 0f,
+    pill: Boolean = false
 ) {
+    if (pill) {
+        // Clean theme: the selected tab is a filled capsule, no underline.
+        Box(
+            modifier = modifier.clip(CircleShape).clickable(onClick = onClick),
+            contentAlignment = Alignment.Center
+        ) {
+            Box(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent)
+                    .padding(horizontal = 18.dp, vertical = 9.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = if (selected) selectedIcon else unselectedIcon,
+                    contentDescription = contentDescription,
+                    tint = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+        }
+        return
+    }
     val activeColor = lerp(MaterialTheme.colorScheme.primary, Color.White, wallpaperBlend)
     val inactiveColor = lerp(MaterialTheme.colorScheme.onSurfaceVariant, Color.White.copy(alpha = 0.65f), wallpaperBlend)
 

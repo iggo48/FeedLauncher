@@ -45,12 +45,21 @@ val AmoledTextPrimary = Color(0xFFF1F3F5)
 val AmoledTextSecondary = Color(0xFF8B9098)
 val AmoledHairlineBorder = Color(0xFF222428)
 
-// "Clean white" palette: pure white pages, soft grey cards, a crisp blue accent, hairline dividers
+// "Clean white" palette: pure white pages, soft grey cards, monochrome accent, hairline dividers
 private val CleanColors = lightColorScheme(
-    primary = Color(0xFF2F6BFF),
+    // Monochrome: near-black accent instead of blue
+    primary = Color(0xFF16181D),
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFE8EFFF),
-    onPrimaryContainer = Color(0xFF1B4FD8),
+    primaryContainer = Color(0xFFE9EBEF),
+    onPrimaryContainer = Color(0xFF16181D),
+    secondary = Color(0xFF4A4F5A),
+    onSecondary = Color.White,
+    secondaryContainer = Color(0xFFE9EBEF),
+    onSecondaryContainer = Color(0xFF16181D),
+    tertiary = Color(0xFF4A4F5A),
+    onTertiary = Color.White,
+    tertiaryContainer = Color(0xFFE9EBEF),
+    onTertiaryContainer = Color(0xFF16181D),
     background = Color(0xFFFFFFFF),
     onBackground = Color(0xFF0E1116),
     surface = Color(0xFFF5F6F8),
