@@ -43,6 +43,7 @@ import com.feedlauncher.desktop.platform.StringTable
 // Desktop port of MainActivity's content: same screens and wiring, minus Android system-bar / intent handling
 // and the app drawer.
 
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 fun FeedLauncherDesktopApp() {
     val vm: FeedLauncherViewModel = viewModel()

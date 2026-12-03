@@ -13,7 +13,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
@@ -112,20 +114,20 @@ private fun PadKey(label: String) {
     }
     if (face != null) {
         Box(
-            modifier = Modifier.height(22.dp).width(22.dp).background(face, CircleShape),
+            modifier = Modifier.size(24.dp).background(face, CircleShape),
             contentAlignment = Alignment.Center
         ) {
-            Text(label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Text(label, color = Color.White, fontSize = 12.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold)
         }
     } else {
         Box(
             modifier = Modifier
-                .height(22.dp)
-                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f), RoundedCornerShape(11.dp))
-                .padding(horizontal = 8.dp),
+                .defaultMinSize(minHeight = 24.dp)
+                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f), RoundedCornerShape(12.dp))
+                .padding(horizontal = 8.dp, vertical = 2.dp),
             contentAlignment = Alignment.Center
         ) {
-            Text(label, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+            Text(label, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
         }
     }
 }
@@ -135,7 +137,7 @@ private fun StripEntry(key: String, text: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         PadKey(key)
         Spacer(Modifier.width(5.dp))
-        Text(text, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
+        Text(text, fontSize = 12.sp, lineHeight = 14.sp, color = MaterialTheme.colorScheme.onSurface)
     }
 }
 
@@ -160,7 +162,7 @@ private fun LegendTable() {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         LegendRows.forEach { row ->
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(modifier = Modifier.width(190.dp)) {
+                Box(modifier = Modifier.width(190.dp), contentAlignment = Alignment.CenterStart) {
                     val key = stringResource(row.key)
                     // A / B / X / Y get their coloured buttons, "X / Y" shows both
                     if (key == "X / Y") {
