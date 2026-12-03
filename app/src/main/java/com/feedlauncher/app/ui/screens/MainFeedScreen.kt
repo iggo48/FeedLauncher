@@ -11,6 +11,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
@@ -589,32 +590,33 @@ fun MainFeedScreen(
             }
         }
     ) { innerPadding ->
+        // Side tab panel: only the panel slides in (over the content); the page keeps the full screen width.
         @Composable
-        fun SideRail() {
-            if (cleanTheme) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxHeight()
-                        .width((76f * topBarVisibility).dp)
-                        .clipToBounds()
-                        .graphicsLayer { alpha = topBarVisibility }
-                        .padding(innerPadding),
-                    contentAlignment = Alignment.Center
-                ) {
+        fun BoxScope.SideRail(fromStart: Boolean) {
+            Box(
+                modifier = Modifier
+                    .align(if (fromStart) Alignment.CenterStart else Alignment.CenterEnd)
+                    .padding(innerPadding)
+                    .padding(horizontal = 8.dp)
+                    .graphicsLayer {
+                        alpha = topBarVisibility
+                        val travel = size.width + 16.dp.toPx()
+                        translationX = (if (fromStart) -travel else travel) * (1f - topBarVisibility)
+                    }
+            ) {
+                if (cleanTheme) {
                     PillBar(vertical = true)
-                }
-            } else {
-                Column(
-                    modifier = sideBarBackground
-                        .fillMaxHeight()
-                        .width((64f * topBarVisibility).dp)
-                        .clipToBounds()
-                        .graphicsLayer { alpha = topBarVisibility }
-                        .padding(innerPadding),
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    NavTabItems(Modifier.fillMaxWidth().height(64.dp))
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(24.dp))
+                            .then(sideBarBackground)
+                            .padding(horizontal = 4.dp, vertical = 6.dp),
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        NavTabItems(Modifier.width(56.dp).height(60.dp))
+                    }
                 }
             }
         }
@@ -647,11 +649,8 @@ fun MainFeedScreen(
                 ) { content(MaterialTheme.colorScheme.background) }
             }
         }
-        Row(modifier = Modifier.fillMaxSize()) {
-            if (tabPosition == TabBarPosition.LEFT) {
-                SideRail()
-            }
-            Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            Box(modifier = Modifier.fillMaxSize()) {
                 HorizontalPager(
                     state = pagerState,
                     beyondViewportPageCount = 1,
@@ -792,8 +791,11 @@ fun MainFeedScreen(
                     }
                 }
             }
+            if (tabPosition == TabBarPosition.LEFT) {
+                SideRail(fromStart = true)
+            }
             if (tabPosition == TabBarPosition.RIGHT) {
-                SideRail()
+                SideRail(fromStart = false)
             }
         }
     }

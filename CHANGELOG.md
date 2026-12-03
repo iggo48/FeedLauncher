@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.8.2
+- Side tab bar (left / right): only the tab panel slides in, floating over the content. The page keeps the full screen width and the white strip is gone.
+
 ## 1.8.1
 - Clean white: monochrome (near-black) accent instead of blue.
 - Clean white: the tab bar is now a floating capsule with a filled pill marking the selected tab (top, bottom and side positions).
