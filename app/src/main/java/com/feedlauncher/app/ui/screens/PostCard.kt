@@ -59,10 +59,6 @@ import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
 
-/**
- * A post in the feed, laid out like a social-media timeline: avatar + name + time on top, the content under it, a big
- * rounded picture, and an icon-only action row, with posts separated by hairlines instead of boxed cards.
- */
 @Composable
 fun PostCard(
     article: Article,
@@ -71,24 +67,37 @@ fun PostCard(
     onToggleRead: () -> Unit,
     onShare: () -> Unit
 ) {
-    val contentAlpha = if (article.isRead) 0.72f else 1f
+    val contentAlpha = if (article.isRead) 0.78f else 1f
+    val themeMode = LocalThemeMode.current
+    val isAmoled = themeMode == AppThemeMode.AMOLED
 
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 16.dp, end = 16.dp, top = 14.dp)
-        ) {
-            // Author line: avatar, source name (+ unread dot), "domain · time"
-            Row(verticalAlignment = Alignment.CenterVertically) {
+    Surface(
+        color = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(14.dp),
+        border = if (isAmoled) {
+            BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        } else {
+            null
+        },
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 10.dp)
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            // Post header (Source avatar, title, timestamp, read toggle)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 12.dp, end = 6.dp, top = 12.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 SourceAvatar(
                     title = article.sourceTitle,
                     iconUrl = article.sourceIconUrl,
-                    domain = article.domain,
-                    sizeDp = 44
+                    domain = article.domain
                 )
 
-                Spacer(modifier = Modifier.width(12.dp))
+                Spacer(modifier = Modifier.width(10.dp))
 
                 Column(modifier = Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -111,116 +120,186 @@ fun PostCard(
                             )
                         }
                     }
-                    Text(
-                        text = buildString {
-                            if (article.domain.isNotBlank()) append(article.domain.removePrefix("www.")).append(" · ")
-                            append(formatRelativeTimePl(article.publishedSeconds))
-                        },
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = formatRelativeTimePl(article.publishedSeconds),
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = " · ",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Icon(
+                            imageVector = Icons.Filled.Public,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(13.dp)
+                        )
+                    }
+                }
+
+                IconButton(onClick = onToggleRead) {
+                    Icon(
+                        imageVector = if (article.isRead) Icons.Filled.CheckCircle else Icons.Outlined.CheckCircle,
+                        contentDescription = if (article.isRead) stringResource(R.string.post_mark_unread) else stringResource(R.string.post_mark_read),
+                        tint = if (article.isRead) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(22.dp)
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
-
-            // Content: tap anywhere to open the article
+            // Clickable article content + link preview
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
                     .clickable(onClick = onOpenArticle)
                     .alpha(contentAlpha)
             ) {
                 Text(
                     text = article.title,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 18.sp,
-                    lineHeight = 24.sp,
-                    color = MaterialTheme.colorScheme.onSurface
+                    fontSize = 17.sp,
+                    lineHeight = 22.sp,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(horizontal = 12.dp)
                 )
 
                 if (article.snippet.isNotBlank()) {
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = article.snippet,
-                        fontSize = 15.sp,
-                        lineHeight = 21.sp,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.82f),
-                        maxLines = 4,
-                        overflow = TextOverflow.Ellipsis
+                        fontSize = 14.sp,
+                        lineHeight = 20.sp,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f),
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = 12.dp)
                     )
                 }
 
+                Spacer(modifier = Modifier.height(10.dp))
+
                 if (!article.imageUrl.isNullOrBlank()) {
-                    Spacer(modifier = Modifier.height(12.dp))
                     AsyncImage(
                         model = article.imageUrl,
                         contentDescription = article.title,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .fillMaxWidth()
+                            .padding(horizontal = 12.dp)
+                            .clip(RoundedCornerShape(10.dp))
                             .aspectRatio(16f / 9f)
-                            .clip(RoundedCornerShape(18.dp))
                             .background(MaterialTheme.colorScheme.surfaceVariant)
+                    )
+                }
+
+                if (article.domain.isNotBlank()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                    ) {
+                        Text(
+                            text = article.domain.uppercase(Locale.getDefault()),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = 0.5.sp,
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+
+            // Status strip (only when saved)
+            if (article.isSaved) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(R.string.post_saved_for_later),
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
 
-            // Action row (icons only, like like / comment / share): read, save, share ... mark read
+            HorizontalDivider(
+                modifier = Modifier.padding(horizontal = 12.dp),
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+            )
+
+            // Facebook-style bottom reaction bar
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 4.dp, bottom = 6.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .padding(horizontal = 4.dp, vertical = 2.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly
             ) {
-                PostActionIcon(
+                PostActionButton(
                     icon = Icons.Filled.MenuBook,
-                    description = stringResource(R.string.post_action_read),
+                    label = stringResource(R.string.post_action_read),
                     active = false,
-                    onClick = onOpenArticle
+                    onClick = onOpenArticle,
+                    modifier = Modifier.weight(1f)
                 )
-                PostActionIcon(
+                PostActionButton(
                     icon = if (article.isSaved) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder,
-                    description = if (article.isSaved) stringResource(R.string.post_action_saved) else stringResource(R.string.post_action_save),
+                    label = if (article.isSaved) stringResource(R.string.post_action_saved) else stringResource(R.string.post_action_save),
                     active = article.isSaved,
-                    onClick = onToggleSave
+                    onClick = onToggleSave,
+                    modifier = Modifier.weight(1f)
                 )
-                PostActionIcon(
+                PostActionButton(
                     icon = Icons.Filled.Share,
-                    description = stringResource(R.string.common_share),
+                    label = stringResource(R.string.common_share),
                     active = false,
-                    onClick = onShare
-                )
-                Spacer(modifier = Modifier.weight(1f))
-                PostActionIcon(
-                    icon = if (article.isRead) Icons.Filled.CheckCircle else Icons.Outlined.CheckCircle,
-                    description = if (article.isRead) stringResource(R.string.post_mark_unread) else stringResource(R.string.post_mark_read),
-                    active = article.isRead,
-                    onClick = onToggleRead
+                    onClick = onShare,
+                    modifier = Modifier.weight(1f)
                 )
             }
         }
-
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
     }
 }
 
 @Composable
-private fun PostActionIcon(
+private fun PostActionButton(
     icon: ImageVector,
-    description: String,
+    label: String,
     active: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    IconButton(onClick = onClick, modifier = Modifier.size(44.dp)) {
+    val tint = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+    Row(
+        modifier = modifier
+            .clickable(onClick = onClick)
+            .padding(vertical = 10.dp, horizontal = 4.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         Icon(
             imageVector = icon,
-            contentDescription = description,
-            tint = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(24.dp)
+            contentDescription = label,
+            tint = tint,
+            modifier = Modifier.size(18.dp)
+        )
+        Spacer(modifier = Modifier.width(5.dp))
+        Text(
+            text = label,
+            fontSize = 12.sp,
+            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+            color = tint,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }

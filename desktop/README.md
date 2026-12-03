@@ -39,7 +39,24 @@ On Arch you can build a package from `packaging/arch/PKGBUILD` (`makepkg -si`).
 
 ## Keys
 
-`Esc` works as the Android "Back" button.
+- `Esc` works as the Android "Back" button.
+- `F11` toggles fullscreen (also in Settings -> Layout).
+- `Up` / `Down` / `Page Up` / `Page Down` scroll the visible list; `Tab` / `Shift+Tab` and `Enter` navigate and activate.
+
+## Gamepad
+
+Any gamepad that Linux exposes as `/dev/input/js*` works (set `FEEDLAUNCHER_JOYSTICK_DEVICE` to use another device):
+
+| Control | Action |
+| --- | --- |
+| D-pad / left stick | move to the next / previous button or item (Tab / Shift+Tab) |
+| Right stick up / down | scroll the visible list |
+| A | activate the focused item (Enter) |
+| B | back |
+| LB / RB | previous / next tab |
+| Y | toggle fullscreen |
+| Start | Settings |
+| Select / Back | Home tab |
 
 ## Not included (compared to Android)
 

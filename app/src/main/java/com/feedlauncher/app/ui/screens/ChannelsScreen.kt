@@ -51,6 +51,7 @@ import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.RssFeed
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.SmartDisplay
 import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material.icons.filled.Bookmark
@@ -542,6 +543,47 @@ fun ChannelsScreen(
                             selected = tabBarVisibility,
                             label = { stringResource(it.labelRes) },
                             onSelect = onSelectTabBarVisibility
+                        )
+                    }
+                }
+            }
+        }
+        if (FullscreenSupported) {
+            item {
+                Card(
+                    shape = RoundedCornerShape(12.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = cardBorder
+                ) {
+                    val fullscreen = isFullscreenWindow()
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { setFullscreenWindow(!fullscreen) }
+                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Fullscreen,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.settings_fullscreen_title),
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Text(
+                                text = stringResource(R.string.settings_fullscreen_subtitle),
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = fullscreen,
+                            onCheckedChange = { setFullscreenWindow(it) }
                         )
                     }
                 }

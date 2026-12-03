@@ -8,7 +8,7 @@ plugins {
 }
 
 group = "com.feedlauncher"
-version = "1.10.0"
+version = "1.11.0"
 
 java {
     sourceCompatibility = JavaVersion.VERSION_17
@@ -32,6 +32,7 @@ val sharedExcludes = listOf(
     "**/data/GameLibrary.kt",
     "**/screens/PlatformScrollbar.kt",
     "**/screens/PlatformVideo.kt",
+    "**/screens/PlatformWindow.kt",
     "**/screens/PodcastsWebPlayers.kt"
 )
 sourceSets.main {
@@ -95,7 +96,7 @@ compose.desktop {
             // jpackage trims the bundled Java runtime; these modules are needed at runtime (SQLite, HTTPS, XML, ...)
             modules("java.sql", "java.instrument", "java.naming", "java.net.http", "java.management", "jdk.unsupported", "jdk.crypto.ec", "jdk.localedata")
             packageName = "feedlauncher"
-            packageVersion = "1.10.0"
+            packageVersion = "1.11.0"
             description = "FeedLauncher for desktop"
         }
     }

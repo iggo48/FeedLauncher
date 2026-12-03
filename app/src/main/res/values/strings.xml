@@ -427,4 +427,6 @@
     <string name="settings_layout_move_down_cd">Move later</string>
     <string name="settings_layout_home_always">Always on</string>
     <string name="theme_clean">Clean white</string>
+    <string name="settings_fullscreen_title">Fullscreen</string>
+    <string name="settings_fullscreen_subtitle">Hide the window frame. Shortcut: F11, gamepad: Y</string>
 </resources>

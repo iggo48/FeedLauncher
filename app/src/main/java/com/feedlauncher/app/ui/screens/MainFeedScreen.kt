@@ -107,6 +107,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.PointerEventType
@@ -666,16 +667,21 @@ fun MainFeedScreen(
         fun GlowPage(pageIndex: Int, content: @Composable (containerColor: Color) -> Unit) {
             // Other tabs shrink to make room for the side panel (Home keeps the full-bleed wallpaper under it).
             val roomForPanel = tabPosition == TabBarPosition.LEFT || tabPosition == TabBarPosition.RIGHT
+            val pageActive = LocalPageActive.current
             val pageContent: @Composable (Color) -> Unit = { color ->
-                if (roomForPanel) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .sideInset(left = tabPosition == TabBarPosition.LEFT, panelWidth = 80.dp * barScale) { topBarVisibility }
-                    ) { content(color) }
-                } else {
-                    content(color)
-                }
+                // Off-screen pager pages must not take keyboard / gamepad focus (focusing them would scroll the pager)
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .focusProperties { canFocus = pageActive }
+                        .then(
+                            if (roomForPanel) {
+                                Modifier.sideInset(left = tabPosition == TabBarPosition.LEFT, panelWidth = 80.dp * barScale) { topBarVisibility }
+                            } else {
+                                Modifier
+                            }
+                        )
+                ) { content(color) }
             }
             when {
                 cleanTheme -> Box(
@@ -897,17 +903,14 @@ private fun UnifiedArticleFeedPage(
         onRefresh = onRefresh,
         modifier = Modifier.fillMaxSize()
     ) {
-        // A single timeline column (like a social feed): full width on phones, centred and capped on wide windows
+        // One column on phones, several on wide windows (desktop, tablets, landscape)
         LazyVerticalStaggeredGrid(
-            columns = StaggeredGridCells.Fixed(1),
+            columns = StaggeredGridCells.Adaptive(400.dp),
             state = listState,
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .widthIn(max = 640.dp)
-                .fillMaxSize(),
-            contentPadding = PaddingValues(top = 0.dp, bottom = 24.dp),
-            horizontalArrangement = Arrangement.spacedBy(0.dp),
-            verticalItemSpacing = 0.dp
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalItemSpacing = 8.dp
         ) {
             item(span = StaggeredGridItemSpan.FullLine) {
                 Surface(
@@ -1001,13 +1004,6 @@ private fun UnifiedArticleFeedPage(
                         }
                     }
                 }
-            }
-            item(span = StaggeredGridItemSpan.FullLine) {
-                FeedStoriesRow(
-                    subscriptions = state.subscriptions,
-                    selectedStreamId = state.selectedStreamId,
-                    onSelect = { sub -> onSelectStreamFilter(sub.id, sub.title) }
-                )
             }
 
             if (state.isLoading && articles.isEmpty()) {
@@ -1418,58 +1414,6 @@ private fun Modifier.onPointerActivity(onActivity: () -> Unit): Modifier = this.
             if (event.type == PointerEventType.Exit) last = null else if (pos != null) last = pos
             if (event.type == PointerEventType.Press || (event.type == PointerEventType.Move && moved)) {
                 onActivity()
-            }
-        }
-    }
-}
-
-
-/** "Stories"-style row of your sources: avatars with a ring (accent ring = unread posts), tap to filter the feed. */
-@Composable
-private fun FeedStoriesRow(
-    subscriptions: List<FeedSubscription>,
-    selectedStreamId: String?,
-    onSelect: (FeedSubscription) -> Unit
-) {
-    val ordered = remember(subscriptions) { subscriptions.sortedByDescending { it.unreadCount }.take(30) }
-    if (ordered.isEmpty()) return
-    LazyRow(
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        items(ordered, key = { it.id }) { sub ->
-            val ringColor = when {
-                sub.id == selectedStreamId -> MaterialTheme.colorScheme.onSurface
-                sub.unreadCount > 0 -> MaterialTheme.colorScheme.primary
-                else -> MaterialTheme.colorScheme.outlineVariant
-            }
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier
-                    .width(72.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .clickable { onSelect(sub) }
-                    .padding(vertical = 4.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(64.dp)
-                        .border(2.5.dp, ringColor, CircleShape)
-                        .padding(4.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    SourceAvatar(title = sub.title, iconUrl = sub.iconUrl, sizeDp = 54)
-                }
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = sub.title,
-                    fontSize = 11.sp,
-                    fontWeight = if (sub.unreadCount > 0) FontWeight.SemiBold else FontWeight.Normal,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center
-                )
             }
         }
     }

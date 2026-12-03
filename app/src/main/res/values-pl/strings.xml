@@ -427,4 +427,6 @@
     <string name="settings_layout_move_down_cd">Przesuń później</string>
     <string name="settings_layout_home_always">Zawsze włączone</string>
     <string name="theme_clean">Czysty biały</string>
+    <string name="settings_fullscreen_title">Pełny ekran</string>
+    <string name="settings_fullscreen_subtitle">Ukryj ramkę okna. Skrót: F11, pad: Y</string>
 </resources>

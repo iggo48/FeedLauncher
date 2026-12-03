@@ -5,7 +5,11 @@ import java.util.concurrent.CopyOnWriteArrayList
 
 /** Keyboard scrolling: Up/Down/PageUp/PageDown scroll the most recently shown scrollable. */
 object KeyScroll {
-    class Entry(val scrollBy: (Float) -> Unit, val viewportHeight: () -> Float)
+    class Entry(
+        val scrollBy: (Float) -> Unit,
+        val viewportHeight: () -> Float,
+        val scrollNow: (Float) -> Unit = scrollBy
+    )
 
     private val entries = CopyOnWriteArrayList<Entry>()
 
@@ -13,6 +17,13 @@ object KeyScroll {
     fun unregister(e: Entry) { entries.remove(e) }
 
     private const val LINE_PX = 90f
+
+    /** Immediate, non-animated scroll of the visible list (used for analog stick scrolling). */
+    fun scrollNow(dy: Float): Boolean {
+        val target = entries.lastOrNull() ?: return false
+        target.scrollNow(dy)
+        return true
+    }
 
     /** Returns true if the key was handled. */
     fun onKey(key: Key): Boolean {

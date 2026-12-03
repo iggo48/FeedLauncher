@@ -5,10 +5,12 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.IndicationNodeFactory
 import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.FocusInteraction
 import androidx.compose.foundation.interaction.HoverInteraction
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.node.DelegatableNode
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.invalidateDraw
@@ -216,6 +218,7 @@ object SoftIndication : IndicationNodeFactory {
 private class SoftIndicationNode(private val interactionSource: InteractionSource) : Modifier.Node(), DrawModifierNode {
     private var hovered = false
     private var pressed = false
+    private var focused = false
 
     override fun onAttach() {
         coroutineScope.launch {
@@ -225,6 +228,8 @@ private class SoftIndicationNode(private val interactionSource: InteractionSourc
                     is HoverInteraction.Exit -> hovered = false
                     is PressInteraction.Press -> pressed = true
                     is PressInteraction.Release, is PressInteraction.Cancel -> pressed = false
+                    is FocusInteraction.Focus -> focused = true
+                    is FocusInteraction.Unfocus -> focused = false
                 }
                 invalidateDraw()
             }
@@ -236,6 +241,11 @@ private class SoftIndicationNode(private val interactionSource: InteractionSourc
         when {
             pressed -> drawRect(Color(0x33808080))
             hovered -> drawRect(Color(0x1F808080))
+            focused -> drawRect(Color(0x1A808080))
+        }
+        if (focused) {
+            // visible focus ring for keyboard / gamepad navigation
+            drawRect(Color(0xCC808080), style = Stroke(width = 3.dp.toPx()))
         }
     }
 }

@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -57,7 +58,8 @@ private fun ScrollbarWithKeyboard(
         if (!active) return@DisposableEffect onDispose { }
         val entry = KeyScroll.Entry(
             scrollBy = { dy -> scope.launch { scrollable.animateScrollBy(dy) } },
-            viewportHeight = { viewport() }
+            viewportHeight = { viewport() },
+            scrollNow = { dy -> scope.launch { scrollable.scrollBy(dy) } }
         )
         KeyScroll.register(entry)
         onDispose { KeyScroll.unregister(entry) }

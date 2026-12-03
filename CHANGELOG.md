@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.11.0
+- Feed: back to the previous card layout (multi-column cards) - the social-style feed from 1.10.0 was reverted.
+- Desktop: **fullscreen mode** (F11, Settings -> Layout, or the Y button on a pad).
+- Desktop: **gamepad support** through the Linux joystick API: D-pad / left stick to move between items, right stick to scroll, A to activate, B back, LB / RB to switch tabs, Y fullscreen, Start settings, Select Home. See `desktop/README.md`.
+- Keyboard / gamepad focus is now clearly visible (ring around the focused button) and only the tab that is on screen takes part in focus navigation.
+
 ## 1.10.0
 - **Social-style Feed:** one centred timeline column (full width on phones, capped on wide windows); a "stories" row of your sources (ring = unread) above the posts; each post is flat with an avatar, source, "domain - time", a bold title, a big rounded picture, an icon-only action row (read, save, share, mark read) and hairline separators instead of boxed cards.
 - **Bigger tab bar** on wide windows (desktop, tablets, landscape): larger icons, pills and bars.

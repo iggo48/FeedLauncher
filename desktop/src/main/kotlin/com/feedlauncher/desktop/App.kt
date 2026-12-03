@@ -4,6 +4,12 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import com.feedlauncher.app.ui.screens.DesktopVideo
+import androidx.compose.ui.focus.focusProperties
+import com.feedlauncher.desktop.platform.GamepadActions
+import com.feedlauncher.desktop.platform.BackDispatcher
+import com.feedlauncher.app.ui.screens.DesktopWindowState
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -39,6 +45,19 @@ import com.feedlauncher.desktop.platform.StringTable
 fun FeedLauncherDesktopApp() {
     val vm: FeedLauncherViewModel = viewModel()
     val state by vm.uiState.collectAsState()
+
+    // Gamepad actions (see platform/Gamepad.kt)
+    SideEffect {
+        GamepadActions.switchTab = { delta ->
+            val tabs = vm.uiState.value.visibleTabs
+            val index = tabs.indexOf(vm.uiState.value.currentTab).coerceAtLeast(0)
+            vm.selectTab(tabs[(index + delta + tabs.size) % tabs.size])
+        }
+        GamepadActions.goHome = { vm.selectTab(MainTab.HOME) }
+        GamepadActions.openSettings = { vm.openMenu() }
+        GamepadActions.toggleFullscreen = { DesktopWindowState.toggleFullscreen() }
+        GamepadActions.back = { BackDispatcher.dispatch() }
+    }
 
     fun shareRecipe(recipe: Recipe) {
         val text = buildString {
@@ -110,69 +129,71 @@ fun FeedLauncherDesktopApp() {
                         // When on Home tab, consume Back silently (launcher behavior)
                     }
 
-                    MainFeedScreen(
-                        state = state,
-                        onSelectTab = { vm.selectTab(it) },
-                        onOpenMenu = { vm.openMenu() },
-                        onSelectStreamFilter = { id, title -> vm.selectStreamFilter(id, title) },
-                        onToggleUnreadOnly = { vm.toggleUnreadOnly() },
-                        onRefresh = { vm.refreshAll() },
-                        onLoadMore = { vm.loadStream(reset = false) },
-                        onToggleSearch = { vm.toggleSearchVisibility() },
-                        onSearchQueryChange = { vm.updateSearchQuery(it) },
-                        onCycleTheme = { vm.cycleThemeMode() },
-                        onSelectThemeMode = { vm.setThemeMode(it) },
-                        onToggleDefaultFullArticle = { vm.toggleDefaultFullArticle() },
-                        onOpenArticle = { vm.openArticle(it) },
-                        onToggleSave = { vm.toggleSaved(it) },
-                        onToggleRead = { vm.toggleRead(it) },
-                        onShareArticle = { shareArticle(it) },
-                        onAddFeed = { url, category -> vm.addFeed(url, category) },
-                        onCreateCategory = { label, feedIds -> vm.createCategory(label, feedIds) },
-                        onRenameCategory = { cat, newLabel -> vm.renameCategory(cat, newLabel) },
-                        onDeleteCategory = { cat -> vm.deleteCategory(cat) },
-                        onAssignFeedCategory = { sub, label -> vm.assignCategoryToFeed(sub, label) },
-                        onDeleteFeed = { sub -> vm.deleteFeed(sub) },
-                        onMoveSubscription = { id, delta -> vm.moveSubscription(id, delta) },
-                        onMarkAllRead = { vm.markAllAsRead() },
-                        onLogout = { vm.logout() },
-                        onClearStatusMessage = { vm.clearStatusMessage() },
-                        onScrapeRecipe = { boardId, url -> vm.scrapeAndSaveRecipe(url, boardId) },
-                        onClearRecipeError = { vm.clearRecipeError() },
-                        onOpenRecipe = { vm.openRecipe(it) },
-                        onDeleteRecipe = { vm.deleteRecipe(it) },
-                        onSelectBoardFilter = { vm.selectBoardFilter(it) },
-                        onCreateSavedBoard = { name, type -> vm.createSavedBoard(name, type = type) },
-                        onRenameSavedBoard = { id, name -> vm.renameSavedBoard(id, name) },
-                        onDeleteSavedBoard = { vm.deleteSavedBoard(it) },
-                        onRemoveSavedArticle = { vm.removeFromSaved(it) },
-                        onRestoreBackup = { vm.restoreFromBackup(manual = true) },
-                        onSelectPodcastChannel = { vm.selectPodcastChannelFilter(it) },
-                        onTogglePodcastUnplayedOnly = { vm.togglePodcastUnplayedOnly() },
-                        onSearchPodcasts = { q, isYt -> vm.searchPodcastsByName(q, isYt) },
-                        onClearPodcastSearch = { vm.clearPodcastSearch() },
-                        onAddPodcastFromSearchResult = { vm.addPodcastFromSearchResult(it) },
-                        onAddPodcastUrl = { vm.addPodcastOrYouTubeChannel(it) },
-                        onConnectFeedAsPodcast = { vm.addExistingFeedAsPodcast(it) },
-                        onRemovePodcastChannel = { vm.removePodcastChannel(it) },
-                        onMovePodcastChannel = { id, delta -> vm.movePodcastChannel(id, delta) },
-                        onRefreshPodcasts = { vm.refreshPodcasts() },
-                        onClearPodcastError = { vm.clearPodcastError() },
-                        onPlayPodcastEpisode = { vm.playPodcastEpisode(it) },
-                        onPlayPodcastEpisodeFromStart = { vm.playPodcastEpisode(it, fromStart = true) },
-                        onTogglePodcastEpisodePlayed = { vm.togglePodcastEpisodePlayed(it) },
-                        onSharePodcastEpisode = { sharePodcastEpisode(it) },
-                        onOpenExternalUrl = { openInBrowser(it) },
-                        onOpenFullAudioPlayer = { vm.openFullAudioPlayer() },
-                        onToggleAudioPlayPause = { vm.toggleAudioPlayPause() },
-                        onStopAudioPlayback = { vm.stopAudioPlayback() },
-                        onShowYouTubePlayer = { vm.showYouTubePlayer() },
-                        onToggleYouTubePlayPause = { vm.toggleYouTubePlayPause() },
-                        onStopYouTube = { vm.closeYouTubeEpisode() },
-                        onLaunchGame = { vm.launchGameEntry(it) },
-                            onRefreshGames = { vm.loadGames() },
-                            onClockSettingsChanged = { vm.onClockOrWallpaperChanged() }
-                    )
+                    Box(modifier = Modifier.focusProperties { canFocus = !DesktopVideo.suppressed }) {
+                        MainFeedScreen(
+                            state = state,
+                            onSelectTab = { vm.selectTab(it) },
+                            onOpenMenu = { vm.openMenu() },
+                            onSelectStreamFilter = { id, title -> vm.selectStreamFilter(id, title) },
+                            onToggleUnreadOnly = { vm.toggleUnreadOnly() },
+                            onRefresh = { vm.refreshAll() },
+                            onLoadMore = { vm.loadStream(reset = false) },
+                            onToggleSearch = { vm.toggleSearchVisibility() },
+                            onSearchQueryChange = { vm.updateSearchQuery(it) },
+                            onCycleTheme = { vm.cycleThemeMode() },
+                            onSelectThemeMode = { vm.setThemeMode(it) },
+                            onToggleDefaultFullArticle = { vm.toggleDefaultFullArticle() },
+                            onOpenArticle = { vm.openArticle(it) },
+                            onToggleSave = { vm.toggleSaved(it) },
+                            onToggleRead = { vm.toggleRead(it) },
+                            onShareArticle = { shareArticle(it) },
+                            onAddFeed = { url, category -> vm.addFeed(url, category) },
+                            onCreateCategory = { label, feedIds -> vm.createCategory(label, feedIds) },
+                            onRenameCategory = { cat, newLabel -> vm.renameCategory(cat, newLabel) },
+                            onDeleteCategory = { cat -> vm.deleteCategory(cat) },
+                            onAssignFeedCategory = { sub, label -> vm.assignCategoryToFeed(sub, label) },
+                            onDeleteFeed = { sub -> vm.deleteFeed(sub) },
+                            onMoveSubscription = { id, delta -> vm.moveSubscription(id, delta) },
+                            onMarkAllRead = { vm.markAllAsRead() },
+                            onLogout = { vm.logout() },
+                            onClearStatusMessage = { vm.clearStatusMessage() },
+                            onScrapeRecipe = { boardId, url -> vm.scrapeAndSaveRecipe(url, boardId) },
+                            onClearRecipeError = { vm.clearRecipeError() },
+                            onOpenRecipe = { vm.openRecipe(it) },
+                            onDeleteRecipe = { vm.deleteRecipe(it) },
+                            onSelectBoardFilter = { vm.selectBoardFilter(it) },
+                            onCreateSavedBoard = { name, type -> vm.createSavedBoard(name, type = type) },
+                            onRenameSavedBoard = { id, name -> vm.renameSavedBoard(id, name) },
+                            onDeleteSavedBoard = { vm.deleteSavedBoard(it) },
+                            onRemoveSavedArticle = { vm.removeFromSaved(it) },
+                            onRestoreBackup = { vm.restoreFromBackup(manual = true) },
+                            onSelectPodcastChannel = { vm.selectPodcastChannelFilter(it) },
+                            onTogglePodcastUnplayedOnly = { vm.togglePodcastUnplayedOnly() },
+                            onSearchPodcasts = { q, isYt -> vm.searchPodcastsByName(q, isYt) },
+                            onClearPodcastSearch = { vm.clearPodcastSearch() },
+                            onAddPodcastFromSearchResult = { vm.addPodcastFromSearchResult(it) },
+                            onAddPodcastUrl = { vm.addPodcastOrYouTubeChannel(it) },
+                            onConnectFeedAsPodcast = { vm.addExistingFeedAsPodcast(it) },
+                            onRemovePodcastChannel = { vm.removePodcastChannel(it) },
+                            onMovePodcastChannel = { id, delta -> vm.movePodcastChannel(id, delta) },
+                            onRefreshPodcasts = { vm.refreshPodcasts() },
+                            onClearPodcastError = { vm.clearPodcastError() },
+                            onPlayPodcastEpisode = { vm.playPodcastEpisode(it) },
+                            onPlayPodcastEpisodeFromStart = { vm.playPodcastEpisode(it, fromStart = true) },
+                            onTogglePodcastEpisodePlayed = { vm.togglePodcastEpisodePlayed(it) },
+                            onSharePodcastEpisode = { sharePodcastEpisode(it) },
+                            onOpenExternalUrl = { openInBrowser(it) },
+                            onOpenFullAudioPlayer = { vm.openFullAudioPlayer() },
+                            onToggleAudioPlayPause = { vm.toggleAudioPlayPause() },
+                            onStopAudioPlayback = { vm.stopAudioPlayback() },
+                            onShowYouTubePlayer = { vm.showYouTubePlayer() },
+                            onToggleYouTubePlayPause = { vm.toggleYouTubePlayPause() },
+                            onStopYouTube = { vm.closeYouTubeEpisode() },
+                            onLaunchGame = { vm.launchGameEntry(it) },
+                                onRefreshGames = { vm.loadGames() },
+                                onClockSettingsChanged = { vm.onClockOrWallpaperChanged() }
+                        )
+                    }
 
 
                     var showMenuAddFeedDialog by remember { mutableStateOf(false) }
