@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.8.0
+- New theme **Clean white** (Settings -> Appearance): pure white pages, soft grey cards, crisp blue accent and much rounder corners everywhere (buttons, chips, cards, dialogs and the app's own shapes).
+- In the Clean theme the tab bar is always solid: no transparency, no dark gradient and no wallpaper glow over Home or the neighbouring tabs.
+
 ## 1.7.0
 - New Settings section **Layout**: every tab (Feed, Podcasts, Saved, Games) can be turned on or off and moved earlier/later; Home can only be moved, never turned off.
 - Tab bar position and visibility moved from Appearance to Layout.

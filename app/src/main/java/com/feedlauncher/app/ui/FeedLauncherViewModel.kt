@@ -239,7 +239,8 @@ class FeedLauncherViewModel(application: Application) : AndroidViewModel(applica
             AppThemeMode.AMOLED -> AppThemeMode.MATERIAL_YOU
             AppThemeMode.MATERIAL_YOU -> AppThemeMode.DARK
             AppThemeMode.DARK -> AppThemeMode.LIGHT
-            AppThemeMode.LIGHT -> AppThemeMode.AMOLED
+            AppThemeMode.LIGHT -> AppThemeMode.CLEAN
+            AppThemeMode.CLEAN -> AppThemeMode.AMOLED
         }
         setThemeMode(next)
     }

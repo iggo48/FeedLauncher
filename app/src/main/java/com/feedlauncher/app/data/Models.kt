@@ -48,7 +48,8 @@ enum class AppThemeMode(@StringRes val labelRes: Int) {
     AMOLED(R.string.theme_amoled),
     DARK(R.string.theme_dark),
     LIGHT(R.string.theme_light),
-    MATERIAL_YOU(R.string.theme_material_you)
+    MATERIAL_YOU(R.string.theme_material_you),
+    CLEAN(R.string.theme_clean)
 }
 
 enum class TabBarPosition(@StringRes val labelRes: Int) {

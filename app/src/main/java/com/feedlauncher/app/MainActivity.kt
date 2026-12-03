@@ -109,7 +109,7 @@ class MainActivity : ComponentActivity() {
             val isDarkSystemBars = when {
                 isHomeWallpaperVisible -> true
                 state.themeMode == AppThemeMode.AMOLED || state.themeMode == AppThemeMode.DARK -> true
-                state.themeMode == AppThemeMode.LIGHT -> false
+                state.themeMode == AppThemeMode.LIGHT || state.themeMode == AppThemeMode.CLEAN -> false
                 else -> systemDark
             }
 

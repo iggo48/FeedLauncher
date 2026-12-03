@@ -2,7 +2,11 @@ package com.feedlauncher.app.ui.theme
 
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -40,6 +44,46 @@ val AmoledElevatedSurface = Color(0xFF111214)
 val AmoledTextPrimary = Color(0xFFF1F3F5)
 val AmoledTextSecondary = Color(0xFF8B9098)
 val AmoledHairlineBorder = Color(0xFF222428)
+
+// "Clean white" palette: pure white pages, soft grey cards, a crisp blue accent, hairline dividers
+private val CleanColors = lightColorScheme(
+    primary = Color(0xFF2F6BFF),
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFFE8EFFF),
+    onPrimaryContainer = Color(0xFF1B4FD8),
+    background = Color(0xFFFFFFFF),
+    onBackground = Color(0xFF0E1116),
+    surface = Color(0xFFF5F6F8),
+    onSurface = Color(0xFF0E1116),
+    surfaceContainer = Color(0xFFF5F6F8),
+    surfaceContainerLow = Color(0xFFF9FAFB),
+    surfaceContainerHigh = Color(0xFFECEEF2),
+    surfaceContainerHighest = Color(0xFFE6E9EE),
+    surfaceVariant = Color(0xFFECEEF2),
+    onSurfaceVariant = Color(0xFF5B6270),
+    outline = Color(0xFFD9DDE4),
+    outlineVariant = Color(0xFFE8EBF0)
+)
+
+/** Generous corners for the Clean theme (applies to Material components). */
+private val CleanShapes = Shapes(
+    extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
+    small = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+    medium = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
+    large = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
+    extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(36.dp)
+)
+
+/** Multiplier applied to every corner radius drawn by the app's own screens (1 = default look). */
+@Volatile
+var ThemeCornerScale: Float = 1f
+
+/**
+ * Drop-in replacement for Compose's RoundedCornerShape(dp) used by all screens: the radius follows the active theme,
+ * so the Clean theme is rounder everywhere without touching each call site.
+ */
+fun RoundedCornerShape(size: Dp): CornerBasedShape =
+    androidx.compose.foundation.shape.RoundedCornerShape(size * ThemeCornerScale)
 
 private val LightColors = lightColorScheme(
     primary = BrandAccentLight,
@@ -151,6 +195,7 @@ fun FeedLauncherTheme(
         AppThemeMode.AMOLED -> AmoledColors
         AppThemeMode.DARK -> DarkColors
         AppThemeMode.LIGHT -> LightColors
+        AppThemeMode.CLEAN -> CleanColors
         AppThemeMode.MATERIAL_YOU -> {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 if (systemDark) {
@@ -174,9 +219,13 @@ fun FeedLauncherTheme(
         }
     }
 
+    // Set before the content composes so every RoundedCornerShape(...) below sees the right scale.
+    ThemeCornerScale = if (themeMode == AppThemeMode.CLEAN) 1.7f else 1f
+
     CompositionLocalProvider(LocalThemeMode provides themeMode) {
         MaterialTheme(
             colorScheme = scheme,
+            shapes = if (themeMode == AppThemeMode.CLEAN) CleanShapes else MaterialTheme.shapes,
             content = content
         )
     }

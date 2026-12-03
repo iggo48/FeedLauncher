@@ -38,7 +38,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.feedlauncher.app.ui.theme.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bookmark
@@ -277,6 +277,9 @@ fun MainFeedScreen(
     val podcastsPageIndex = remember(tabs) { if (homePageIndex > 0) homePageIndex - 1 else -1 }
     val recipesPageIndex = remember(tabs) { if (homePageIndex in 0 until tabs.lastIndex) homePageIndex + 1 else -1 }
 
+    // Clean theme: the tab bar is always solid - no see-through bar, scrim or wallpaper glow over Home.
+    val cleanTheme = state.themeMode == AppThemeMode.CLEAN
+
     val homeProgress by remember(homePageIndex) {
         derivedStateOf {
             if (homePageIndex < 0) {
@@ -288,20 +291,22 @@ fun MainFeedScreen(
         }
     }
 
+    val barBlend = if (cleanTheme) 0f else homeProgress
+
     // Separate weights for the two tabs bordering Home:
     // Podcasts (left of Home) -> right-edge glow matching Home's left edge
     // Recipes (right of Home) -> left-edge glow matching Home's right edge
-    val podcastsWeight by remember(podcastsPageIndex) {
+    val podcastsWeight by remember(podcastsPageIndex, cleanTheme) {
         derivedStateOf {
-            if (podcastsPageIndex < 0) 0f else {
+            if (cleanTheme || podcastsPageIndex < 0) 0f else {
                 val currentPos = pagerState.currentPage + pagerState.currentPageOffsetFraction
                 (1f - kotlin.math.abs(currentPos - podcastsPageIndex)).coerceIn(0f, 1f)
             }
         }
     }
-    val recipesWeight by remember(recipesPageIndex) {
+    val recipesWeight by remember(recipesPageIndex, cleanTheme) {
         derivedStateOf {
-            if (recipesPageIndex < 0) 0f else {
+            if (cleanTheme || recipesPageIndex < 0) 0f else {
                 val currentPos = pagerState.currentPage + pagerState.currentPageOffsetFraction
                 (1f - kotlin.math.abs(currentPos - recipesPageIndex)).coerceIn(0f, 1f)
             }
@@ -380,7 +385,7 @@ fun MainFeedScreen(
                 selectedIcon = selectedIcon,
                 unselectedIcon = unselectedIcon,
                 contentDescription = stringResource(labelRes),
-                wallpaperBlend = homeProgress,
+                wallpaperBlend = barBlend,
                 onClick = {
                     if (!shouldShowTopBar) return@FbTabItem
                     if (activeTab == tab) {
@@ -401,8 +406,8 @@ fun MainFeedScreen(
 
     // Tab bar styling for the bottom bar and side rails: opaque on normal tabs, a dark scrim over the Home wallpaper.
     val sideBarBackground = Modifier
-        .background(MaterialTheme.colorScheme.surface.copy(alpha = (1f - homeProgress).coerceIn(0f, 1f)))
-        .background(Color.Black.copy(alpha = 0.40f * homeProgress))
+        .background(MaterialTheme.colorScheme.surface.copy(alpha = (1f - barBlend).coerceIn(0f, 1f)))
+        .background(Color.Black.copy(alpha = 0.40f * barBlend))
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -437,7 +442,7 @@ fun MainFeedScreen(
         },
         topBar = {
             val isAmoled = state.themeMode == AppThemeMode.AMOLED
-            val solidTopAlpha = (1f - homeProgress).coerceIn(0f, 1f)
+            val solidTopAlpha = (1f - barBlend).coerceIn(0f, 1f)
             val anyBorderGlow = maxOf(podcastsWeight, recipesWeight)
 
             // Subtle directional glow strictly on the edge touching Home (~22% width)
@@ -471,8 +476,8 @@ fun MainFeedScreen(
                 .background(
                     Brush.verticalGradient(
                         colors = listOf(
-                            Color.Black.copy(alpha = 0.52f * homeProgress),
-                            Color.Black.copy(alpha = 0.24f * homeProgress),
+                            Color.Black.copy(alpha = 0.52f * barBlend),
+                            Color.Black.copy(alpha = 0.24f * barBlend),
                             Color.Transparent
                         )
                     )
@@ -481,7 +486,7 @@ fun MainFeedScreen(
             val baseDividerColor = lerp(
                 MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
                 Color.White.copy(alpha = 0.16f),
-                homeProgress
+                barBlend
             )
             val dividerLeftColor = lerp(baseDividerColor, recLeftTopColor.copy(alpha = 0.85f), recipesWeight)
             val dividerRightColor = lerp(baseDividerColor, podRightTopColor.copy(alpha = 0.85f), podcastsWeight)
@@ -489,7 +494,7 @@ fun MainFeedScreen(
             if (tabPosition == TabBarPosition.TOP) {
                 Surface(
                     color = Color.Transparent,
-                    shadowElevation = if (isAmoled || homeProgress > 0.05f || anyBorderGlow > 0.05f) 0.dp else 2.dp,
+                    shadowElevation = if (isAmoled || cleanTheme || homeProgress > 0.05f || anyBorderGlow > 0.05f) 0.dp else 2.dp,
                     modifier = Modifier.graphicsLayer {
                         alpha = topBarVisibility
                         translationY = -size.height * (1f - topBarVisibility)
@@ -532,13 +537,19 @@ fun MainFeedScreen(
         // Pages next to Home get the wallpaper's edge glow on the side facing Home; the other pages are plain.
         @Composable
         fun GlowPage(pageIndex: Int, content: @Composable (containerColor: Color) -> Unit) {
-            when (pageIndex) {
-                homePageIndex - 1 -> BorderingHomeWallpaperContainer(
+            when {
+                cleanTheme -> Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(MaterialTheme.colorScheme.background)
+                        .padding(innerPadding)
+                ) { content(MaterialTheme.colorScheme.background) }
+                pageIndex == homePageIndex - 1 -> BorderingHomeWallpaperContainer(
                     edgeColors = ambientPalette.leftEdge,
                     glowOnRight = true,
                     innerPadding = innerPadding
                 ) { content(Color.Transparent) }
-                homePageIndex + 1 -> BorderingHomeWallpaperContainer(
+                pageIndex == homePageIndex + 1 -> BorderingHomeWallpaperContainer(
                     edgeColors = ambientPalette.rightEdge,
                     glowOnRight = false,
                     innerPadding = innerPadding

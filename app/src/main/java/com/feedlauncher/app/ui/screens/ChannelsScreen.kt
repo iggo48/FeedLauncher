@@ -23,7 +23,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.feedlauncher.app.ui.theme.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -49,6 +49,7 @@ import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.RssFeed
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.SmartDisplay
 import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material.icons.filled.Bookmark
@@ -414,6 +415,7 @@ fun ChannelsScreen(
                                     AppThemeMode.DARK -> Icons.Filled.DarkMode
                                     AppThemeMode.LIGHT -> Icons.Filled.LightMode
                                     AppThemeMode.MATERIAL_YOU -> Icons.Filled.Palette
+                                    AppThemeMode.CLEAN -> Icons.Filled.AutoAwesome
                                 },
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.primary
@@ -451,6 +453,7 @@ fun ChannelsScreen(
                                             AppThemeMode.DARK -> Icons.Filled.DarkMode
                                             AppThemeMode.LIGHT -> Icons.Filled.LightMode
                                             AppThemeMode.MATERIAL_YOU -> Icons.Filled.Palette
+                                            AppThemeMode.CLEAN -> Icons.Filled.AutoAwesome
                                         }
                                         FilterChip(
                                             selected = selected,
