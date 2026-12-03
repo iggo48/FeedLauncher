@@ -43,6 +43,10 @@ On Arch you can build a package from `packaging/arch/PKGBUILD` (`makepkg -si`).
 - `F11` toggles fullscreen (also in Settings -> Layout).
 - `Up` / `Down` / `Page Up` / `Page Down` scroll the visible list; `Tab` / `Shift+Tab` and `Enter` navigate and activate.
 
+## Rendering
+
+On Wayland sessions the app uses Skia's software renderer (the GPU renderer glitches through XWayland: dark hover overlays and white bars on buttons). Set `FEEDLAUNCHER_RENDER_API=OPENGL` to force the GPU renderer, or `SKIKO_RENDER_API=...` for any other Skiko API.
+
 ## Gamepad
 
 Any gamepad that Linux exposes as `/dev/input/js*` works (set `FEEDLAUNCHER_JOYSTICK_DEVICE` to use another device):

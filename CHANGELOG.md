@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.12.1
+- Desktop on **Wayland**: the software renderer is now used by default. Through XWayland the GPU renderer left stale pixels, so hover / press overlays piled up (chips turned dark gray) and a white bar showed through button labels. Set `FEEDLAUNCHER_RENDER_API=OPENGL` to get the GPU renderer back (X11 sessions keep using it by default).
+
 ## 1.12.0
 - Desktop **gamepad rework**:
   - **D-pad** now selects the main item of a screen: article, podcast episode, saved pin, board, recipe, game or "load older". The selected item gets a highlight ring and the list follows it automatically (it also works in the Feed now).
