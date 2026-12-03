@@ -6,6 +6,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.feedlauncher.app.data.AppThemeMode
+import com.feedlauncher.app.data.BoardType
 import com.feedlauncher.app.data.TabBarPosition
 import com.feedlauncher.app.data.TabBarVisibility
 import com.feedlauncher.app.data.Article
@@ -37,6 +38,8 @@ import org.jsoup.Jsoup
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -121,6 +124,8 @@ data class FeedLauncherUiState(
     val clockSettingsSyncNonce: Int = 0
 )
 
+private const val DEFAULT_RECIPE_BOARD_ID = "recipes-default"
+
 class FeedLauncherViewModel(application: Application) : AndroidViewModel(application) {
 
     private val prefs = PreferencesStore(application)
@@ -178,6 +183,14 @@ class FeedLauncherViewModel(application: Application) : AndroidViewModel(applica
             audioPlayer.state.collect { pb ->
                 _uiState.update { it.copy(playbackState = pb) }
             }
+        }
+        // Recipes live in recipe boards: move any recipe that has no board yet (legacy data, sync from older devices) into
+        // the default recipe board.
+        viewModelScope.launch {
+            _uiState
+                .map { st -> st.recipes.any { it.boardId.isNullOrBlank() } }
+                .distinctUntilChanged()
+                .collect { hasOrphans -> if (hasOrphans) ensureRecipeBoard() }
         }
         restoreFromBackup(manual = false)
         if (prefs.loadWebDavConfig().isConfigured()) {
@@ -1015,14 +1028,30 @@ class FeedLauncherViewModel(application: Application) : AndroidViewModel(applica
         }
     }
 
+    private fun ensureRecipeBoard() {
+        val cur = _uiState.value
+        val orphans = cur.recipes.filter { it.boardId.isNullOrBlank() }
+        if (orphans.isEmpty()) return
+        val board = cur.savedBoards.find { it.id == DEFAULT_RECIPE_BOARD_ID }
+            ?: SavedBoard(id = DEFAULT_RECIPE_BOARD_ID, name = str(R.string.tab_recipes), type = BoardType.RECIPES)
+        val boards = if (cur.savedBoards.any { it.id == board.id }) cur.savedBoards else cur.savedBoards + board
+        val recipes = cur.recipes.map { if (it.boardId.isNullOrBlank()) it.copy(boardId = board.id) else it }
+        persistAndBackupLocalData(recipes = recipes, boards = boards)
+        _uiState.update { it.copy(recipes = recipes, savedBoards = boards) }
+    }
+
     fun selectBoardFilter(boardId: String?) {
         _uiState.update { it.copy(selectedBoardFilter = boardId) }
     }
 
-    fun createSavedBoard(name: String, autoAssignToPendingArticle: Boolean = false): SavedBoard? {
+    fun createSavedBoard(
+        name: String,
+        autoAssignToPendingArticle: Boolean = false,
+        type: BoardType = BoardType.ARTICLES
+    ): SavedBoard? {
         val clean = name.trim()
         if (clean.isBlank()) return null
-        val existing = _uiState.value.savedBoards.find { it.name.equals(clean, ignoreCase = true) }
+        val existing = _uiState.value.savedBoards.find { it.name.equals(clean, ignoreCase = true) && it.type == type }
         if (existing != null) {
             if (autoAssignToPendingArticle) {
                 _uiState.value.articlePendingBoardSave?.let { pending ->
@@ -1033,7 +1062,8 @@ class FeedLauncherViewModel(application: Application) : AndroidViewModel(applica
         }
         val newBoard = SavedBoard(
             id = UUID.randomUUID().toString(),
-            name = clean
+            name = clean,
+            type = type
         )
         val updatedBoards = listOf(newBoard) + _uiState.value.savedBoards
         persistAndBackupLocalData(boards = updatedBoards)
@@ -1078,11 +1108,19 @@ class FeedLauncherViewModel(application: Application) : AndroidViewModel(applica
                 entry
             }
         }
-        persistAndBackupLocalData(boards = updatedBoards, entries = updatedEntries)
+        // Deleting a recipe board deletes the recipes in it; deleting an article board only unpins the articles.
+        val updatedRecipes = if (deletedBoard?.type == BoardType.RECIPES) {
+            _uiState.value.recipes.filterNot { it.boardId == boardId }
+        } else {
+            _uiState.value.recipes
+        }
+        persistAndBackupLocalData(boards = updatedBoards, entries = updatedEntries, recipes = updatedRecipes)
         _uiState.update {
             it.copy(
                 savedBoards = updatedBoards,
                 savedEntries = updatedEntries,
+                recipes = updatedRecipes,
+                openRecipe = if (it.openRecipe != null && it.openRecipe.boardId == boardId && deletedBoard?.type == BoardType.RECIPES) null else it.openRecipe,
                 selectedBoardFilter = if (it.selectedBoardFilter == boardId) null else it.selectedBoardFilter,
                 statusMessage = str(R.string.vm_board_deleted)
             )
@@ -1888,7 +1926,8 @@ class FeedLauncherViewModel(application: Application) : AndroidViewModel(applica
             val full = RecipeExtractor.scrapeRecipe(recipe.sourceUrl).copy(
                 id = recipe.id.ifBlank { recipe.sourceUrl },
                 checkedIngredients = recipe.checkedIngredients,
-                addedAtSeconds = recipe.addedAtSeconds
+                addedAtSeconds = recipe.addedAtSeconds,
+                boardId = recipe.boardId
             )
             val updatedList = _uiState.value.recipes.map { item: Recipe ->
                 if (item.id == recipe.id || item.sourceUrl.equals(recipe.sourceUrl, ignoreCase = true)) full else item
@@ -1909,7 +1948,7 @@ class FeedLauncherViewModel(application: Application) : AndroidViewModel(applica
         }
     }
 
-    fun scrapeAndSaveRecipe(url: String) {
+    fun scrapeAndSaveRecipe(url: String, boardId: String? = null) {
         if (url.isBlank()) {
             _uiState.update { it.copy(recipeError = str(R.string.vm_recipe_url_empty)) }
             return
@@ -1917,7 +1956,7 @@ class FeedLauncherViewModel(application: Application) : AndroidViewModel(applica
         viewModelScope.launch {
             _uiState.update { it.copy(isScrapingRecipe = true, recipeError = null) }
             try {
-                val scraped = RecipeExtractor.scrapeRecipe(url)
+                val scraped = RecipeExtractor.scrapeRecipe(url).copy(boardId = boardId)
                 val updated = listOf(scraped) + _uiState.value.recipes.filterNot {
                     it.sourceUrl.equals(scraped.sourceUrl, ignoreCase = true)
                 }

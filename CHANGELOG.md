@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.0
+- Recipes are merged into the Saved tab (the separate Recipes tab is gone; the tab bar has four tabs).
+- New board type: **recipe boards**. Create one with "New board" -> Recipes, then paste recipe URLs into it to import them. Article boards work as before.
+- Existing recipes are moved into a default "Recipes" board automatically. Board type and a recipe's board are included in backups and WebDAV sync (database upgraded to v2).
+
 ## 1.4.0
 - Settings rebuilt into sections: Sync (RSS login, WebDAV login, backup), Appearance (theme, tab bar position and visibility), Defaults (default launcher, Android only), RSS (folders & subscriptions) and Playback (YouTube on/off).
 - The settings button moved into the clock & wallpaper customization sheet and is now a labelled gear (the hamburger on Home is gone).

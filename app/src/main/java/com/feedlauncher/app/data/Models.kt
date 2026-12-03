@@ -68,7 +68,6 @@ enum class MainTab {
     FEED,
     PODCASTS,
     HOME,
-    RECIPES,
     SAVED
 }
 
@@ -97,7 +96,9 @@ data class Recipe(
     val ingredients: List<RecipeIngredient> = emptyList(),
     val steps: List<RecipeStep> = emptyList(),
     val checkedIngredients: Set<Int> = emptySet(),
-    val addedAtSeconds: Long = System.currentTimeMillis() / 1000L
+    val addedAtSeconds: Long = System.currentTimeMillis() / 1000L,
+    /** The recipe board this recipe lives in (null only for legacy recipes before migration). */
+    val boardId: String? = null
 )
 
 sealed class ReaderBlock {
@@ -107,10 +108,14 @@ sealed class ReaderBlock {
     data class Image(val url: String, val caption: String? = null) : ReaderBlock()
 }
 
+/** What a board holds: saved articles, or recipes imported from URLs. */
+enum class BoardType { ARTICLES, RECIPES }
+
 data class SavedBoard(
     val id: String,
     val name: String,
-    val createdAtSeconds: Long = System.currentTimeMillis() / 1000L
+    val createdAtSeconds: Long = System.currentTimeMillis() / 1000L,
+    val type: BoardType = BoardType.ARTICLES
 )
 
 data class SavedArticleEntry(

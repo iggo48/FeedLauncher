@@ -409,4 +409,8 @@
     <string name="settings_youtube_title">YouTube</string>
     <string name="settings_youtube_subtitle">Pokazuj kanały YouTube, wyszukiwanie i odtwarzanie wideo</string>
     <string name="settings_open_all">Ustawienia</string>
+    <string name="boards_type_articles">Artykuły</string>
+    <string name="boards_type_recipes">Przepisy</string>
+    <string name="boards_recipes_count">Przepisów: %1$d</string>
+    <string name="boards_delete_recipes_body">Tablica i wszystkie zapisane w niej przepisy zostaną usunięte.</string>
 </resources>

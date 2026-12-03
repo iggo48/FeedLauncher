@@ -108,6 +108,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.feedlauncher.app.data.AppThemeMode
+import com.feedlauncher.app.data.BoardType
 import com.feedlauncher.app.data.TabBarPosition
 import com.feedlauncher.app.data.TabBarVisibility
 import com.feedlauncher.app.data.Article
@@ -153,12 +154,12 @@ fun MainFeedScreen(
     onMarkAllRead: () -> Unit,
     onLogout: () -> Unit,
     onClearStatusMessage: () -> Unit,
-    onScrapeRecipe: (String) -> Unit,
+    onScrapeRecipe: (boardId: String, url: String) -> Unit,
     onClearRecipeError: () -> Unit,
     onOpenRecipe: (Recipe) -> Unit,
     onDeleteRecipe: (String) -> Unit,
     onSelectBoardFilter: (String?) -> Unit,
-    onCreateSavedBoard: (String) -> Unit,
+    onCreateSavedBoard: (String, BoardType) -> Unit,
     onRenameSavedBoard: (String, String) -> Unit,
     onDeleteSavedBoard: (String) -> Unit,
     onRemoveSavedArticle: (String) -> Unit,
@@ -269,7 +270,7 @@ fun MainFeedScreen(
     val activeTab = tabs.getOrElse(pagerState.currentPage) { state.currentTab }
     val homePageIndex = remember(tabs) { tabs.indexOf(MainTab.HOME) }
     val podcastsPageIndex = remember(tabs) { tabs.indexOf(MainTab.PODCASTS) }
-    val recipesPageIndex = remember(tabs) { tabs.indexOf(MainTab.RECIPES) }
+    val recipesPageIndex = remember(tabs) { tabs.indexOf(MainTab.SAVED) } // right neighbour of Home
 
     val homeProgress by remember(homePageIndex) {
         derivedStateOf {
@@ -409,23 +410,6 @@ fun MainFeedScreen(
                                     onSelectTab(MainTab.HOME)
                                     coroutineScope.launch {
                                         pagerState.animateScrollToPage(tabs.indexOf(MainTab.HOME))
-                                    }
-                                }
-                            },
-                            modifier = itemModifier
-                        )
-                        FbTabItem(
-                            selected = activeTab == MainTab.RECIPES,
-                            selectedIcon = Icons.Filled.Restaurant,
-                            unselectedIcon = Icons.Outlined.RestaurantMenu,
-                            contentDescription = stringResource(R.string.tab_recipes),
-                            wallpaperBlend = homeProgress,
-                            onClick = {
-                                if (!shouldShowTopBar) return@FbTabItem
-                                if (activeTab != MainTab.RECIPES) {
-                                    onSelectTab(MainTab.RECIPES)
-                                    coroutineScope.launch {
-                                        pagerState.animateScrollToPage(tabs.indexOf(MainTab.RECIPES))
                                     }
                                 }
                             },
@@ -703,31 +687,12 @@ fun MainFeedScreen(
                                 )
                             }
 
-                            MainTab.RECIPES -> {
+
+                            MainTab.SAVED -> {
                                 BorderingHomeWallpaperContainer(
                                     edgeColors = ambientPalette.rightEdge,
                                     glowOnRight = false,
                                     innerPadding = innerPadding
-                                ) {
-                                    RecipesScreen(
-                                        recipes = state.recipes,
-                                        isScraping = state.isScrapingRecipe,
-                                        scrapeError = state.recipeError,
-                                        onScrapeUrl = onScrapeRecipe,
-                                        onClearError = onClearRecipeError,
-                                        onOpenRecipe = onOpenRecipe,
-                                        onDeleteRecipe = onDeleteRecipe,
-                                        containerColor = Color.Transparent
-                                    )
-                                }
-                            }
-
-                            MainTab.SAVED -> {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .background(MaterialTheme.colorScheme.surface)
-                                        .padding(innerPadding)
                                 ) {
                                     SavedBoardsScreen(
                                         boards = state.savedBoards,
@@ -740,7 +705,15 @@ fun MainFeedScreen(
                                         onDeleteBoard = onDeleteSavedBoard,
                                         onOpenArticle = onOpenArticle,
                                         onEditArticleBoards = onToggleSave,
-                                        onRemoveSaved = onRemoveSavedArticle
+                                        onRemoveSaved = onRemoveSavedArticle,
+                                        recipes = state.recipes,
+                                        isScrapingRecipe = state.isScrapingRecipe,
+                                        recipeError = state.recipeError,
+                                        onScrapeRecipe = onScrapeRecipe,
+                                        onClearRecipeError = onClearRecipeError,
+                                        onOpenRecipe = onOpenRecipe,
+                                        onDeleteRecipe = onDeleteRecipe,
+                                        containerColor = Color.Transparent
                                     )
                                 }
                             }

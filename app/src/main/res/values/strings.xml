@@ -409,4 +409,8 @@
     <string name="settings_youtube_title">YouTube</string>
     <string name="settings_youtube_subtitle">Show YouTube channels, search and video playback</string>
     <string name="settings_open_all">Settings</string>
+    <string name="boards_type_articles">Articles</string>
+    <string name="boards_type_recipes">Recipes</string>
+    <string name="boards_recipes_count">%1$d recipes</string>
+    <string name="boards_delete_recipes_body">The board and all recipes saved in it will be deleted.</string>
 </resources>
