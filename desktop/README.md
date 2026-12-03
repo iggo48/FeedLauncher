@@ -61,6 +61,8 @@ Any gamepad that Linux exposes as `/dev/input/js*` works (set `FEEDLAUNCHER_JOYS
 | L3 (left stick click) | toggle fullscreen |
 | R3 (right stick click) | show / hide the full controls legend |
 
+The pad layout (Xbox, DualShock...) is detected automatically; if a button is wrong, run with `FEEDLAUNCHER_PAD_DEBUG=1` to see what was detected, or force `FEEDLAUNCHER_PAD_LAYOUT=xbox` / `ps`.
+
 A strip with the controls that matter right now appears at the bottom whenever you use the pad; the full legend is also in Settings -> Layout.
 
 ## Not included (compared to Android)

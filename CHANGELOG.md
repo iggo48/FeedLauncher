@@ -8,6 +8,7 @@
   - **Start** settings, **Select** Home, **L3** fullscreen, **R3** shows the full controls legend.
   - New on-screen **controls legend**: a strip with the buttons that matter right now appears at the bottom whenever you use the pad and fades out; R3 opens the full legend; it is also listed in Settings -> Layout.
 - Fullscreen on the pad moved from Y to L3 (F11 still works).
+- Fix: the pad layout is now **detected from the kernel** (axis / button codes) instead of assuming an Xbox pad. On DualShock-style pads the R2 trigger used to be read as the right stick, which scrolled the feed to the top non-stop, blocked scrolling and kept the legend on screen; buttons (Start, L3, R3...) were also shifted. Triggers are ignored; D-pad buttons are supported. Force a layout with `FEEDLAUNCHER_PAD_LAYOUT=xbox|ps`, print detection details with `FEEDLAUNCHER_PAD_DEBUG=1`.
 
 ## 1.11.0
 - Feed: back to the previous card layout (multi-column cards) - the social-style feed from 1.10.0 was reverted.

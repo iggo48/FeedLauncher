@@ -37,25 +37,22 @@ object GamepadInput {
     private const val TYPE_AXIS = 0x02
     private const val TYPE_INIT = 0x80
 
-    private const val BTN_A = 0
-    private const val BTN_B = 1
-    private const val BTN_X = 2
-    private const val BTN_Y = 3
-    private const val BTN_LB = 4
-    private const val BTN_RB = 5
-    private const val BTN_SELECT = 6
-    private const val BTN_START = 7
-    private const val BTN_L3 = 9
-    private const val BTN_R3 = 10
+    private const val BTN_A = PadLayout.BTN_A
+    private const val BTN_B = PadLayout.BTN_B
+    private const val BTN_X = PadLayout.BTN_X
+    private const val BTN_Y = PadLayout.BTN_Y
+    private const val BTN_LB = PadLayout.BTN_LB
+    private const val BTN_RB = PadLayout.BTN_RB
+    private const val BTN_SELECT = PadLayout.BTN_SELECT
+    private const val BTN_START = PadLayout.BTN_START
+    private const val BTN_L3 = PadLayout.BTN_L3
+    private const val BTN_R3 = PadLayout.BTN_R3
 
-    private const val AXIS_LX = 0
-    private const val AXIS_LY = 1
-    private const val AXIS_RY = 4
-    private const val AXIS_DPAD_X = 6
-    private const val AXIS_DPAD_Y = 7
+    /** Controls of the pad that is currently read (detected from the kernel, see PadLayout). */
+    @Volatile private var layout: PadLayout = PadLayout.xbox()
 
     private const val DIGITAL_THRESHOLD = 16000
-    private const val STICK_DEADZONE = 0.18f
+    private const val STICK_DEADZONE = 0.25f
 
     @Volatile private var started = false
 
@@ -86,6 +83,8 @@ object GamepadInput {
                 continue
             }
             try {
+                layout = PadLayout.probe(device.path)
+                if (debug) System.err.println("[pad] device ${device.path}: ${layout.name}")
                 DataInputStream(FileInputStream(device).buffered(64)).use { input ->
                     val buf = ByteArray(8)
                     while (true) {
@@ -106,23 +105,35 @@ object GamepadInput {
     }
 
     private fun handle(type: Int, number: Int, value: Int, isInit: Boolean) {
+        val pad = layout
         when (type) {
-            TYPE_BUTTON -> if (value == 1 && !isInit) onButton(number)
+            TYPE_BUTTON -> {
+                val role = pad.buttonRole(number)
+                when (role) {
+                    PadLayout.DPAD_UP -> dpadY = if (value == 1) -1 else if (dpadY < 0) 0 else dpadY
+                    PadLayout.DPAD_DOWN -> dpadY = if (value == 1) 1 else if (dpadY > 0) 0 else dpadY
+                    PadLayout.DPAD_LEFT -> dpadX = if (value == 1) -1 else if (dpadX < 0) 0 else dpadX
+                    PadLayout.DPAD_RIGHT -> dpadX = if (value == 1) 1 else if (dpadX > 0) 0 else dpadX
+                    else -> if (value == 1 && !isInit && role >= 0) onButton(role)
+                }
+            }
             TYPE_AXIS -> {
+                if (isInit) pad.noteInitialAxis(number, value)
                 val digital = when {
                     value > DIGITAL_THRESHOLD -> 1
                     value < -DIGITAL_THRESHOLD -> -1
                     else -> 0
                 }
-                when (number) {
-                    AXIS_DPAD_X -> dpadX = digital
-                    AXIS_DPAD_Y -> dpadY = digital
-                    AXIS_LX -> stickX = digital
-                    AXIS_LY -> stickY = digital
-                    AXIS_RY -> {
+                when (pad.axisRole(number)) {
+                    PadLayout.AxisRole.DpadX -> dpadX = digital
+                    PadLayout.AxisRole.DpadY -> dpadY = digital
+                    PadLayout.AxisRole.LeftX -> stickX = digital
+                    PadLayout.AxisRole.LeftY -> stickY = digital
+                    PadLayout.AxisRole.RightY -> if (!isInit) {
                         val f = value / 32767f
                         scrollAxis = if (abs(f) < STICK_DEADZONE) 0f else f
                     }
+                    PadLayout.AxisRole.None -> {}
                 }
             }
         }
