@@ -589,6 +589,9 @@ fun ChannelsScreen(
                 }
             }
         }
+        if (GamepadSupported) {
+            item { GamepadLegendCard() }
+        }
         item {
             Card(
                 shape = RoundedCornerShape(12.dp),

@@ -49,14 +49,19 @@ Any gamepad that Linux exposes as `/dev/input/js*` works (set `FEEDLAUNCHER_JOYS
 
 | Control | Action |
 | --- | --- |
-| D-pad / left stick | move to the next / previous button or item (Tab / Shift+Tab) |
-| Right stick up / down | scroll the visible list |
-| A | activate the focused item (Enter) |
+| D-pad | select the main item: article, episode, pin, board, recipe, game (highlight ring, the list follows). On screens without such items (Home, Settings, dialogs) it moves between buttons |
+| A | open / play the selected item (or press the focused button) |
+| X / Y | extra actions of the selected item - shown in the legend (Feed: save / mark read, Podcasts: from start / mark played, Saved: boards / remove) |
 | B | back |
 | LB / RB | previous / next tab |
-| Y | toggle fullscreen |
+| Right stick | scroll |
+| Left stick | move between buttons and controls (Tab / Shift+Tab) |
 | Start | Settings |
 | Select / Back | Home tab |
+| L3 (left stick click) | toggle fullscreen |
+| R3 (right stick click) | show / hide the full controls legend |
+
+A strip with the controls that matter right now appears at the bottom whenever you use the pad; the full legend is also in Settings -> Layout.
 
 ## Not included (compared to Android)
 

@@ -1074,7 +1074,11 @@ private fun UnifiedArticleFeedPage(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(vertical = 12.dp, horizontal = 16.dp),
+                                .padding(vertical = 12.dp, horizontal = 16.dp)
+                                .gamepadItem(
+                                    key = "feed_load_more",
+                                    a = GamepadAction(R.string.feed_load_older, onLoadMore)
+                                ),
                             contentAlignment = Alignment.Center
                         ) {
                             OutlinedButton(

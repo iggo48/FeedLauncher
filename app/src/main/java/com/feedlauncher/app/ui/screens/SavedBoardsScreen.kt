@@ -571,7 +571,9 @@ private fun BoardCollageCard(
         shape = RoundedCornerShape(14.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = cardBorder,
-        modifier = modifier.clickable(onClick = onOpenBoard)
+        modifier = modifier
+            .gamepadItem(key = "board_" + board.id, a = GamepadAction(R.string.pad_open, onOpenBoard))
+            .clickable(onClick = onOpenBoard)
     ) {
         Column {
             // 3-tile Pinterest collage cover
@@ -726,6 +728,12 @@ private fun PinterestPinCard(
         border = cardBorder,
         modifier = Modifier
             .fillMaxWidth()
+            .gamepadItem(
+                key = article.id,
+                a = GamepadAction(R.string.pad_open, onOpenArticle),
+                x = GamepadAction(R.string.pad_boards, onEditBoards),
+                y = GamepadAction(R.string.pad_remove, onRemoveSaved)
+            )
             .clickable(onClick = onOpenArticle)
     ) {
         Column {

@@ -82,6 +82,12 @@ fun PostCard(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 10.dp)
+            .gamepadItem(
+                key = article.id,
+                a = GamepadAction(R.string.pad_open, onOpenArticle),
+                x = GamepadAction(if (article.isSaved) R.string.pad_unsave else R.string.pad_save, onToggleSave),
+                y = GamepadAction(if (article.isRead) R.string.pad_mark_unread else R.string.pad_mark_read, onToggleRead)
+            )
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             // Post header (Source avatar, title, timestamp, read toggle)

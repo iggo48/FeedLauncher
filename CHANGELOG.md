@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.12.0
+- Desktop **gamepad rework**:
+  - **D-pad** now selects the main item of a screen: article, podcast episode, saved pin, board, recipe, game or "load older". The selected item gets a highlight ring and the list follows it automatically (it also works in the Feed now).
+  - **A** opens the selected item, **X / Y** run its extra actions (Feed: save / mark read, Podcasts: from start / mark played, Saved: boards / remove), **B** goes back.
+  - **LB / RB** switch tabs, the **right stick** scrolls, the **left stick** moves between buttons and controls (A presses the focused one). On screens without selectable items (Home, Settings, dialogs) the D-pad moves between buttons as well.
+  - **Start** settings, **Select** Home, **L3** fullscreen, **R3** shows the full controls legend.
+  - New on-screen **controls legend**: a strip with the buttons that matter right now appears at the bottom whenever you use the pad and fades out; R3 opens the full legend; it is also listed in Settings -> Layout.
+- Fullscreen on the pad moved from Y to L3 (F11 still works).
+
 ## 1.11.0
 - Feed: back to the previous card layout (multi-column cards) - the social-style feed from 1.10.0 was reverted.
 - Desktop: **fullscreen mode** (F11, Settings -> Layout, or the Y button on a pad).

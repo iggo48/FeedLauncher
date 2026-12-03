@@ -142,6 +142,7 @@ private fun GameTile(game: GameEntry, onClick: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
+            .gamepadItem(key = "game_" + game.id, a = GamepadAction(R.string.pad_launch, onClick))
             .clickable(onClick = onClick)
             .padding(4.dp)
     ) {

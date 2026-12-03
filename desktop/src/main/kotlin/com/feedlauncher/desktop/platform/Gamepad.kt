@@ -1,6 +1,5 @@
 package com.feedlauncher.desktop.platform
 
-import androidx.compose.ui.focus.FocusDirection
 import java.awt.Robot
 import java.awt.event.KeyEvent
 import java.io.DataInputStream
@@ -23,11 +22,13 @@ object GamepadActions {
  * Gamepad support through the Linux joystick API (/dev/input/js*), no extra libraries.
  *
  * Mapping (Xbox layout):
- *  - D-pad / left stick: move focus to the next / previous button or item (Tab / Shift+Tab)
- *  - right stick (up / down): scroll the visible list
- *  - A: activate the focused item     B: back
- *  - LB / RB: previous / next tab     Y: toggle fullscreen
- *  - Start: settings                  Select / Back: Home tab
+ *  - D-pad: select the main items (articles, episodes, boards, recipes, games); where a screen has no such items
+ *    (Home, Settings, dialogs) it moves between buttons like Tab
+ *  - A: open the selected item   X / Y: extra actions of the selected item (shown in the legend)   B: back
+ *  - left stick: move between buttons and controls (Tab / Shift+Tab), A presses the focused one
+ *  - right stick: scroll
+ *  - LB / RB: previous / next tab    Start: settings    Select: Home
+ *  - L3 (left stick click): fullscreen    R3 (right stick click): full legend
  *
  * Set FEEDLAUNCHER_JOYSTICK_DEVICE to use a specific device file.
  */
@@ -38,11 +39,14 @@ object GamepadInput {
 
     private const val BTN_A = 0
     private const val BTN_B = 1
+    private const val BTN_X = 2
     private const val BTN_Y = 3
     private const val BTN_LB = 4
     private const val BTN_RB = 5
     private const val BTN_SELECT = 6
     private const val BTN_START = 7
+    private const val BTN_L3 = 9
+    private const val BTN_R3 = 10
 
     private const val AXIS_LX = 0
     private const val AXIS_LY = 1
@@ -55,7 +59,7 @@ object GamepadInput {
 
     @Volatile private var started = false
 
-    // Digital direction state (-1, 0, 1), from d-pad and left stick
+    // Digital direction state (-1, 0, 1): d-pad selects items, left stick moves button focus
     @Volatile private var dpadX = 0
     @Volatile private var dpadY = 0
     @Volatile private var stickX = 0
@@ -126,46 +130,84 @@ object GamepadInput {
 
     private fun onButton(number: Int) {
         if (debug) System.err.println("[pad] button $number")
-        when (number) {
-            BTN_A -> pressKey(KeyEvent.VK_ENTER)
-            BTN_B -> ui { GamepadActions.back() }
-            BTN_Y -> ui { GamepadActions.toggleFullscreen() }
-            BTN_LB -> ui { GamepadActions.switchTab(-1) }
-            BTN_RB -> ui { GamepadActions.switchTab(1) }
-            BTN_SELECT -> ui { GamepadActions.goHome() }
-            BTN_START -> ui { GamepadActions.openSettings() }
+        ui {
+            GamepadSelection.touch()
+            if (GamepadSelection.legendPinned) {
+                // legend open: B / R3 / Start close it, everything else is ignored
+                if (number == BTN_B || number == BTN_R3 || number == BTN_START) GamepadSelection.legendPinned = false
+                return@ui
+            }
+            when (number) {
+                BTN_A -> if (!GamepadSelection.activate()) pressKey(KeyEvent.VK_ENTER)
+                BTN_B -> GamepadActions.back()
+                BTN_X -> GamepadSelection.runX()
+                BTN_Y -> GamepadSelection.runY()
+                BTN_LB -> { GamepadSelection.clear(); GamepadActions.switchTab(-1) }
+                BTN_RB -> { GamepadSelection.clear(); GamepadActions.switchTab(1) }
+                BTN_SELECT -> { GamepadSelection.clear(); GamepadActions.goHome() }
+                BTN_START -> GamepadActions.openSettings()
+                BTN_L3 -> GamepadActions.toggleFullscreen()
+                BTN_R3 -> GamepadSelection.legendPinned = true
+            }
         }
     }
 
     /** Auto-repeat for held directions and continuous scrolling with the right stick. */
     private fun repeatLoop() {
-        var lastDir: FocusDirection? = null
-        var nextRepeatAt = 0L
+        var lastDpad: PadDirection? = null
+        var lastStick: PadDirection? = null
+        var nextDpadAt = 0L
+        var nextStickAt = 0L
         while (true) {
             Thread.sleep(30)
-            val dx = if (dpadX != 0) dpadX else stickX
-            val dy = if (dpadY != 0) dpadY else stickY
-            val dir = when {
-                dy < 0 -> FocusDirection.Up
-                dy > 0 -> FocusDirection.Down
-                dx < 0 -> FocusDirection.Left
-                dx > 0 -> FocusDirection.Right
-                else -> null
-            }
             val now = System.currentTimeMillis()
-            if (dir == null) {
-                lastDir = null
-            } else if (dir != lastDir) {
-                lastDir = dir
-                nextRepeatAt = now + 380
-                fire(dir)
-            } else if (now >= nextRepeatAt) {
-                nextRepeatAt = now + 110
-                fire(dir)
+
+            val dpad = direction(dpadX, dpadY)
+            if (dpad == null) {
+                lastDpad = null
+            } else if (dpad != lastDpad || now >= nextDpadAt) {
+                nextDpadAt = now + if (dpad != lastDpad) 380 else 120
+                lastDpad = dpad
+                ui { onDpad(dpad) }
             }
+
+            val stick = direction(stickX, stickY)
+            if (stick == null) {
+                lastStick = null
+            } else if (stick != lastStick || now >= nextStickAt) {
+                nextStickAt = now + if (stick != lastStick) 380 else 130
+                lastStick = stick
+                ui { onStick(stick) }
+            }
+
             val scroll = scrollAxis
-            if (scroll != 0f) ui { KeyScroll.scrollNow(scroll * 36f) }
+            if (scroll != 0f) ui { GamepadSelection.touch(); KeyScroll.scrollNow(scroll * 36f) }
         }
+    }
+
+    private fun direction(x: Int, y: Int): PadDirection? = when {
+        y < 0 -> PadDirection.Up
+        y > 0 -> PadDirection.Down
+        x < 0 -> PadDirection.Left
+        x > 0 -> PadDirection.Right
+        else -> null
+    }
+
+    /** D-pad: moves the item selection; on screens without selectable items it moves the button focus instead. */
+    private fun onDpad(dir: PadDirection) {
+        GamepadSelection.touch()
+        if (GamepadSelection.legendPinned) return
+        if (debug) System.err.println("[pad] dpad $dir")
+        if (!GamepadSelection.move(dir)) focusStep(dir)
+    }
+
+    /** Left stick: moves the keyboard focus between buttons and controls (the item ring is hidden meanwhile). */
+    private fun onStick(dir: PadDirection) {
+        GamepadSelection.touch()
+        if (GamepadSelection.legendPinned) return
+        if (debug) System.err.println("[pad] stick $dir")
+        GamepadSelection.itemsMode = false
+        focusStep(dir)
     }
 
     /**
@@ -173,9 +215,8 @@ object GamepadInput {
      * presses the real keys, so it behaves exactly like keyboard navigation (Compose's programmatic focus search
      * and its 2D directional search proved unreliable on this layout).
      */
-    private fun fire(dir: FocusDirection) {
-        val forward = dir == FocusDirection.Down || dir == FocusDirection.Right
-        if (debug) System.err.println("[pad] focus ${if (forward) "Tab" else "Shift+Tab"}")
+    private fun focusStep(dir: PadDirection) {
+        val forward = dir == PadDirection.Down || dir == PadDirection.Right
         pressKey(KeyEvent.VK_TAB, shift = !forward)
     }
 

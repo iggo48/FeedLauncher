@@ -928,6 +928,12 @@ private fun PodcastEpisodeCard(
         border = cardBorder,
         modifier = Modifier
             .fillMaxWidth()
+            .gamepadItem(
+                key = episode.id,
+                a = GamepadAction(R.string.pad_play, onPlay),
+                x = GamepadAction(R.string.pad_from_start, onPlayFromStart),
+                y = GamepadAction(if (isPlayed) R.string.pad_mark_unplayed else R.string.pad_mark_played, onTogglePlayed)
+            )
             .clickable(onClick = onPlay)
     ) {
         Column(modifier = Modifier.padding(12.dp)) {

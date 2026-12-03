@@ -320,6 +320,10 @@ fun RecipesScreen(
                     border = cardBorder,
                     modifier = Modifier
                         .fillMaxWidth()
+                        .gamepadItem(
+                            key = "recipe_" + recipe.id,
+                            a = GamepadAction(R.string.pad_open) { onOpenRecipe(recipe) }
+                        )
                         .clickable { onOpenRecipe(recipe) }
                 ) {
                     Column {

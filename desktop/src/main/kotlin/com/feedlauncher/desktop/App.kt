@@ -7,6 +7,8 @@ import androidx.compose.runtime.Composable
 import com.feedlauncher.app.ui.screens.DesktopVideo
 import androidx.compose.ui.focus.focusProperties
 import com.feedlauncher.desktop.platform.GamepadActions
+import com.feedlauncher.desktop.platform.GamepadSelection
+import com.feedlauncher.app.ui.screens.GamepadOverlay
 import com.feedlauncher.desktop.platform.BackDispatcher
 import com.feedlauncher.app.ui.screens.DesktopWindowState
 import androidx.compose.runtime.SideEffect
@@ -101,6 +103,12 @@ fun FeedLauncherDesktopApp() {
             val activeYouTubeEpisode = state.openYouTubeEpisode
             val openYouTubeEpisode = activeYouTubeEpisode?.takeIf { state.youTubeScreenVisible }
             val isFullAudioPlayerOpen = state.isFullAudioPlayerOpen && state.playbackState.currentEpisode != null
+        val windowSize = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize
+        androidx.compose.runtime.SideEffect {
+            GamepadSelection.viewport = windowSize
+            GamepadSelection.enabled = !(state.isMenuOpen || openArticle != null || openRecipe != null ||
+                isFullAudioPlayerOpen || pendingSaveArticle != null)
+        }
         androidx.compose.runtime.SideEffect {
             com.feedlauncher.app.ui.screens.DesktopVideo.suppressed = state.isMenuOpen || openArticle != null ||
                 openRecipe != null || isFullAudioPlayerOpen || pendingSaveArticle != null
@@ -338,6 +346,8 @@ fun FeedLauncherDesktopApp() {
                             onOpenOriginal = { openInBrowser(openArticle.link) }
                         )
                     }
+
+                    GamepadOverlay()
                 }
             }
         }
