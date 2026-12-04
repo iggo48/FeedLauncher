@@ -34,6 +34,7 @@ import com.feedlauncher.app.ui.screens.MainFeedScreen
 import com.feedlauncher.app.ui.screens.ReaderScreen
 import com.feedlauncher.app.ui.screens.RecipeDetailScreen
 import com.feedlauncher.app.ui.screens.SaveToBoardSheet
+import com.feedlauncher.app.ui.screens.WeatherScreen
 import com.feedlauncher.app.ui.screens.YouTubeEpisodePlayerScreen
 import com.feedlauncher.app.ui.theme.FeedLauncherTheme
 import com.feedlauncher.desktop.platform.DesktopActions.openInBrowser
@@ -108,11 +109,11 @@ fun FeedLauncherDesktopApp() {
         androidx.compose.runtime.SideEffect {
             GamepadSelection.viewport = windowSize
             GamepadSelection.enabled = !(state.isMenuOpen || openArticle != null || openRecipe != null ||
-                isFullAudioPlayerOpen || pendingSaveArticle != null)
+                isFullAudioPlayerOpen || pendingSaveArticle != null || state.isWeatherOpen)
         }
         androidx.compose.runtime.SideEffect {
             com.feedlauncher.app.ui.screens.DesktopVideo.suppressed = state.isMenuOpen || openArticle != null ||
-                openRecipe != null || isFullAudioPlayerOpen || pendingSaveArticle != null
+                openRecipe != null || isFullAudioPlayerOpen || pendingSaveArticle != null || state.isWeatherOpen
         }
 
             if (!state.isLoggedIn) {
@@ -130,7 +131,8 @@ fun FeedLauncherDesktopApp() {
                             openRecipe == null &&
                             openArticle == null &&
                             openYouTubeEpisode == null &&
-                            !isFullAudioPlayerOpen
+                            !isFullAudioPlayerOpen &&
+                            !state.isWeatherOpen
                     ) {
                         if (state.currentTab != MainTab.HOME) {
                             vm.selectTab(MainTab.HOME)
@@ -200,7 +202,9 @@ fun FeedLauncherDesktopApp() {
                             onStopYouTube = { vm.closeYouTubeEpisode() },
                             onLaunchGame = { vm.launchGameEntry(it) },
                                 onRefreshGames = { vm.loadGames() },
-                                onClockSettingsChanged = { vm.onClockOrWallpaperChanged() }
+                                onClockSettingsChanged = { vm.onClockOrWallpaperChanged() },
+                                onOpenWeather = { vm.openWeather() },
+                                onToggleFavoriteApp = { vm.toggleFavoriteApp(it) }
                         )
                     }
 
@@ -279,6 +283,26 @@ fun FeedLauncherDesktopApp() {
                         )
                     }
 
+
+                    if (state.isWeatherOpen) {
+                        BackHandler { vm.closeWeather() }
+                        WeatherScreen(
+                            location = state.weatherLocation,
+                            weather = state.weather,
+                            isLoading = state.isWeatherLoading,
+                            error = state.weatherError,
+                            fahrenheit = state.weatherFahrenheit,
+                            searchResults = state.weatherSearchResults,
+                            isSearching = state.isWeatherSearching,
+                            searchError = state.weatherSearchError,
+                            onBack = { vm.closeWeather() },
+                            onRefresh = { vm.refreshWeather(force = true) },
+                            onSearch = { vm.searchWeatherCity(it) },
+                            onClearSearch = { vm.clearWeatherSearch() },
+                            onSelectLocation = { vm.selectWeatherLocation(it) },
+                            onSetFahrenheit = { vm.setWeatherFahrenheit(it) }
+                        )
+                    }
 
                     if (isFullAudioPlayerOpen) {
                         val playingEp = state.playbackState.currentEpisode

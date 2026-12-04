@@ -38,6 +38,7 @@ import androidx.compose.ui.text.style.*
 import androidx.compose.ui.unit.*
 import androidx.core.graphics.drawable.toBitmap
 import com.feedlauncher.app.R
+import com.feedlauncher.app.ui.MAX_FAVORITE_APPS
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.text.Collator
@@ -104,9 +105,13 @@ internal fun AppDrawerOverlay(
     isLoading: Boolean,
     onLaunchApp: (InstalledLauncherApp) -> Unit,
     onOpenAppInfo: (InstalledLauncherApp) -> Unit,
+    favoriteKeys: Set<String>,
+    favoritesFull: Boolean,
+    onToggleFavorite: (InstalledLauncherApp) -> Unit,
     onDismiss: () -> Unit
 ) {
     val haptics = LocalHapticFeedback.current
+    var menuAppKey by remember { mutableStateOf<String?>(null) }
     var query by remember { mutableStateOf("") }
     var isSearchExpanded by remember { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }
@@ -340,7 +345,7 @@ internal fun AppDrawerOverlay(
                                     onClick = { onLaunchApp(app) },
                                     onLongClick = {
                                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        onOpenAppInfo(app)
+                                        menuAppKey = "${app.packageName}/${app.activityName}"
                                     }
                                 )
                                 .padding(vertical = 6.dp, horizontal = 4.dp)
@@ -384,6 +389,35 @@ internal fun AppDrawerOverlay(
                                 overflow = TextOverflow.Ellipsis,
                                 textAlign = TextAlign.Center
                             )
+                            // Long-press menu: favorites (round icons on Home) and app info
+                            val appKey = "${app.packageName}/${app.activityName}"
+                            DropdownMenu(
+                                expanded = menuAppKey == appKey,
+                                onDismissRequest = { menuAppKey = null }
+                            ) {
+                                val isFavorite = appKey in favoriteKeys
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            if (isFavorite) stringResource(R.string.fav_remove)
+                                            else if (favoritesFull) stringResource(R.string.fav_full, MAX_FAVORITE_APPS)
+                                            else stringResource(R.string.fav_add)
+                                        )
+                                    },
+                                    enabled = isFavorite || !favoritesFull,
+                                    onClick = {
+                                        menuAppKey = null
+                                        onToggleFavorite(app)
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.fav_app_info)) },
+                                    onClick = {
+                                        menuAppKey = null
+                                        onOpenAppInfo(app)
+                                    }
+                                )
+                            }
                         }
                     }
                 }

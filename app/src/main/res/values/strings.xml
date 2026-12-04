@@ -475,4 +475,45 @@
     <string name="pad_strip_buttons">Buttons</string>
     <string name="pad_strip_back">Back</string>
     <string name="pad_strip_more">Legend</string>
+
+    <!-- Weather -->
+    <string name="weather_title">Weather</string>
+    <string name="weather_pill_add">Add weather</string>
+    <string name="weather_change_city">Change city</string>
+    <string name="weather_search_hint">Search for a city</string>
+    <string name="weather_no_results">No cities found</string>
+    <string name="weather_error">Couldn\'t load the weather. Check your connection.</string>
+    <string name="weather_pick_city_title">Choose your city</string>
+    <string name="weather_pick_city_body">Search for your city to see the weather here and as a pill on Home. No location permission needed.</string>
+    <string name="weather_feels_like">Feels like %1$s</string>
+    <string name="weather_humidity">Humidity</string>
+    <string name="weather_wind">Wind</string>
+    <string name="weather_precip">Rain chance</string>
+    <string name="weather_hourly">Next hours</string>
+    <string name="weather_daily">7-day forecast</string>
+    <string name="weather_today">Today</string>
+    <string name="weather_sunrise">Sunrise</string>
+    <string name="weather_sunset">Sunset</string>
+    <string name="weather_unit_title">Temperature unit</string>
+    <string name="weather_updated">Updated %1$s</string>
+    <string name="weather_refresh">Refresh</string>
+    <string name="weather_source">Data: Open-Meteo.com</string>
+    <string name="weather_clear">Clear</string>
+    <string name="weather_mostly_clear">Mostly clear</string>
+    <string name="weather_partly_cloudy">Partly cloudy</string>
+    <string name="weather_overcast">Overcast</string>
+    <string name="weather_fog">Fog</string>
+    <string name="weather_drizzle">Drizzle</string>
+    <string name="weather_rain">Rain</string>
+    <string name="weather_freezing_rain">Freezing rain</string>
+    <string name="weather_snow">Snow</string>
+    <string name="weather_showers">Showers</string>
+    <string name="weather_snow_showers">Snow showers</string>
+    <string name="weather_thunderstorm">Thunderstorm</string>
+
+    <!-- Favorite apps on Home -->
+    <string name="fav_add">Add to favorites</string>
+    <string name="fav_remove">Remove from favorites</string>
+    <string name="fav_full">Favorites are full (max %1$d)</string>
+    <string name="fav_app_info">App info</string>
 </resources>

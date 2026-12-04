@@ -209,7 +209,9 @@ fun MainFeedScreen(
     onStopYouTube: () -> Unit = {},
     onLaunchGame: (com.feedlauncher.app.data.GameEntry) -> Unit = {},
     onRefreshGames: () -> Unit = {},
-    onClockSettingsChanged: () -> Unit = {}
+    onClockSettingsChanged: () -> Unit = {},
+    onOpenWeather: () -> Unit = {},
+    onToggleFavoriteApp: (String) -> Unit = {}
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val feedListState = rememberLazyStaggeredGridState()
@@ -804,7 +806,14 @@ fun MainFeedScreen(
                                     onAmbientPaletteChanged = { pal -> ambientPalette = pal },
                                     nowPlayingTitle = if (MainTab.PODCASTS in tabs) nowPlaying?.episode?.title else null,
                                     isNowPlaying = nowPlaying?.isPlaying == true,
-                                    onNowPlayingClick = { onSelectTab(MainTab.PODCASTS) }
+                                    onNowPlayingClick = { onSelectTab(MainTab.PODCASTS) },
+                                    weatherLocation = state.weatherLocation,
+                                    weather = state.weather,
+                                    weatherFahrenheit = state.weatherFahrenheit,
+                                    isWeatherLoading = state.isWeatherLoading,
+                                    onWeatherClick = onOpenWeather,
+                                    favoriteApps = state.favoriteApps,
+                                    onToggleFavoriteApp = onToggleFavoriteApp
                                 )
                             }
 

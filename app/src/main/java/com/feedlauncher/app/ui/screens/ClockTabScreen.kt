@@ -1,6 +1,9 @@
 package com.feedlauncher.app.ui.screens
 
 import com.feedlauncher.app.R
+import com.feedlauncher.app.data.WeatherData
+import com.feedlauncher.app.data.WeatherLocation
+import com.feedlauncher.app.ui.MAX_FAVORITE_APPS
 import androidx.compose.ui.res.stringResource
 import android.content.BroadcastReceiver
 import android.content.ComponentName
@@ -471,7 +474,14 @@ fun ClockTabScreen(
     appDrawerEnabled: Boolean = AppDrawerSupported,
     nowPlayingTitle: String? = null,
     isNowPlaying: Boolean = false,
-    onNowPlayingClick: () -> Unit = {}
+    onNowPlayingClick: () -> Unit = {},
+    weatherLocation: WeatherLocation? = null,
+    weather: WeatherData? = null,
+    weatherFahrenheit: Boolean = false,
+    isWeatherLoading: Boolean = false,
+    onWeatherClick: () -> Unit = {},
+    favoriteApps: List<String> = emptyList(),
+    onToggleFavoriteApp: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
@@ -791,6 +801,19 @@ fun ClockTabScreen(
                 }
             }
 
+            // Weather pill: current conditions; tap opens the weather screen (only reachable from here)
+            Spacer(modifier = Modifier.height(10.dp))
+            HomeWeatherPill(
+                location = weatherLocation,
+                weather = weather,
+                fahrenheit = weatherFahrenheit,
+                isLoading = isWeatherLoading,
+                contentColor = primaryClockColor,
+                containerColor = if (isLightClockText) Color.Black.copy(alpha = 0.24f) else Color.White.copy(alpha = 0.42f),
+                borderColor = if (isLightClockText) Color.White.copy(alpha = 0.22f) else Color(0xFF7A3E1D).copy(alpha = 0.22f),
+                onClick = onWeatherClick
+            )
+
             // Now-playing pill: shows what is playing; tap jumps to the Podcasts tab
             if (!nowPlayingTitle.isNullOrBlank()) {
                 Spacer(modifier = Modifier.height(10.dp))
@@ -833,6 +856,22 @@ fun ClockTabScreen(
             }
         }
 
+        // 3b. Favorite apps: round icons at the bottom (Android; set them with a long-press in the app drawer)
+        if (!isAppDrawerOpen && appDrawerEnabled && favoriteApps.isNotEmpty()) {
+            val favoriteLaunchers = remember(favoriteApps, installedApps) {
+                favoriteApps.mapNotNull { key -> installedApps.firstOrNull { it.favoriteKey() == key } }
+            }
+            FavoriteAppsRow(
+                apps = favoriteLaunchers,
+                onLaunch = { app -> launchInstalledApp(context, app) },
+                onRemove = { app -> onToggleFavoriteApp(app.favoriteKey()) },
+                onInfo = { app -> openAppDetailsSettings(context, app.packageName) },
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = bottomContentPadding + 36.dp)
+            )
+        }
+
         // 4. Subtle minimalist swipe-up handle at the very bottom
         if (!isAppDrawerOpen && appDrawerEnabled) {
             Box(
@@ -863,6 +902,9 @@ fun ClockTabScreen(
                 onOpenAppInfo = { app ->
                     openAppDetailsSettings(context, app.packageName)
                 },
+                favoriteKeys = favoriteApps.toSet(),
+                favoritesFull = favoriteApps.size >= MAX_FAVORITE_APPS,
+                onToggleFavorite = { app -> onToggleFavoriteApp(app.favoriteKey()) },
                 onDismiss = { isAppDrawerOpen = false }
             )
         }

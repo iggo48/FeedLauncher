@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.13.0
+- **Weather pill on Home** (under the date): current temperature, condition icon and city. Tapping it opens the **weather screen**, which is reachable only from that pill (it is not a tab): current conditions with feels-like, humidity, wind and rain chance, the next 24 hours, a 7-day forecast, sunrise / sunset, and a °C / °F switch. Without a city the pill reads "Add weather" and the screen asks you to search for one (no location permission needed). Data comes from Open-Meteo (free, no account); it is cached, so Home shows the weather instantly, and refreshed in the background (every 30 minutes).
+- **Favorite apps on Home** (Android): round icons in the bottom part of Home, up to 6. Long-press an app in the app drawer to add it to (or remove it from) the favorites; long-press a favorite on Home to remove it or open its info.
+- Desktop: the weather works the same; favorites are not shown (there is no app drawer on desktop).
+
 ## 1.12.1
 - Desktop on **Wayland**: the software renderer is now used by default. Through XWayland the GPU renderer left stale pixels, so hover / press overlays piled up (chips turned dark gray) and a white bar showed through button labels. Set `FEEDLAUNCHER_RENDER_API=OPENGL` to get the GPU renderer back (X11 sessions keep using it by default).
 

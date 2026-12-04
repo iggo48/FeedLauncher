@@ -79,6 +79,9 @@ internal fun AppDrawerOverlay(
     isLoading: Boolean,
     onLaunchApp: (InstalledLauncherApp) -> Unit,
     onOpenAppInfo: (InstalledLauncherApp) -> Unit,
+    favoriteKeys: Set<String>,
+    favoritesFull: Boolean,
+    onToggleFavorite: (InstalledLauncherApp) -> Unit,
     onDismiss: () -> Unit
 ) {
 }

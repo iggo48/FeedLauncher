@@ -37,6 +37,7 @@ import com.feedlauncher.app.data.PodcastEpisode
 import com.feedlauncher.app.data.Recipe
 import com.feedlauncher.app.ui.FeedLauncherViewModel
 import com.feedlauncher.app.ui.screens.LoginScreen
+import com.feedlauncher.app.ui.screens.WeatherScreen
 import com.feedlauncher.app.ui.screens.AddFeedDialog
 import com.feedlauncher.app.ui.screens.ChannelsScreen
 import com.feedlauncher.app.ui.screens.MainFeedScreen
@@ -104,7 +105,8 @@ class MainActivity : ComponentActivity() {
                 state.openArticle == null &&
                 state.openRecipe == null &&
                 !state.youTubeScreenVisible &&
-                !state.isFullAudioPlayerOpen
+                !state.isFullAudioPlayerOpen &&
+                !state.isWeatherOpen
 
             val isDarkSystemBars = when {
                 isHomeWallpaperVisible -> true
@@ -155,7 +157,8 @@ class MainActivity : ComponentActivity() {
                                 openRecipe == null &&
                                 openArticle == null &&
                                 openYouTubeEpisode == null &&
-                                !isFullAudioPlayerOpen
+                                !isFullAudioPlayerOpen &&
+                                !state.isWeatherOpen
                         ) {
                             if (state.currentTab != MainTab.HOME) {
                                 vm.selectTab(MainTab.HOME)
@@ -224,7 +227,9 @@ class MainActivity : ComponentActivity() {
                             onStopYouTube = { vm.closeYouTubeEpisode() },
                             onLaunchGame = { vm.launchGameEntry(it) },
                             onRefreshGames = { vm.loadGames() },
-                            onClockSettingsChanged = { vm.onClockOrWallpaperChanged() }
+                            onClockSettingsChanged = { vm.onClockOrWallpaperChanged() },
+                            onOpenWeather = { vm.openWeather() },
+                            onToggleFavoriteApp = { vm.toggleFavoriteApp(it) }
                         )
 
 
@@ -302,6 +307,26 @@ class MainActivity : ComponentActivity() {
                             )
                         }
 
+
+                        if (state.isWeatherOpen) {
+                            BackHandler { vm.closeWeather() }
+                            WeatherScreen(
+                                location = state.weatherLocation,
+                                weather = state.weather,
+                                isLoading = state.isWeatherLoading,
+                                error = state.weatherError,
+                                fahrenheit = state.weatherFahrenheit,
+                                searchResults = state.weatherSearchResults,
+                                isSearching = state.isWeatherSearching,
+                                searchError = state.weatherSearchError,
+                                onBack = { vm.closeWeather() },
+                                onRefresh = { vm.refreshWeather(force = true) },
+                                onSearch = { vm.searchWeatherCity(it) },
+                                onClearSearch = { vm.clearWeatherSearch() },
+                                onSelectLocation = { vm.selectWeatherLocation(it) },
+                                onSetFahrenheit = { vm.setWeatherFahrenheit(it) }
+                            )
+                        }
 
                         if (isFullAudioPlayerOpen) {
                             val playingEp = state.playbackState.currentEpisode

@@ -8,6 +8,9 @@ import androidx.lifecycle.viewModelScope
 import com.feedlauncher.app.data.AppThemeMode
 import com.feedlauncher.app.data.BoardType
 import com.feedlauncher.app.data.GameEntry
+import com.feedlauncher.app.data.WeatherClient
+import com.feedlauncher.app.data.WeatherData
+import com.feedlauncher.app.data.WeatherLocation
 import com.feedlauncher.app.data.launchGame
 import com.feedlauncher.app.data.loadInstalledGames
 import com.feedlauncher.app.data.TabBarPosition
@@ -71,6 +74,18 @@ data class FeedLauncherUiState(
     val disabledTabs: Set<MainTab> = emptySet(),
     val games: List<GameEntry> = emptyList(),
     val isLoadingGames: Boolean = false,
+    /** Weather (Home pill + weather screen; the screen is only reachable from the pill). */
+    val weatherLocation: WeatherLocation? = null,
+    val weather: WeatherData? = null,
+    val isWeatherLoading: Boolean = false,
+    val weatherError: String? = null,
+    val weatherFahrenheit: Boolean = false,
+    val isWeatherOpen: Boolean = false,
+    val weatherSearchResults: List<WeatherLocation> = emptyList(),
+    val isWeatherSearching: Boolean = false,
+    val weatherSearchError: String? = null,
+    /** Favorite apps shown as round icons at the bottom of Home ("package/activity" keys). */
+    val favoriteApps: List<String> = emptyList(),
     val isLoading: Boolean = false,
     val isRefreshing: Boolean = false,
     val isLoadingMore: Boolean = false,
@@ -138,6 +153,11 @@ data class FeedLauncherUiState(
 
 private const val DEFAULT_RECIPE_BOARD_ID = "recipes-default"
 
+private const val WEATHER_MAX_AGE_MS = 30 * 60 * 1000L
+
+/** Number of favorite apps that fit in the Home row. */
+const val MAX_FAVORITE_APPS = 6
+
 class FeedLauncherViewModel(application: Application) : AndroidViewModel(application) {
 
     private val prefs = PreferencesStore(application)
@@ -149,9 +169,17 @@ class FeedLauncherViewModel(application: Application) : AndroidViewModel(applica
     private var podcastSearchJob: Job? = null
     private var prefetchArticlesJob: Job? = null
     private val checkedNoThumbnailLinks = mutableSetOf<String>()
+    private val weatherClient = WeatherClient()
+    private var weatherJob: Job? = null
+    private var weatherSearchJob: Job? = null
+    private val initialWeatherLocation = prefs.getWeatherLocation()
 
     private val _uiState = MutableStateFlow(
         FeedLauncherUiState(
+            weatherLocation = initialWeatherLocation,
+            weather = loadCachedWeather(initialWeatherLocation),
+            weatherFahrenheit = prefs.isWeatherFahrenheit(),
+            favoriteApps = prefs.getFavoriteApps(),
             themeMode = prefs.getThemeMode(),
             tabBarPosition = prefs.getTabBarPosition(),
             tabBarVisibility = prefs.getTabBarVisibility(),
@@ -193,6 +221,13 @@ class FeedLauncherViewModel(application: Application) : AndroidViewModel(applica
 
 
     init {
+        // Keep the Home weather fresh while the app is running (fetches only when the data is older than 30 minutes)
+        viewModelScope.launch {
+            while (true) {
+                refreshWeather()
+                delay(10 * 60 * 1000L)
+            }
+        }
         viewModelScope.launch {
             audioPlayer.state.collect { pb ->
                 _uiState.update { it.copy(playbackState = pb) }
@@ -283,6 +318,123 @@ class FeedLauncherViewModel(application: Application) : AndroidViewModel(applica
     fun setTabBarVisibility(value: TabBarVisibility) {
         prefs.setTabBarVisibility(value)
         _uiState.update { it.copy(tabBarVisibility = value) }
+    }
+
+    // --- Weather ---
+
+    private fun loadCachedWeather(location: WeatherLocation?): WeatherData? {
+        if (location == null) return null
+        val (raw, fetchedAt) = prefs.getWeatherCache() ?: return null
+        return try {
+            WeatherClient.parse(raw, location, fetchedAt)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /** Fetches the forecast for the chosen city; skipped while the data is fresh unless [force]. */
+    fun refreshWeather(force: Boolean = false) {
+        val location = _uiState.value.weatherLocation ?: return
+        val age = System.currentTimeMillis() - (_uiState.value.weather?.fetchedAtMs ?: 0L)
+        if (!force && age < WEATHER_MAX_AGE_MS) return
+        if (weatherJob?.isActive == true) return
+        weatherJob = viewModelScope.launch {
+            _uiState.update { it.copy(isWeatherLoading = true, weatherError = null) }
+            try {
+                val raw = weatherClient.fetchRaw(location)
+                val now = System.currentTimeMillis()
+                val data = WeatherClient.parse(raw, location, now)
+                prefs.setWeatherCache(raw, now)
+                _uiState.update {
+                    if (it.weatherLocation == location) it.copy(weather = data, isWeatherLoading = false)
+                    else it.copy(isWeatherLoading = false)
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _uiState.update { it.copy(isWeatherLoading = false, weatherError = str(R.string.weather_error)) }
+            }
+        }
+    }
+
+    fun searchWeatherCity(query: String) {
+        weatherSearchJob?.cancel()
+        val q = query.trim()
+        if (q.length < 2) {
+            _uiState.update { it.copy(weatherSearchResults = emptyList(), isWeatherSearching = false, weatherSearchError = null) }
+            return
+        }
+        weatherSearchJob = viewModelScope.launch {
+            delay(350L)
+            _uiState.update { it.copy(isWeatherSearching = true, weatherSearchError = null) }
+            try {
+                val results = weatherClient.searchCity(q, java.util.Locale.getDefault().language)
+                _uiState.update {
+                    it.copy(
+                        weatherSearchResults = results,
+                        isWeatherSearching = false,
+                        weatherSearchError = if (results.isEmpty()) str(R.string.weather_no_results) else null
+                    )
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _uiState.update { it.copy(isWeatherSearching = false, weatherSearchError = str(R.string.weather_error)) }
+            }
+        }
+    }
+
+    fun selectWeatherLocation(location: WeatherLocation) {
+        prefs.setWeatherLocation(location)
+        _uiState.update {
+            it.copy(
+                weatherLocation = location,
+                weather = null,
+                weatherError = null,
+                weatherSearchResults = emptyList(),
+                weatherSearchError = null
+            )
+        }
+        refreshWeather(force = true)
+    }
+
+    fun clearWeatherLocation() {
+        prefs.setWeatherLocation(null)
+        _uiState.update { it.copy(weatherLocation = null, weather = null, weatherError = null) }
+    }
+
+    fun clearWeatherSearch() {
+        weatherSearchJob?.cancel()
+        _uiState.update { it.copy(weatherSearchResults = emptyList(), isWeatherSearching = false, weatherSearchError = null) }
+    }
+
+    fun setWeatherFahrenheit(value: Boolean) {
+        prefs.setWeatherFahrenheit(value)
+        _uiState.update { it.copy(weatherFahrenheit = value) }
+    }
+
+    fun openWeather() {
+        _uiState.update { it.copy(isWeatherOpen = true) }
+        refreshWeather()
+    }
+
+    fun closeWeather() {
+        _uiState.update { it.copy(isWeatherOpen = false, weatherSearchResults = emptyList(), weatherSearchError = null) }
+    }
+
+    // --- Favorite apps on Home ---
+
+    /** Adds / removes an app ("package/activity") from the Home favorites (at most [MAX_FAVORITE_APPS]). */
+    fun toggleFavoriteApp(key: String) {
+        val current = _uiState.value.favoriteApps
+        val next = when {
+            key in current -> current - key
+            current.size >= MAX_FAVORITE_APPS -> current
+            else -> current + key
+        }
+        if (next == current) return
+        prefs.setFavoriteApps(next)
+        _uiState.update { it.copy(favoriteApps = next) }
     }
 
     fun setYoutubeEnabled(value: Boolean) {
@@ -545,6 +697,10 @@ class FeedLauncherViewModel(application: Application) : AndroidViewModel(applica
                 youtubeEnabled = it.youtubeEnabled,
                 tabOrder = it.tabOrder,
                 disabledTabs = it.disabledTabs,
+                weatherLocation = it.weatherLocation,
+                weather = it.weather,
+                weatherFahrenheit = it.weatherFahrenheit,
+                favoriteApps = it.favoriteApps,
                 savedIds = it.savedIds,
                 recipes = it.recipes,
                 savedBoards = it.savedBoards,
@@ -578,6 +734,7 @@ class FeedLauncherViewModel(application: Application) : AndroidViewModel(applica
                 youTubeScreenVisible = false,
                 isFullAudioPlayerOpen = false,
                 articlePendingBoardSave = null,
+                isWeatherOpen = false,
                 homePressNonce = it.homePressNonce + 1
             )
         }

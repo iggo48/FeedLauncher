@@ -475,4 +475,45 @@
     <string name="pad_strip_buttons">Przyciski</string>
     <string name="pad_strip_back">Wstecz</string>
     <string name="pad_strip_more">Legenda</string>
+
+    <!-- Weather -->
+    <string name="weather_title">Pogoda</string>
+    <string name="weather_pill_add">Dodaj pogodę</string>
+    <string name="weather_change_city">Zmień miasto</string>
+    <string name="weather_search_hint">Szukaj miasta</string>
+    <string name="weather_no_results">Nie znaleziono miast</string>
+    <string name="weather_error">Nie udało się pobrać pogody. Sprawdź połączenie.</string>
+    <string name="weather_pick_city_title">Wybierz miasto</string>
+    <string name="weather_pick_city_body">Wyszukaj swoje miasto, aby zobaczyć tu pogodę oraz pastylkę na ekranie głównym. Nie potrzeba zgody na lokalizację.</string>
+    <string name="weather_feels_like">Odczuwalna %1$s</string>
+    <string name="weather_humidity">Wilgotność</string>
+    <string name="weather_wind">Wiatr</string>
+    <string name="weather_precip">Szansa opadów</string>
+    <string name="weather_hourly">Najbliższe godziny</string>
+    <string name="weather_daily">Prognoza na 7 dni</string>
+    <string name="weather_today">Dziś</string>
+    <string name="weather_sunrise">Wschód słońca</string>
+    <string name="weather_sunset">Zachód słońca</string>
+    <string name="weather_unit_title">Jednostka temperatury</string>
+    <string name="weather_updated">Zaktualizowano %1$s</string>
+    <string name="weather_refresh">Odśwież</string>
+    <string name="weather_source">Dane: Open-Meteo.com</string>
+    <string name="weather_clear">Bezchmurnie</string>
+    <string name="weather_mostly_clear">Prawie bezchmurnie</string>
+    <string name="weather_partly_cloudy">Częściowe zachmurzenie</string>
+    <string name="weather_overcast">Pochmurno</string>
+    <string name="weather_fog">Mgła</string>
+    <string name="weather_drizzle">Mżawka</string>
+    <string name="weather_rain">Deszcz</string>
+    <string name="weather_freezing_rain">Marznący deszcz</string>
+    <string name="weather_snow">Śnieg</string>
+    <string name="weather_showers">Przelotne opady</string>
+    <string name="weather_snow_showers">Przelotny śnieg</string>
+    <string name="weather_thunderstorm">Burza</string>
+
+    <!-- Favorite apps on Home -->
+    <string name="fav_add">Dodaj do ulubionych</string>
+    <string name="fav_remove">Usuń z ulubionych</string>
+    <string name="fav_full">Lista ulubionych jest pełna (maks. %1$d)</string>
+    <string name="fav_app_info">Informacje o aplikacji</string>
 </resources>

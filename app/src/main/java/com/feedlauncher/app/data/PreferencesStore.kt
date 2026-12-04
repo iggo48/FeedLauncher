@@ -138,6 +138,62 @@ class PreferencesStore(context: Context) {
         prefs.edit().putBoolean(KEY_YOUTUBE_ENABLED, value).apply()
     }
 
+    // --- Weather (local to this device) ---
+
+    fun getWeatherLocation(): WeatherLocation? {
+        val name = prefs.getString(KEY_WEATHER_NAME, null) ?: return null
+        if (!prefs.contains(KEY_WEATHER_LAT) || !prefs.contains(KEY_WEATHER_LON)) return null
+        return WeatherLocation(
+            name = name,
+            region = prefs.getString(KEY_WEATHER_REGION, "").orEmpty(),
+            country = prefs.getString(KEY_WEATHER_COUNTRY, "").orEmpty(),
+            latitude = prefs.getString(KEY_WEATHER_LAT, "0")?.toDoubleOrNull() ?: 0.0,
+            longitude = prefs.getString(KEY_WEATHER_LON, "0")?.toDoubleOrNull() ?: 0.0
+        )
+    }
+
+    fun setWeatherLocation(location: WeatherLocation?) {
+        val e = prefs.edit()
+        if (location == null) {
+            e.remove(KEY_WEATHER_NAME).remove(KEY_WEATHER_REGION).remove(KEY_WEATHER_COUNTRY)
+                .remove(KEY_WEATHER_LAT).remove(KEY_WEATHER_LON)
+                .remove(KEY_WEATHER_CACHE).remove(KEY_WEATHER_CACHE_MS)
+        } else {
+            e.putString(KEY_WEATHER_NAME, location.name)
+                .putString(KEY_WEATHER_REGION, location.region)
+                .putString(KEY_WEATHER_COUNTRY, location.country)
+                .putString(KEY_WEATHER_LAT, location.latitude.toString())
+                .putString(KEY_WEATHER_LON, location.longitude.toString())
+                .remove(KEY_WEATHER_CACHE).remove(KEY_WEATHER_CACHE_MS)
+        }
+        e.apply()
+    }
+
+    fun isWeatherFahrenheit(): Boolean = prefs.getBoolean(KEY_WEATHER_FAHRENHEIT, false)
+
+    fun setWeatherFahrenheit(value: Boolean) {
+        prefs.edit().putBoolean(KEY_WEATHER_FAHRENHEIT, value).apply()
+    }
+
+    /** Last forecast response (raw JSON) and when it was fetched, so Home shows the weather instantly on start. */
+    fun getWeatherCache(): Pair<String, Long>? {
+        val raw = prefs.getString(KEY_WEATHER_CACHE, null) ?: return null
+        return raw to prefs.getLong(KEY_WEATHER_CACHE_MS, 0L)
+    }
+
+    fun setWeatherCache(raw: String, fetchedAtMs: Long) {
+        prefs.edit().putString(KEY_WEATHER_CACHE, raw).putLong(KEY_WEATHER_CACHE_MS, fetchedAtMs).apply()
+    }
+
+    // --- Favorite apps on Home (Android; local to this device). Keys are "package/activity". ---
+
+    fun getFavoriteApps(): List<String> =
+        prefs.getString(KEY_FAVORITE_APPS, null).orEmpty().split("\n").filter { it.isNotBlank() }.distinct()
+
+    fun setFavoriteApps(keys: List<String>) {
+        prefs.edit().putString(KEY_FAVORITE_APPS, keys.distinct().joinToString("\n")).apply()
+    }
+
     fun isDefaultFullArticle(): Boolean =
         sqlite.getSetting(KEY_DEFAULT_FULL_ARTICLE)?.toBooleanStrictOrNull() ?: true
 
@@ -339,6 +395,15 @@ class PreferencesStore(context: Context) {
         private const val KEY_TAB_BAR_POSITION = "tab_bar_position"
         private const val KEY_TAB_BAR_VISIBILITY = "tab_bar_visibility"
         private const val KEY_YOUTUBE_ENABLED = "youtube_enabled"
+        private const val KEY_WEATHER_NAME = "weather_name"
+        private const val KEY_WEATHER_REGION = "weather_region"
+        private const val KEY_WEATHER_COUNTRY = "weather_country"
+        private const val KEY_WEATHER_LAT = "weather_lat"
+        private const val KEY_WEATHER_LON = "weather_lon"
+        private const val KEY_WEATHER_FAHRENHEIT = "weather_fahrenheit"
+        private const val KEY_WEATHER_CACHE = "weather_cache_json"
+        private const val KEY_WEATHER_CACHE_MS = "weather_cache_ms"
+        private const val KEY_FAVORITE_APPS = "favorite_apps"
         private const val KEY_TAB_ORDER = "tab_order"
         private const val KEY_DISABLED_TABS = "disabled_tabs"
         private const val KEY_USERNAME = "username"

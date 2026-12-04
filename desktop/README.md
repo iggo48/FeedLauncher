@@ -71,6 +71,6 @@ A strip with the controls that matter right now appears at the bottom whenever y
 
 ## Not included (compared to Android)
 
-- App drawer
+- App drawer (and with it the favorite apps row on Home)
 - Google sign-in for YouTube history (YouTube plays via `mpv` / `yt-dlp`, which can use your browser cookies if you configure yt-dlp)
 - Lock-screen / notification media controls
