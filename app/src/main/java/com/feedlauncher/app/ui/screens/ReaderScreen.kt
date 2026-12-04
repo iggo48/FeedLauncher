@@ -1,5 +1,6 @@
 package com.feedlauncher.app.ui.screens
 
+import com.feedlauncher.app.ui.theme.safeTopPadding
 import com.feedlauncher.app.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
@@ -198,7 +199,7 @@ fun ReaderScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .statusBarsPadding()
+                        .safeTopPadding()
                         .padding(horizontal = 4.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {

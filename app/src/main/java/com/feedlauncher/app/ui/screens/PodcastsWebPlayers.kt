@@ -1,5 +1,6 @@
 package com.feedlauncher.app.ui.screens
 
+import com.feedlauncher.app.ui.theme.safeTopPadding
 import com.feedlauncher.app.R
 import androidx.compose.ui.res.stringResource
 import android.annotation.SuppressLint
@@ -1133,7 +1134,7 @@ internal fun YouTubeSignInDialog(onDismiss: () -> Unit, onSignedIn: () -> Unit) 
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
     ) {
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            Column(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
+            Column(modifier = Modifier.fillMaxSize().safeTopPadding()) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()

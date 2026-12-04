@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.13.1
+- Fix (Android): with the tab bar at the top it ran into the front camera / notch. Screens now keep their top content below the camera cut-out (plus a small margin) - the status bar is hidden in this app, so the old status-bar padding was zero. Applies to the tab bar and the top bars of Settings, the reader, recipes, the podcast player, the weather screen and the app drawer.
+
 ## 1.13.0
 - **Weather pill on Home** (under the date): current temperature, condition icon and city. Tapping it opens the **weather screen**, which is reachable only from that pill (it is not a tab): current conditions with feels-like, humidity, wind and rain chance, the next 24 hours, a 7-day forecast, sunrise / sunset, and a °C / °F switch. Without a city the pill reads "Add weather" and the screen asks you to search for one (no location permission needed). Data comes from Open-Meteo (free, no account); it is cached, so Home shows the weather instantly, and refreshed in the background (every 30 minutes).
 - **Favorite apps on Home** (Android): round icons in the bottom part of Home, up to 6. Long-press an app in the app drawer to add it to (or remove it from) the favorites; long-press a favorite on Home to remove it or open its info.

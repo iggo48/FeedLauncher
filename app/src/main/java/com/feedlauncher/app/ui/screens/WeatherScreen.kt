@@ -1,5 +1,6 @@
 package com.feedlauncher.app.ui.screens
 
+import com.feedlauncher.app.ui.theme.safeTopPadding
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -233,7 +234,7 @@ fun WeatherScreen(
                 modifier = Modifier
                     .widthIn(max = if (wide) 760.dp else 1000.dp)
                     .fillMaxSize()
-                    .statusBarsPadding()
+                    .safeTopPadding()
                     .navigationBarsPadding(),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 8.dp)

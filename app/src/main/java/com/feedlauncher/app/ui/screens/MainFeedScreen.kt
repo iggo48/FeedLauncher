@@ -1,5 +1,6 @@
 package com.feedlauncher.app.ui.screens
 
+import com.feedlauncher.app.ui.theme.safeTopPadding
 import com.feedlauncher.app.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.BorderStroke
@@ -584,7 +585,7 @@ fun MainFeedScreen(
                         .slideCollapse(fromTop = true) { topBarVisibility }
                         .onPointerActivity(pingBar)
                         .fillMaxWidth()
-                        .statusBarsPadding()
+                        .safeTopPadding()
                         .padding(horizontal = 16.dp, vertical = 8.dp),
                     contentAlignment = Alignment.Center
                 ) {
@@ -599,7 +600,7 @@ fun MainFeedScreen(
                         .onPointerActivity(pingBar)
                 ) {
                     Column(
-                        modifier = topBarBgModifier.statusBarsPadding()
+                        modifier = topBarBgModifier.safeTopPadding()
                     ) {
                         // 5 centered primary navigation tabs:
                         // RSS (leftmost) | Podcasty | Home (center) | Przepisy | Zapisane (rightmost)

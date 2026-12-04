@@ -1,5 +1,6 @@
 package com.feedlauncher.app.ui.screens
 
+import com.feedlauncher.app.ui.theme.safeTopPadding
 import com.feedlauncher.app.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.BorderStroke
@@ -168,7 +169,7 @@ fun ChannelsScreen(
                 color = MaterialTheme.colorScheme.surface,
                 shadowElevation = if (isAmoled) 0.dp else 2.dp
             ) {
-                Column(modifier = Modifier.statusBarsPadding()) {
+                Column(modifier = Modifier.safeTopPadding()) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()

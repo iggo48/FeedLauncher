@@ -1,5 +1,6 @@
 package com.feedlauncher.app.ui.screens
 
+import com.feedlauncher.app.ui.theme.safeTopPadding
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -150,7 +151,7 @@ internal fun AppDrawerOverlay(
         modifier = Modifier
             .fillMaxSize()
             .background(Color.Black.copy(alpha = 0.84f))
-            .statusBarsPadding()
+            .safeTopPadding()
             .imePadding()
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
