@@ -40,22 +40,17 @@ internal fun libraryDirs(root: File): List<File> {
     return dirs.toList()
 }
 
-/** Best square-ish artwork available locally in Steam's library cache, if any. */
-internal fun localSteamArt(root: File, appId: String): File? {
+/** The game's cover (600x900 library art) from Steam's local library cache, if Steam has downloaded it. */
+internal fun localSteamCover(root: File, appId: String): File? {
     val cache = File(root, "appcache/librarycache")
-    // Older layout: flat files named <appid>_<type>.jpg
-    listOf("${appId}_icon.jpg", "${appId}_library_600x900.jpg", "${appId}_header.jpg")
-        .map { File(cache, it) }
-        .firstOrNull { it.isFile && it.length() > 1000 }
-        ?.let { return it }
-    // Newer layout: a folder per app; the hash-named .jpg is the game's icon, plus library_600x900.jpg / header.jpg
+    // Older layout: flat files named <appid>_library_600x900.jpg
+    File(cache, "${appId}_library_600x900.jpg").takeIf { it.isFile && it.length() > 1000 }?.let { return it }
+    // Newer layout: a folder per app (artwork may sit in hash-named subfolders)
     val dir = File(cache, appId)
     if (dir.isDirectory) {
-        val jpgs = dir.walkTopDown().filter { it.isFile && it.extension.equals("jpg", true) && it.length() > 1000 }.toList()
-        jpgs.firstOrNull { Regex("[0-9a-f]{40}\\.jpg", RegexOption.IGNORE_CASE).matches(it.name) }?.let { return it }
-        jpgs.firstOrNull { it.name.equals("library_600x900.jpg", true) }?.let { return it }
-        jpgs.firstOrNull { it.name.equals("header.jpg", true) }?.let { return it }
-        jpgs.firstOrNull()?.let { return it }
+        dir.walkTopDown()
+            .firstOrNull { it.isFile && it.name.equals("library_600x900.jpg", true) && it.length() > 1000 }
+            ?.let { return it }
     }
     return null
 }
@@ -74,10 +69,10 @@ suspend fun loadInstalledGames(context: Context): List<GameEntry> = withContext(
                 if (flags and 4L == 0L) continue // not fully installed
                 if (appId in HIDDEN_STEAM_APP_IDS || HIDDEN_NAME_PREFIXES.any { name.startsWith(it) }) continue
                 if (games.containsKey(appId)) continue
-                val art = localSteamArt(root, appId)
-                val source = art?.absolutePath
+                // Cover art: Steam's local cache first, otherwise fetched from Steam's CDN (and cached by the image loader)
+                val source = localSteamCover(root, appId)?.absolutePath
                     ?: "https://cdn.cloudflare.steamstatic.com/steam/apps/$appId/library_600x900.jpg"
-                games[appId] = GameEntry(id = appId, name = name, iconSource = source, launchTarget = appId)
+                games[appId] = GameEntry(id = appId, name = name, iconSource = source, isCover = true, launchTarget = appId)
             }
         }
     }
