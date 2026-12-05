@@ -83,11 +83,13 @@ internal fun launchRom(context: Context, rom: RomEntry): String? {
         // Flycast opens a game through its MainActivity with ACTION_VIEW, and reads files only through Android's storage access
         // (the folder added in its settings): a foreign content:// URI is "Invalid URI", a raw path "Cannot open CDI file".
         // So it gets the document URI of the system storage provider, as a file manager would hand it over. An activity that
-        // starts cannot be retried, hence this order (plain paths / our own provider are only fallbacks).
+        // starts cannot be retried, hence this order (plain paths / our own provider are only fallbacks). No URI grant flag on
+        // the system URI: we hold no grant for it, and asking the system to pass one on throws a SecurityException; Flycast uses
+        // its own permission for that folder.
         "flycast" -> {
             val contentUri = FileProvider.getUriForFile(context, "${context.packageName}.romprovider", file)
             listOfNotNull(
-                storageDocumentUri(context, file)?.let { flycastIntent(pkg, it, null, grant = true) },
+                storageDocumentUri(context, file)?.let { flycastIntent(pkg, it, null, grant = false) },
                 flycastIntent(pkg, Uri.parse(file.absolutePath), null, grant = false),
                 flycastIntent(pkg, contentUri, null, grant = true)
             )

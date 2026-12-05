@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.17.7
+- Fix (Android): Flycast: the launcher tried to hand over a read grant for the system storage address, which Android refuses (SecurityException), so it fell back to the plain path that Flycast cannot read. The address is now sent without a grant (Flycast reads it with its own folder permission).
+
 ## 1.17.6
 - Fix (Android): Flycast still said "Cannot open CDI file" when the ROM folder in Settings was spelled differently from the real folder (e.g. `ROMs` vs `Roms`). Storage ignores letter case but Flycast's folder permission does not, so the address now uses the folder names exactly as they are on disk.
 
