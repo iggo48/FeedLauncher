@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.19.1
+- Desktop: **podcasts play without installing anything** - a built-in MP3 player is used when mpv is not found (mpv is still used when installed, and needed for other formats, YouTube / video). Episodes are downloaded first, then played; speed changes the pitch with the built-in player.
+- Desktop: software rendering on every platform, fixing partly highlighted tiles / chips on hover (Windows and X11).
+- Random wallpaper: creates its folder if missing and shows "No connection - try again" when the download fails.
+
 ## 1.19.0
 - Wallpaper: **Random wallpaper** button in the clock & wallpaper sheet downloads a random photo from the internet (Picsum, fallback Bing picture of the day) and uses it as the wallpaper (portrait or landscape to match the window).
 - Right mouse button on the clock screen opens the wallpaper & clock customisation sheet (desktop).

@@ -12,7 +12,7 @@ The desktop version of FeedLauncher, built with Compose Multiplatform. It reuses
 ## Requirements
 
 - Java 17+ (`jre17-openjdk` or newer)
-- Optional, for playback: `mpv` (audio and video) and `yt-dlp` (YouTube):
+- Podcasts (MP3) play out of the box with the built-in player. Optional, for other audio formats, speed without pitch change and video: `mpv` (audio and video) and `yt-dlp` (YouTube):
 
 ```bash
 sudo pacman -S mpv yt-dlp
@@ -55,7 +55,7 @@ The same app runs on Windows 10 / 11 (64-bit). CI builds it on every push: **Fee
 
 ## Rendering
 
-On Wayland sessions the app uses Skia's software renderer (the GPU renderer glitches through XWayland: dark hover overlays and white bars on buttons). Set `FEEDLAUNCHER_RENDER_API=OPENGL` to force the GPU renderer, or `SKIKO_RENDER_API=...` for any other Skiko API.
+The app uses Skia's software renderer on every platform (the GPU renderers glitch: hover overlays that are only partly drawn, dark overlays and white bars on buttons / chips). Set `FEEDLAUNCHER_RENDER_API=OPENGL` (Linux) or `DIRECT3D` (Windows) to force the GPU renderer, or `SKIKO_RENDER_API=...` for any other Skiko API.
 
 ## Gamepad
 

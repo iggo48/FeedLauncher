@@ -90,6 +90,7 @@ class PodcastAudioPlayer(
     @Volatile private var videoWindowId = 0L
     @Volatile private var videoAudioOnly = false
     @Volatile private var startPaused = false
+    @Volatile private var engine: JavaAudioEngine? = null
 
     fun playEpisode(episode: PodcastEpisode, startPositionMs: Long = 0L) {
         val url = episode.audioUrl
@@ -136,6 +137,11 @@ class PodcastAudioPlayer(
             errorMessage = null
         )
 
+        if (!video && !Os.hasMpv()) {
+            startBuiltInEngine(id, episode, url, startPositionMs, speed)
+            return
+        }
+
         val sock = File(AppDirs.cacheDir, "mpv-$id-${ProcessHandle.current().pid()}.sock")
         sock.delete()
         // Linux: unix socket file; Windows: named pipe
@@ -175,6 +181,48 @@ class PodcastAudioPlayer(
         process = p
 
         Thread({ runSession(id, p, sock, episode, pipeName) }, "mpv-ipc-$id").apply { isDaemon = true }.start()
+    }
+
+    /** No mpv installed: play podcast audio with the built-in Java engine. */
+    private fun startBuiltInEngine(id: Int, episode: PodcastEpisode, url: String, startMs: Long, speed: Float) {
+        val eng = JavaAudioEngine(url, File(AppDirs.cacheDir, "podcast-audio"), startMs, speed, object : JavaAudioEngine.Callbacks {
+            override fun onLoaded(durationMs: Long) {
+                if (id != session.get()) return
+                loaded = true
+                _state.update { it.copy(isBuffering = false, isPlaying = true, errorMessage = null,
+                    durationMs = if (durationMs > 0) durationMs else it.durationMs) }
+            }
+            override fun onPosition(positionMs: Long) {
+                if (id != session.get()) return
+                _state.update { it.copy(positionMs = positionMs) }
+                val now = System.currentTimeMillis()
+                if (_state.value.isPlaying && now - lastSavedAtMs > 5000) {
+                    lastSavedAtMs = now
+                    onProgressUpdate(episode.id, positionMs, _state.value.durationMs)
+                }
+            }
+            override fun onPaused(paused: Boolean) {
+                if (id != session.get()) return
+                _state.update { it.copy(isPlaying = !paused) }
+                if (paused) onProgressUpdate(episode.id, _state.value.positionMs, _state.value.durationMs)
+            }
+            override fun onBuffering(buffering: Boolean) {
+                if (id != session.get()) return
+                _state.update { it.copy(isBuffering = buffering) }
+            }
+            override fun onEnded() {
+                if (id != session.get()) return
+                val dur = _state.value.durationMs
+                _state.update { it.copy(isPlaying = false, isBuffering = false, positionMs = if (dur > 0) dur else it.positionMs) }
+                onEpisodeCompleted(episode.id)
+            }
+            override fun onError(message: String) {
+                if (id != session.get()) return
+                _state.update { it.copy(isPlaying = false, isBuffering = false, errorMessage = message) }
+            }
+        })
+        engine = eng
+        eng.start()
     }
 
     private fun runSession(id: Int, p: Process, sock: File, episode: PodcastEpisode, pipeName: String) {
@@ -294,7 +342,14 @@ class PodcastAudioPlayer(
 
     fun togglePlayPause() {
         val ep = _state.value.currentEpisode ?: return
-        if (process?.isAlive != true) {
+        engine?.let { eng ->
+            if (eng.isRunning && loaded) {
+                eng.setPaused(!eng.paused)
+                registerMediaControlsBridge()
+                return
+            }
+        }
+        if (process?.isAlive != true && !(engine?.isRunning == true)) {
             // finished or crashed: start over from the saved position (or the beginning when completed)
             val url = ep.audioUrl ?: return
             val st = _state.value
@@ -302,6 +357,7 @@ class PodcastAudioPlayer(
             launch(ep, url, restartAt)
             return
         }
+        if (engine != null) return
         if (!loaded) return
         send("cycle", "pause")
         registerMediaControlsBridge()
@@ -311,7 +367,7 @@ class PodcastAudioPlayer(
         if (!loaded) return
         val max = _state.value.durationMs
         val clamped = if (max > 0) positionMs.coerceIn(0L, max) else positionMs.coerceAtLeast(0L)
-        send("seek", clamped / 1000.0, "absolute")
+        engine?.seek(clamped) ?: send("seek", clamped / 1000.0, "absolute")
         _state.update { it.copy(positionMs = clamped) }
         _state.value.currentEpisode?.let { onProgressUpdate(it.id, clamped, max) }
     }
@@ -323,7 +379,7 @@ class PodcastAudioPlayer(
     fun setSpeed(speed: Float) {
         val clamped = speed.coerceIn(0.5f, 2.5f)
         _state.update { it.copy(playbackSpeed = clamped) }
-        send("set_property", "speed", clamped.toDouble())
+        engine?.let { it.speed = clamped } ?: send("set_property", "speed", clamped.toDouble())
     }
 
     fun stop() {
@@ -340,6 +396,8 @@ class PodcastAudioPlayer(
 
     private fun killProcess() {
         session.incrementAndGet()
+        engine?.stop()
+        engine = null
         try { send("quit") } catch (_: Exception) {}
         try { channel?.close() } catch (_: Exception) {}
         channel = null

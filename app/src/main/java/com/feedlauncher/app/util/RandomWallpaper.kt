@@ -25,9 +25,13 @@ private fun looksLikeImage(b: ByteArray?): Boolean =
  * Downloads a random, good-looking photo to [dest]: Picsum (curated Unsplash photos) first, then the Bing picture of the
  * day archive. Returns true when [dest] now holds a new image.
  */
-suspend fun downloadRandomWallpaper(dest: File, portrait: Boolean): Boolean = withContext(Dispatchers.IO) {
+suspend fun downloadRandomWallpaper(
+    dest: File,
+    portrait: Boolean,
+    picsumBase: String = "https://picsum.photos"
+): Boolean = withContext(Dispatchers.IO) {
     val (w, h) = if (portrait) 1080 to 1920 else 1920 to 1080
-    var bytes = fetchBytes("https://picsum.photos/$w/$h.jpg?random=${System.currentTimeMillis()}")
+    var bytes = fetchBytes("$picsumBase/$w/$h.jpg?random=${System.currentTimeMillis()}")
     if (!looksLikeImage(bytes)) {
         bytes = try {
             val json = fetchBytes("https://www.bing.com/HPImageArchive.aspx?format=js&idx=${(0..7).random()}&n=1&mkt=en-US")
@@ -40,11 +44,13 @@ suspend fun downloadRandomWallpaper(dest: File, portrait: Boolean): Boolean = wi
     }
     if (!looksLikeImage(bytes)) return@withContext false
     try {
+        dest.parentFile?.mkdirs()
         val tmp = File(dest.parentFile, dest.name + ".tmp")
         tmp.writeBytes(bytes!!)
         if (dest.exists()) dest.delete()
-        tmp.renameTo(dest)
-    } catch (_: Exception) {
+        tmp.renameTo(dest) || run { dest.writeBytes(bytes); true }
+    } catch (e: Exception) {
+        System.err.println("random wallpaper: $e")
         false
     }
 }

@@ -8,7 +8,7 @@ plugins {
 }
 
 group = "com.feedlauncher"
-version = "1.19.0"
+version = "1.19.1"
 
 java {
     sourceCompatibility = JavaVersion.VERSION_17
@@ -51,6 +51,8 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("org.jsoup:jsoup:1.18.1")
     implementation("org.json:json:20240303")
+    // built-in MP3 decoding for podcasts when mpv is not installed
+    implementation("com.googlecode.soundlibs:mp3spi:1.9.5.4")
     implementation("net.java.dev.jna:jna:5.14.0")
     implementation("org.xerial:sqlite-jdbc:3.46.1.3")
     implementation("io.coil-kt.coil3:coil-compose:3.0.4")
@@ -100,7 +102,7 @@ compose.desktop {
             // jpackage trims the bundled Java runtime; these modules are needed at runtime (SQLite, HTTPS, XML, ...)
             modules("java.sql", "java.instrument", "java.naming", "java.net.http", "java.management", "jdk.unsupported", "jdk.crypto.ec", "jdk.localedata")
             packageName = "feedlauncher"
-            packageVersion = "1.19.0"
+            packageVersion = "1.19.1"
             description = "FeedLauncher for desktop"
             windows {
                 menuGroup = "FeedLauncher"

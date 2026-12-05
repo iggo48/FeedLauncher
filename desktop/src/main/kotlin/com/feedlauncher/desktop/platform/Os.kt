@@ -33,6 +33,9 @@ object Os {
         return null
     }
 
+    /** True when an mpv executable is available (otherwise podcasts use the built-in Java player). */
+    fun hasMpv(): Boolean = mpv().let { it != "mpv" || findExecutable(listOf("mpv")) != null }
+
     /** mpv (podcasts, YouTube): PATH, or the usual Windows install folders. */
     fun mpv(): String = findExecutable(listOf("mpv"), listOf("mpv", "MPV Player", "scoop\\apps\\mpv\\current"))?.path
         ?: findExecutable(listOf("mpv"), listOf(home + "\\scoop\\apps\\mpv\\current"))?.path

@@ -516,11 +516,13 @@ fun ClockTabScreen(
     var scrimAlpha by remember { mutableFloatStateOf(prefs.getClockScrimAlpha()) }
     var showCustomizeSheet by remember { mutableStateOf(false) }
     var isFetchingRandom by remember { mutableStateOf(false) }
+    var randomFailed by remember { mutableStateOf(false) }
     var windowPortrait by remember { mutableStateOf(true) }
     val scope = rememberCoroutineScope()
     val fetchRandomWallpaper: () -> Unit = {
         if (!isFetchingRandom) {
             isFetchingRandom = true
+            randomFailed = false
             scope.launch {
                 val dest = File(context.filesDir, "clock_custom_wallpaper.jpg")
                 val ok = com.feedlauncher.app.util.downloadRandomWallpaper(dest, windowPortrait)
@@ -531,6 +533,8 @@ fun ClockTabScreen(
                     prefs.saveClockCustomWallpaperPath(dest.absolutePath)
                     prefs.saveClockWallpaperId("custom")
                     onClockSettingsChanged()
+                } else {
+                    randomFailed = true
                 }
                 isFetchingRandom = false
             }
@@ -1029,7 +1033,11 @@ fun ClockTabScreen(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                stringResource(if (isFetchingRandom) R.string.clock_random_loading else R.string.clock_random_wallpaper),
+                                stringResource(when {
+                                    isFetchingRandom -> R.string.clock_random_loading
+                                    randomFailed -> R.string.clock_random_failed
+                                    else -> R.string.clock_random_wallpaper
+                                }),
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold
                             )

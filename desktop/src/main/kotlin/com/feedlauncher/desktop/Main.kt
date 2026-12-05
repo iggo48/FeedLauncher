@@ -19,15 +19,14 @@ import com.feedlauncher.desktop.platform.BackDispatcher
 import com.feedlauncher.app.ui.gamepad.KeyScroll
 
 /**
- * On Wayland the window runs through XWayland, where Skia's OpenGL renderer can leave stale pixels: translucent
- * hover / press overlays pile up and glitchy bars appear on buttons. Use the software renderer there. Override with
- * FEEDLAUNCHER_RENDER_API=OPENGL (or SKIKO_RENDER_API) to get the GPU renderer back.
+ * The GPU renderers (OpenGL through XWayland, Direct3D on Windows) can leave stale pixels: translucent hover / press
+ * overlays are only partly drawn and glitchy bars appear on buttons / chips. Use Skia's software renderer everywhere.
+ * Override with FEEDLAUNCHER_RENDER_API=OPENGL / DIRECT3D (or SKIKO_RENDER_API) to get the GPU renderer back.
  */
 private fun chooseRenderApi() {
     if (System.getProperty("skiko.renderApi") != null || !System.getenv("SKIKO_RENDER_API").isNullOrBlank()) return
     val forced = System.getenv("FEEDLAUNCHER_RENDER_API")?.takeIf { it.isNotBlank() }
-    val wayland = System.getenv("XDG_SESSION_TYPE") == "wayland" || !System.getenv("WAYLAND_DISPLAY").isNullOrBlank()
-    val api = forced ?: if (wayland) "SOFTWARE_FAST" else return
+    val api = forced ?: "SOFTWARE_FAST"
     System.setProperty("skiko.renderApi", api)
 }
 
