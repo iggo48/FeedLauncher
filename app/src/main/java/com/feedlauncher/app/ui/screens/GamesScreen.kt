@@ -64,6 +64,7 @@ import coil.compose.AsyncImage
 import com.feedlauncher.app.R
 import com.feedlauncher.app.data.GameEntry
 import com.feedlauncher.app.data.GamesEmptyHintRes
+import com.feedlauncher.app.data.GamesAreSteam
 
 /** Games tab: square icons with the game name underneath. */
 @Composable
@@ -151,7 +152,7 @@ fun GamesScreen(
             }
         }
 
-        if (consoles.isNotEmpty()) {
+        if (consoles.isNotEmpty() || GamesAreSteam) {
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -160,7 +161,8 @@ fun GamesScreen(
                     FilterChip(
                         selected = filter.isEmpty(),
                         onClick = { chosen = "" },
-                        label = { Text(stringResource(R.string.games_title)) }
+                        label = { Text(stringResource(if (GamesAreSteam) R.string.games_steam else R.string.games_title)) },
+                        leadingIcon = if (GamesAreSteam) ({ SteamLogo() }) else null
                     )
                 }
                 items(consoles.size, key = { consoles[it].id }) { i ->
@@ -168,7 +170,8 @@ fun GamesScreen(
                     FilterChip(
                         selected = filter == c.id,
                         onClick = { chosen = c.id },
-                        label = { Text(c.label) }
+                        label = { Text(c.label) },
+                        leadingIcon = { ConsoleLogo(c) }
                     )
                 }
             }

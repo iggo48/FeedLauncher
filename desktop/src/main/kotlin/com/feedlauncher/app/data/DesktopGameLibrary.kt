@@ -14,6 +14,9 @@ import java.util.Locale
 
 internal val GamesEmptyHintRes = R.string.games_empty_desktop
 
+/** Android lists installed games; desktop lists Steam games (shown with the Steam logo). */
+internal const val GamesAreSteam = true
+
 private val HIDDEN_STEAM_APP_IDS = setOf("228980") // Steamworks Common Redistributables
 private val HIDDEN_NAME_PREFIXES = listOf("Proton", "Steam Linux Runtime", "Steamworks Common", "SteamVR")
 

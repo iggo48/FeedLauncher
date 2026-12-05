@@ -415,6 +415,7 @@
     <string name="boards_delete_recipes_body">The board and all recipes saved in it will be deleted.</string>
     <string name="tab_games">Games</string>
     <string name="games_title">Games</string>
+    <string name="games_steam">Steam</string>
     <string name="games_count">%1$d games</string>
     <string name="games_refresh_cd">Refresh games</string>
     <string name="games_empty_title">No games found</string>

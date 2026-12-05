@@ -17,6 +17,9 @@ import java.util.Locale
 
 internal val GamesEmptyHintRes = R.string.games_empty_android
 
+/** Android lists installed games; desktop lists Steam games (shown with the Steam logo). */
+internal const val GamesAreSteam = false
+
 suspend fun loadInstalledGames(context: Context): List<GameEntry> = withContext(Dispatchers.IO) {
     val pm = context.packageManager
     val main = Intent(Intent.ACTION_MAIN, null).apply { addCategory(Intent.CATEGORY_LAUNCHER) }
