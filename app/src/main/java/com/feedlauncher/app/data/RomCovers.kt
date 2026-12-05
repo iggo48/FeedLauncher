@@ -88,11 +88,11 @@ internal fun candidateOfficialNames(fileName: String, index: List<String>, limit
 }
 
 /** Result of asking the thumbnail repository for a cover: the real image's name, or null if there is none. */
-private fun probeCover(console: RomConsole, officialName: String): String? {
+private fun probeCover(console: RomConsole, officialName: String, folder: String = "Named_Boxarts"): String? {
     // The repository stores some covers (e.g. every disc of a multi-disc game) as tiny link files whose text is the
     // name of the real image; a real image is far bigger than the 300 bytes read here.
     return try {
-        val conn = URL(thumbUrl(console, officialName)).openConnection() as HttpURLConnection
+        val conn = URL(thumbUrl(console, officialName, folder)).openConnection() as HttpURLConnection
         conn.connectTimeout = 15000
         conn.readTimeout = 30000
         if (conn.responseCode != 200) return null
@@ -112,37 +112,50 @@ private fun probeCover(console: RomConsole, officialName: String): String? {
     }
 }
 
-private fun thumbUrl(console: RomConsole, officialName: String): String {
+private fun thumbUrl(console: RomConsole, officialName: String, folder: String = "Named_Boxarts"): String {
     val repo = console.thumbSystem.replace(' ', '_')
     val safe = officialName.replace(Regex("[&*/:`<>?\\\\|]"), "_")
-    return "$THUMB_BASE/${enc(repo)}/master/Named_Boxarts/${enc(safe)}.png"
+    return "$THUMB_BASE/${enc(repo)}/master/$folder/${enc(safe)}.png"
 }
 
-/** Cover image URLs for [roms] (path -> url); ROMs without a cover are left out. Does network and disk work. */
-suspend fun resolveRomCovers(context: Context, roms: List<RomEntry>): Map<String, String> =
+/** Artwork of a ROM: its box art, and the game's logo (transparent image) when the repository has one. */
+class RomArt(val cover: String, val logo: String?)
+
+/** Artwork for [roms] (path -> art); ROMs without a cover are left out. Does network and disk work. */
+suspend fun resolveRomCovers(context: Context, roms: List<RomEntry>): Map<String, RomArt> =
     withContext(Dispatchers.IO) {
-        val result = java.util.concurrent.ConcurrentHashMap<String, String>()
+        val result = java.util.concurrent.ConcurrentHashMap<String, RomArt>()
         val dir = File(context.cacheDir, "rom_covers").apply { mkdirs() }
         for ((consoleId, group) in roms.groupBy { it.consoleId }) {
             val console = RomConsoles.byId[consoleId] ?: continue
             val index = loadIndex(context, console)
-            // names found earlier (file name -> real cover name), so the network is only asked once per ROM
-            val cache = File(dir, "found_${console.id}.txt")
-            val known = HashMap<String, String>()
+            // names found earlier (file name -> cover name, logo name or "-"), so the network is asked once per ROM
+            val cache = File(dir, "art_${console.id}.txt")
+            val known = HashMap<String, Pair<String, String>>()
             if (cache.isFile) cache.readLines().forEach { line ->
-                line.split('\t', limit = 2).takeIf { it.size == 2 }?.let { known[it[0]] = it[1] }
+                val p = line.split('\t')
+                if (p.size == 3) known[p[0]] = p[1] to p[2]
             }
             group.chunked(8).forEach { chunk ->
                 chunk.map { rom ->
                     async {
-                        val cached = known[rom.fileName]
-                        val cover = cached ?: (if (index != null) candidateOfficialNames(rom.fileName, index) else listOf(rom.fileName))
-                            .firstNotNullOfOrNull { probeCover(console, it) }
-                        if (cover != null) {
-                            result[rom.path] = thumbUrl(console, cover)
-                            if (cached == null) synchronized(cache) {
-                                try { cache.appendText("${rom.fileName}\t$cover\n") } catch (_: Exception) {}
+                        val candidates = if (index != null) candidateOfficialNames(rom.fileName, index) else listOf(rom.fileName)
+                        var entry = known[rom.fileName]
+                        if (entry == null) {
+                            val cover = candidates.firstNotNullOfOrNull { probeCover(console, it) }
+                            if (cover != null) {
+                                val logo = candidates.firstNotNullOfOrNull { probeCover(console, it, "Named_Logos") }
+                                entry = cover to (logo ?: "-")
+                                synchronized(cache) {
+                                    try { cache.appendText("${rom.fileName}\t$cover\t${logo ?: "-"}\n") } catch (_: Exception) {}
+                                }
                             }
+                        }
+                        if (entry != null) {
+                            result[rom.path] = RomArt(
+                                thumbUrl(console, entry.first),
+                                entry.second.takeIf { it != "-" }?.let { thumbUrl(console, it, "Named_Logos") }
+                            )
                         }
                     }
                 }.awaitAll()

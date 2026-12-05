@@ -15,7 +15,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.feedlauncher.app.data.RomConsoles
 import com.feedlauncher.app.data.RomEntry
+import com.feedlauncher.app.data.RomArt
 import com.feedlauncher.app.data.resolveRomCovers
+import androidx.compose.ui.draw.blur
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.Column
@@ -76,7 +78,7 @@ fun GamesScreen(
         ?: if (games.isEmpty() && consoles.isNotEmpty()) consoles.first().id else ""
     val context = LocalContext.current
     // Cover art: matched against the console's official game list, so it appears a moment after the tiles
-    val covers by produceState(emptyMap<String, String>(), roms, filter) {
+    val covers by produceState(emptyMap<String, RomArt>(), roms, filter) {
         value = if (filter.isEmpty()) emptyMap()
         else resolveRomCovers(context, roms.filter { it.consoleId == filter })
     }
@@ -85,7 +87,8 @@ fun GamesScreen(
             GameEntry(
                 id = rom.path,
                 name = rom.displayName,
-                iconSource = covers[rom.path],
+                iconSource = covers[rom.path]?.cover,
+                logoSource = covers[rom.path]?.logo,
                 badge = RomConsoles.byId[rom.consoleId]?.short,
                 launchTarget = rom.path
             )
@@ -239,6 +242,22 @@ private fun GameTile(game: GameEntry, onClick: () -> Unit) {
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
                 )
+                game.iconSource != null && game.logoSource != null -> Box(modifier = Modifier.fillMaxSize()) {
+                    // The box art as a blurred, darkened backdrop with the game's logo centred on top
+                    AsyncImage(
+                        model = game.iconSource,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize().blur(14.dp, androidx.compose.ui.draw.BlurredEdgeTreatment.Unbounded)
+                    )
+                    Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)))
+                    AsyncImage(
+                        model = game.logoSource,
+                        contentDescription = game.name,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxSize().padding(14.dp)
+                    )
+                }
                 game.iconSource != null -> AsyncImage(
                     model = game.iconSource,
                     contentDescription = game.name,

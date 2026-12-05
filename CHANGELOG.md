@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.16.0
+- ROM tiles show the **game logo centred on the tile**: the logo (transparent image from the libretro-thumbnails repository) is drawn over the box art, which becomes a blurred, darkened backdrop. Games without a logo in the repository keep the plain box art.
+
 ## 1.15.2
 - Fix: some ROMs still had no cover (e.g. PSP "Need for Speed - Carbon - Own the City"). The official game lists of both No-Intro and Redump are now used together (PSP and other systems are spelled differently in each), and every candidate name is checked against the cover repository before it is used, so the first one that really has a cover wins. Found covers are remembered, so the check happens once per game.
 

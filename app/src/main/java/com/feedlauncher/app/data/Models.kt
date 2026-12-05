@@ -123,6 +123,8 @@ data class GameEntry(
     val iconSource: String? = null,
     /** Short text shown behind the image while there is no cover (ROM console tag). */
     val badge: String? = null,
+    /** Transparent game logo drawn centred over a darkened, blurred [iconSource] (ROM covers). */
+    val logoSource: String? = null,
     /** Android: package name. Steam: app id. */
     val launchTarget: String = id
 )
