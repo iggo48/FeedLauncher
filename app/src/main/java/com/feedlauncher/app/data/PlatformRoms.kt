@@ -79,22 +79,16 @@ internal fun launchRom(context: Context, rom: RomEntry): String? {
             component = ComponentName(pkg, "xyz.aethersx2.android.EmulationActivity")
             putExtra("bootPath", file.absolutePath)
         })
-        // Flycast opens a game through its MainActivity with ACTION_VIEW; its intent filters do not accept our forced MIME type,
-        // so address the activity explicitly and send the bare URI. .gdi / .cue reference sibling track files, which a
-        // content:// URI cannot reach, so those start with the plain file path first.
+        // Flycast opens a game through its MainActivity with ACTION_VIEW. Its storage layer rejects foreign content:// URIs
+        // ("Invalid URI: content://<our provider>/..."), so it gets the plain file path (it has all-files access like we do);
+        // the content URI is only a last resort. An activity that starts cannot be retried, hence this order.
         "flycast" -> {
-            val tracked = file.extension.lowercase() in setOf("gdi", "cue")
             val contentUri = FileProvider.getUriForFile(context, "${context.packageName}.romprovider", file)
-            val byContent = listOf(
-                flycastIntent(pkg, contentUri, null, grant = true),
-                flycastIntent(pkg, contentUri, "application/octet-stream", grant = true),
-                flycastIntent(pkg, contentUri, "*/*", grant = true)
-            )
-            val byFile = listOf(
+            listOf(
                 flycastIntent(pkg, Uri.fromFile(file), null, grant = false),
-                flycastIntent(pkg, Uri.fromFile(file), "*/*", grant = false)
+                flycastIntent(pkg, Uri.parse(file.absolutePath), null, grant = false),
+                flycastIntent(pkg, contentUri, null, grant = true)
             )
-            if (tracked) byFile + byContent else byContent + byFile
         }
         else -> listOf(
             viewIntent(context, file, pkg),

@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.17.3
+- Fix (Android): Flycast started but showed "Storage access failed: Invalid URI: content://…". Flycast now gets the plain file path of the ROM (needs all-files access, same as FeedLauncher); the content URI is only a last resort.
+
 ## 1.17.2
 - Fix (Android): Flycast (Dreamcast) failed to start with "Nie udało się uruchomić". The ROM is now sent straight to Flycast's `MainActivity` (no forced MIME type) and, if that is refused, retried with other URI forms (content URI variants, plain file path — `.gdi` / `.cue` try the file path first). The other emulators that are started with a plain "open file" intent get the same retries. Not tested on a device.
 
