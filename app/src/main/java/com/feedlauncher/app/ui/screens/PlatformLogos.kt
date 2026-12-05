@@ -2,6 +2,7 @@ package com.feedlauncher.app.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -42,20 +43,20 @@ internal fun SteamLogo(modifier: Modifier = Modifier.size(18.dp)) {
  * nothing is shown while loading or when the icon is unavailable.
  */
 @Composable
-internal fun ConsoleLogo(console: RomConsole, modifier: Modifier = Modifier) {
+internal fun ConsoleLogo(console: RomConsole, modifier: Modifier = Modifier.size(22.dp)) {
     val url = remember(console.id) {
         "https://raw.githubusercontent.com/libretro/retroarch-assets/master/xmb/monochrome/png/" +
             java.net.URLEncoder.encode(console.thumbSystem, "UTF-8").replace("+", "%20") + ".png"
     }
     Box(
-        modifier = modifier.size(22.dp).clip(CircleShape).background(Color(0xFF2B2B30)),
+        modifier = modifier.clip(CircleShape).background(Color(0xFF2B2B30)),
         contentAlignment = Alignment.Center
     ) {
         AsyncImage(
             model = url,
             contentDescription = null,
             contentScale = ContentScale.Fit,
-            modifier = Modifier.padding(3.dp).size(16.dp)
+            modifier = Modifier.padding(5.dp).fillMaxSize()
         )
     }
 }

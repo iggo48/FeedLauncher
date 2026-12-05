@@ -1,7 +1,7 @@
 # Changelog
 
 ## 1.18.1
-- Games tab: on desktop the Steam games now sit under a chip with the Steam logo, and every console chip shows that platform's icon (RetroArch assets, loaded from the network).
+- Games tab: on desktop the Steam games now sit under a chip with the Steam logo, and every console chip shows that platform's icon (RetroArch assets, loaded from the network). The chips are larger (48 dp tall, 16 sp text, bigger icons).
 
 ## 1.18.0
 - Games tab: **choose a ROM's logo yourself.** Press and hold a ROM tile (long press / hold the mouse button) to open a picker with every logo the repositories offer (libretro logos and titles, SteamGridDB with your key), or paste an image URL / file path, or pick an image file. Reset returns to the automatic one.
