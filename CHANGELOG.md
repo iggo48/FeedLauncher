@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.17.2
+- Fix (Android): Flycast (Dreamcast) failed to start with "Nie udało się uruchomić". The ROM is now sent straight to Flycast's `MainActivity` (no forced MIME type) and, if that is refused, retried with other URI forms (content URI variants, plain file path — `.gdi` / `.cue` try the file path first). The other emulators that are started with a plain "open file" intent get the same retries. Not tested on a device.
+
 ## 1.17.1
 - Fix (Android): pins in Saved were shown one per row, with huge images, on narrow phones. They are back to at least 2 columns (more only on wide windows).
 
