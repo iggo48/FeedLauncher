@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.17.8
+- Desktop: Steam games in the Games tab now get the same hover effect as ROMs — the cover blurs and the game's logo appears on mouse-over / press / pad selection (logo from Steam's library cache or its image server). Games without a logo show their title over the blurred cover instead.
+
 ## 1.17.7
 - Fix (Android): Flycast: the launcher tried to hand over a read grant for the system storage address, which Android refuses (SecurityException), so it fell back to the plain path that Flycast cannot read. The address is now sent without a grant (Flycast reads it with its own folder permission).
 

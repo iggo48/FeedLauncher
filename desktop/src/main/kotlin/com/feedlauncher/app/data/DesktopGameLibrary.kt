@@ -77,6 +77,19 @@ internal fun localSteamCover(root: File, appId: String): File? {
     return null
 }
 
+/** The game's transparent logo from Steam's local library cache (shown over the blurred cover on hover), if present. */
+internal fun localSteamLogo(root: File, appId: String): File? {
+    val cache = File(root, "appcache/librarycache")
+    File(cache, "${appId}_logo.png").takeIf { it.isFile && it.length() > 500 }?.let { return it }
+    val dir = File(cache, appId)
+    if (dir.isDirectory) {
+        dir.walkTopDown()
+            .firstOrNull { it.isFile && it.name.equals("logo.png", true) && it.length() > 500 }
+            ?.let { return it }
+    }
+    return null
+}
+
 suspend fun loadInstalledGames(context: Context): List<GameEntry> = withContext(Dispatchers.IO) {
     val games = linkedMapOf<String, GameEntry>()
     for (root in steamRoots()) {
@@ -94,7 +107,9 @@ suspend fun loadInstalledGames(context: Context): List<GameEntry> = withContext(
                 // Cover art: Steam's local cache first, otherwise fetched from Steam's CDN (and cached by the image loader)
                 val source = localSteamCover(root, appId)?.absolutePath
                     ?: "https://cdn.cloudflare.steamstatic.com/steam/apps/$appId/library_600x900.jpg"
-                games[appId] = GameEntry(id = appId, name = name, iconSource = source, launchTarget = appId)
+                val logo = localSteamLogo(root, appId)?.absolutePath
+                    ?: "https://cdn.cloudflare.steamstatic.com/steam/apps/$appId/logo.png"
+                games[appId] = GameEntry(id = appId, name = name, iconSource = source, logoSource = logo, launchTarget = appId)
             }
         }
     }

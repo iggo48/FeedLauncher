@@ -223,6 +223,7 @@ private fun GameTile(game: GameEntry, onClick: () -> Unit) {
     val pressed by interaction.collectIsPressedAsState()
     val padSelected = GamepadSelection.itemsMode && GamepadSelection.enabled &&
         GamepadSelection.selected?.id == "game_" + game.id
+    var logoFailed by remember(game.logoSource) { mutableStateOf(false) }
     val reveal by animateFloatAsState(
         targetValue = if (hovered || pressed || padSelected) 1f else 0f,
         animationSpec = tween(220),
@@ -260,7 +261,7 @@ private fun GameTile(game: GameEntry, onClick: () -> Unit) {
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
                 )
-                game.iconSource != null && game.logoSource != null -> Box(modifier = Modifier.fillMaxSize()) {
+                game.iconSource != null -> Box(modifier = Modifier.fillMaxSize()) {
                     AsyncImage(
                         model = game.iconSource,
                         contentDescription = null,
@@ -270,20 +271,29 @@ private fun GameTile(game: GameEntry, onClick: () -> Unit) {
                             .blur((14f * reveal).dp, androidx.compose.ui.draw.BlurredEdgeTreatment.Unbounded)
                     )
                     Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f * reveal)))
-                    AsyncImage(
-                        model = game.logoSource,
-                        contentDescription = game.name,
-                        contentScale = ContentScale.Fit,
-                        alpha = reveal,
-                        modifier = Modifier.fillMaxSize().padding(14.dp)
-                    )
+                    if (game.logoSource != null && !logoFailed) {
+                        AsyncImage(
+                            model = game.logoSource,
+                            contentDescription = game.name,
+                            contentScale = ContentScale.Fit,
+                            alpha = reveal,
+                            onError = { logoFailed = true },
+                            modifier = Modifier.fillMaxSize().padding(14.dp)
+                        )
+                    } else {
+                        // No logo available: show the title over the blurred cover instead
+                        Text(
+                            text = game.name,
+                            color = Color.White.copy(alpha = reveal),
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center,
+                            maxLines = 4,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.align(Alignment.Center).padding(14.dp)
+                        )
+                    }
                 }
-                game.iconSource != null -> AsyncImage(
-                    model = game.iconSource,
-                    contentDescription = game.name,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
                 else -> Icon(
                     imageVector = Icons.Filled.SportsEsports,
                     contentDescription = null,
