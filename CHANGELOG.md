@@ -1,6 +1,7 @@
 # Changelog
 
 ## 1.14.1
+- **Games tab** is now a fixed icon grid: 2 columns in portrait, 4 in landscape (also on desktop, by window shape).
 - Desktop: the **Games tab shows cover art** instead of small icons: the tiles stay square and the cover fills them (centre-cropped). Covers come from Steam's local library cache when it has them, otherwise they are fetched from Steam's CDN and cached.
 
 ## 1.14.0

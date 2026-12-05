@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -41,8 +42,6 @@ import coil.compose.AsyncImage
 import com.feedlauncher.app.R
 import com.feedlauncher.app.data.GameEntry
 import com.feedlauncher.app.data.GamesEmptyHintRes
-import com.feedlauncher.app.ui.theme.LocalWindowWidth
-import com.feedlauncher.app.ui.theme.isWideWindow
 
 /** Games tab: square icons with the game name underneath. */
 @Composable
@@ -120,15 +119,19 @@ fun GamesScreen(
                 }
             }
         } else {
-            ScrollableGrid(
-                columns = GridCells.Adaptive(if (LocalWindowWidth.current.isWideWindow) 150.dp else 104.dp),
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(12.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                items(games.size, key = { games[it].id }) { index ->
-                    GameTile(game = games[index], onClick = { onLaunchGame(games[index]) })
+            // Fixed grid: 2 columns in portrait, 4 in landscape
+            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                val columns = if (maxWidth > maxHeight) 4 else 2
+                ScrollableGrid(
+                    columns = GridCells.Fixed(columns),
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    items(games.size, key = { games[it].id }) { index ->
+                        GameTile(game = games[index], onClick = { onLaunchGame(games[index]) })
+                    }
                 }
             }
         }
