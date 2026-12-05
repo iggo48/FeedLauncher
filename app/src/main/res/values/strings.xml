@@ -519,6 +519,8 @@
     <string name="settings_section_roms">ROMs</string>
     <string name="roms_folder_title">ROM folder</string>
     <string name="roms_folder_hint">Put each console\'s ROMs in a sub folder named after it (snes, gba, ps2, switch...) - the Games tab then groups them by console. Files outside such folders are recognised by their extension when it is unambiguous.</string>
+    <string name="roms_sgdb_title">SteamGridDB API key (optional)</string>
+    <string name="roms_sgdb_hint">Used to find a game logo when the libretro thumbnails have none. Get a free key at steamgriddb.com (Profile - Preferences - API), paste it here and refresh the Games tab.</string>
     <string name="roms_browse">Browse</string>
     <string name="roms_permission_desc">Reading the ROM folder needs access to all files. Grant it in the next screen, then come back.</string>
     <string name="roms_permission_button">Grant file access</string>

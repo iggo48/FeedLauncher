@@ -140,6 +140,13 @@ object RomSettings {
         prefs(context).edit().putString("folder", path.trim()).apply()
     }
 
+    /** SteamGridDB API key (optional): used to look up a game logo when the libretro thumbnails have none. */
+    fun steamGridDbKey(context: Context): String = prefs(context).getString("sgdb_key", null).orEmpty()
+
+    fun setSteamGridDbKey(context: Context, key: String) {
+        prefs(context).edit().putString("sgdb_key", key.trim()).apply()
+    }
+
     fun emulatorFor(context: Context, consoleId: String): String {
         val saved = prefs(context).getString("emu_$consoleId", null)
         return saved?.takeIf { id -> RomEmulators.forConsole(consoleId).any { it.id == id } }

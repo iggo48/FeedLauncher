@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.17.9
+- ROM logos: second source, SteamGridDB, for games the libretro thumbnails have no logo for (e.g. PSP Need for Speed Carbon). Needs a free API key from steamgriddb.com, pasted in Settings -> ROMs; without a key nothing changes (the game title is shown on hover instead).
+
 ## 1.17.8
 - Desktop: Steam games in the Games tab now get the same hover effect as ROMs — the cover blurs and the game's logo appears on mouse-over / press / pad selection (logo from Steam's library cache or its image server). Games without a logo show their title over the blurred cover instead.
 

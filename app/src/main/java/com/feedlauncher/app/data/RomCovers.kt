@@ -118,6 +118,34 @@ private fun thumbUrl(console: RomConsole, officialName: String, folder: String =
     return "$THUMB_BASE/${enc(repo)}/master/$folder/${enc(safe)}.png"
 }
 
+private fun httpGet(url: String, bearer: String): String? = try {
+    val conn = URL(url).openConnection() as HttpURLConnection
+    conn.connectTimeout = 15000
+    conn.readTimeout = 30000
+    conn.setRequestProperty("Authorization", "Bearer $bearer")
+    if (conn.responseCode == 200) conn.inputStream.bufferedReader().use { it.readText() } else null
+} catch (_: Exception) {
+    null
+}
+
+/** A logo (transparent PNG) for [title] from SteamGridDB, or null. Needs the user's API key. */
+private fun steamGridDbLogo(title: String, key: String): String? {
+    val term = title.replace(Regex("\\s*[\\(\\[][^\\)\\]]*[\\)\\]]"), " ").replace(Regex("\\s+"), " ").trim()
+    if (term.isEmpty()) return null
+    return try {
+        val search = org.json.JSONObject(httpGet("https://www.steamgriddb.com/api/v2/search/autocomplete/${enc(term)}", key) ?: return null)
+        val games = search.optJSONArray("data") ?: return null
+        val id = (0 until games.length()).map { games.getJSONObject(it) }.firstOrNull()?.optInt("id", 0) ?: return null
+        if (id == 0) return null
+        val logos = org.json.JSONObject(
+            httpGet("https://www.steamgriddb.com/api/v2/logos/game/$id?types=static&mimes=image/png", key) ?: return null
+        ).optJSONArray("data") ?: return null
+        if (logos.length() == 0) null else logos.getJSONObject(0).optString("url").takeIf { it.startsWith("http") }
+    } catch (_: Exception) {
+        null
+    }
+}
+
 /** Artwork of a ROM: the box art, and the game's logo (transparent image) when the repository has one. */
 class RomArt(val cover: String, val logo: String?)
 
@@ -136,6 +164,14 @@ suspend fun resolveRomCovers(context: Context, roms: List<RomEntry>): Map<String
                 val p = line.split('\t')
                 if (p.size == 3) known[p[0]] = p[1] to p[2]
             }
+            // logos found on SteamGridDB (file name -> url or "-"), used when the libretro repository has none
+            val sgdbKey = RomSettings.steamGridDbKey(context)
+            val sgdbCache = File(dir, "sgdb_${console.id}.txt")
+            val sgdbKnown = HashMap<String, String>()
+            if (sgdbCache.isFile) sgdbCache.readLines().forEach { line ->
+                val p = line.split('\t')
+                if (p.size == 2) sgdbKnown[p[0]] = p[1]
+            }
             group.chunked(8).forEach { chunk ->
                 chunk.map { rom ->
                     async {
@@ -152,10 +188,18 @@ suspend fun resolveRomCovers(context: Context, roms: List<RomEntry>): Map<String
                             }
                         }
                         if (entry != null) {
-                            result[rom.path] = RomArt(
-                                thumbUrl(console, entry.first),
-                                entry.second.takeIf { it != "-" }?.let { thumbUrl(console, it, "Named_Logos") }
-                            )
+                            var logoUrl = entry.second.takeIf { it != "-" }?.let { thumbUrl(console, it, "Named_Logos") }
+                            if (logoUrl == null && sgdbKey.isNotEmpty()) {
+                                var found = sgdbKnown[rom.fileName]
+                                if (found == null) {
+                                    found = steamGridDbLogo(rom.displayName, sgdbKey) ?: "-"
+                                    synchronized(sgdbCache) {
+                                        try { sgdbCache.appendText("${rom.fileName}\t$found\n") } catch (_: Exception) {}
+                                    }
+                                }
+                                logoUrl = found.takeIf { it != "-" }
+                            }
+                            result[rom.path] = RomArt(thumbUrl(console, entry.first), logoUrl)
                         }
                     }
                 }.awaitAll()

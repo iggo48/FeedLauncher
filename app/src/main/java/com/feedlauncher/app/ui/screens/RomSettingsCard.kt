@@ -76,6 +76,25 @@ internal fun RomSettingsCard() {
             RomStorageAccessRow()
 
             Spacer(Modifier.height(12.dp))
+            var sgdbKey by remember { mutableStateOf(RomSettings.steamGridDbKey(context)) }
+            Text(stringResource(R.string.roms_sgdb_title), fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            Text(
+                text = stringResource(R.string.roms_sgdb_hint),
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(8.dp))
+            OutlinedTextField(
+                value = sgdbKey,
+                onValueChange = {
+                    sgdbKey = it
+                    RomSettings.setSteamGridDbKey(context, it)
+                },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Spacer(Modifier.height(12.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
