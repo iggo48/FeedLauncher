@@ -516,4 +516,22 @@
     <string name="fav_remove">Remove from favorites</string>
     <string name="fav_full">Favorites are full (max %1$d)</string>
     <string name="fav_app_info">App info</string>
+    <string name="settings_section_roms">ROMs</string>
+    <string name="roms_folder_title">ROM folder</string>
+    <string name="roms_folder_hint">Put each console\'s ROMs in a sub folder named after it (snes, gba, ps2, switch...) - the Games tab then groups them by console. Files outside such folders are recognised by their extension when it is unambiguous.</string>
+    <string name="roms_browse">Browse</string>
+    <string name="roms_permission_desc">Reading the ROM folder needs access to all files. Grant it in the next screen, then come back.</string>
+    <string name="roms_permission_button">Grant file access</string>
+    <string name="roms_emulators_title">Emulators</string>
+    <string name="roms_emulators_hint">RetroArch is used for most consoles; pick a dedicated emulator for any console here.</string>
+    <string name="roms_show">Show</string>
+    <string name="roms_hide">Hide</string>
+    <string name="roms_not_installed">(not installed)</string>
+    <string name="roms_custom_command_hint">Command ({rom} = game file)</string>
+    <string name="roms_err_missing_file">The ROM file no longer exists. Refresh the list.</string>
+    <string name="roms_err_not_installed">%1$s is not installed.</string>
+    <string name="roms_err_no_core">%1$s cannot run this console - pick another emulator in Settings.</string>
+    <string name="roms_err_core_missing">RetroArch core \'%1$s\' was not found. Download it in RetroArch (Online Updater - Core Downloader).</string>
+    <string name="roms_err_launch">Could not start %1$s.</string>
+    <string name="roms_err_no_command">Set a custom command for this console in Settings.</string>
 </resources>

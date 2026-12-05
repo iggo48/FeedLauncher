@@ -8,7 +8,7 @@ plugins {
 }
 
 group = "com.feedlauncher"
-version = "1.14.1"
+version = "1.15.0"
 
 java {
     sourceCompatibility = JavaVersion.VERSION_17
@@ -31,6 +31,8 @@ val sharedExcludes = listOf(
     "**/screens/AppDrawer.kt",
     "**/gamepad/AndroidGamepad.kt",
     "**/data/GameLibrary.kt",
+    "**/data/PlatformRoms.kt",
+    "**/screens/PlatformRomSettings.kt",
     "**/screens/PlatformScrollbar.kt",
     "**/screens/PlatformVideo.kt",
     "**/screens/PlatformWindow.kt",

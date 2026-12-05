@@ -6,6 +6,16 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.material3.FilterChip
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import com.feedlauncher.app.data.RomConsoles
+import com.feedlauncher.app.data.RomEntry
+import com.feedlauncher.app.data.romCoverUrl
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -49,9 +59,35 @@ fun GamesScreen(
     games: List<GameEntry>,
     isLoading: Boolean,
     onLaunchGame: (GameEntry) -> Unit,
+    roms: List<RomEntry> = emptyList(),
+    onLaunchRom: (RomEntry) -> Unit = {},
     onRefresh: () -> Unit,
     containerColor: Color = MaterialTheme.colorScheme.background
 ) {
+    // Filter: the installed / Steam games or one console's ROMs. "" = games, null = nothing chosen yet.
+    var chosen by rememberSaveable { mutableStateOf<String?>(null) }
+    val consoles = remember(roms) {
+        val present = roms.map { it.consoleId }.toSet()
+        RomConsoles.all.filter { it.id in present }
+    }
+    val filter = chosen?.takeIf { it.isEmpty() || consoles.any { c -> c.id == it } }
+        ?: if (games.isEmpty() && consoles.isNotEmpty()) consoles.first().id else ""
+    val shownGames: List<GameEntry> = if (filter.isEmpty()) games else remember(roms, filter) {
+        roms.filter { it.consoleId == filter }.map { rom ->
+            GameEntry(
+                id = rom.path,
+                name = rom.displayName,
+                iconSource = romCoverUrl(rom),
+                badge = RomConsoles.byId[rom.consoleId]?.short,
+                launchTarget = rom.path
+            )
+        }
+    }
+    val launch: (GameEntry) -> Unit = { entry ->
+        if (filter.isEmpty()) onLaunchGame(entry)
+        else roms.firstOrNull { it.path == entry.launchTarget }?.let(onLaunchRom)
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -70,7 +106,7 @@ fun GamesScreen(
                     fontSize = 18.sp
                 )
                 Text(
-                    text = stringResource(R.string.games_count, games.size),
+                    text = stringResource(R.string.games_count, shownGames.size),
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -88,7 +124,30 @@ fun GamesScreen(
             }
         }
 
-        if (games.isEmpty() && !isLoading) {
+        if (consoles.isNotEmpty()) {
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                item {
+                    FilterChip(
+                        selected = filter.isEmpty(),
+                        onClick = { chosen = "" },
+                        label = { Text(stringResource(R.string.games_title)) }
+                    )
+                }
+                items(consoles.size, key = { consoles[it].id }) { i ->
+                    val c = consoles[i]
+                    FilterChip(
+                        selected = filter == c.id,
+                        onClick = { chosen = c.id },
+                        label = { Text(c.label) }
+                    )
+                }
+            }
+        }
+
+        if (shownGames.isEmpty() && !isLoading) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -129,8 +188,8 @@ fun GamesScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    items(games.size, key = { games[it].id }) { index ->
-                        GameTile(game = games[index], onClick = { onLaunchGame(games[index]) })
+                    items(shownGames.size, key = { shownGames[it].id }) { index ->
+                        GameTile(game = shownGames[index], onClick = { launch(shownGames[index]) })
                     }
                 }
             }
@@ -157,6 +216,14 @@ private fun GameTile(game: GameEntry, onClick: () -> Unit) {
                 .background(MaterialTheme.colorScheme.surfaceVariant),
             contentAlignment = Alignment.Center
         ) {
+            if (game.badge != null) {
+                Text(
+                    text = game.badge,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                )
+            }
             when {
                 game.icon != null -> Image(
                     bitmap = game.icon,

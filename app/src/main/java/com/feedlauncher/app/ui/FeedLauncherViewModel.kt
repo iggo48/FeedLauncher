@@ -73,6 +73,7 @@ data class FeedLauncherUiState(
     val tabOrder: List<MainTab> = MainTab.entries,
     val disabledTabs: Set<MainTab> = emptySet(),
     val games: List<GameEntry> = emptyList(),
+    val roms: List<com.feedlauncher.app.data.RomEntry> = emptyList(),
     val isLoadingGames: Boolean = false,
     /** Weather (Home pill + weather screen; the screen is only reachable from the pill). */
     val weatherLocation: WeatherLocation? = null,
@@ -767,8 +768,23 @@ class FeedLauncherViewModel(application: Application) : AndroidViewModel(applica
             } catch (_: Exception) {
                 emptyList()
             }
-            _uiState.update { it.copy(games = loaded, isLoadingGames = false) }
+            val roms = try {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    com.feedlauncher.app.data.scanRoms(
+                        java.io.File(com.feedlauncher.app.data.RomSettings.folder(getApplication()))
+                    )
+                }
+            } catch (_: Exception) {
+                emptyList()
+            }
+            _uiState.update { it.copy(games = loaded, roms = roms, isLoadingGames = false) }
         }
+    }
+
+    /** Starts a ROM in the emulator chosen for its console; failures are reported as a status message. */
+    fun launchRomEntry(rom: com.feedlauncher.app.data.RomEntry) {
+        val error = com.feedlauncher.app.data.launchRom(getApplication(), rom)
+        if (error != null) _uiState.update { it.copy(statusMessage = error) }
     }
 
     fun launchGameEntry(game: GameEntry) {

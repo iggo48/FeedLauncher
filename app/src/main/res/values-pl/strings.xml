@@ -516,4 +516,22 @@
     <string name="fav_remove">Usuń z ulubionych</string>
     <string name="fav_full">Lista ulubionych jest pełna (maks. %1$d)</string>
     <string name="fav_app_info">Informacje o aplikacji</string>
+    <string name="settings_section_roms">ROM-y</string>
+    <string name="roms_folder_title">Folder z ROM-ami</string>
+    <string name="roms_folder_hint">Wrzuć ROM-y każdej konsoli do podfolderu o jej nazwie (snes, gba, ps2, switch...) - zakładka Gry pogrupuje je wtedy według konsol. Pliki poza takimi folderami są rozpoznawane po rozszerzeniu, jeśli jest jednoznaczne.</string>
+    <string name="roms_browse">Wybierz</string>
+    <string name="roms_permission_desc">Odczyt folderu z ROM-ami wymaga dostępu do wszystkich plików. Nadaj go na następnym ekranie i wróć do aplikacji.</string>
+    <string name="roms_permission_button">Nadaj dostęp do plików</string>
+    <string name="roms_emulators_title">Emulatory</string>
+    <string name="roms_emulators_hint">Większość konsol działa w RetroArch; dla dowolnej konsoli możesz tu wybrać dedykowany emulator.</string>
+    <string name="roms_show">Pokaż</string>
+    <string name="roms_hide">Ukryj</string>
+    <string name="roms_not_installed">(niezainstalowany)</string>
+    <string name="roms_custom_command_hint">Polecenie ({rom} = plik gry)</string>
+    <string name="roms_err_missing_file">Plik ROM już nie istnieje. Odśwież listę.</string>
+    <string name="roms_err_not_installed">%1$s nie jest zainstalowany.</string>
+    <string name="roms_err_no_core">%1$s nie obsługuje tej konsoli - wybierz inny emulator w ustawieniach.</string>
+    <string name="roms_err_core_missing">Nie znaleziono rdzenia RetroArch \'%1$s\'. Pobierz go w RetroArch (Aktualizator online - Pobieranie rdzeni).</string>
+    <string name="roms_err_launch">Nie udało się uruchomić: %1$s.</string>
+    <string name="roms_err_no_command">Ustaw własne polecenie dla tej konsoli w ustawieniach.</string>
 </resources>

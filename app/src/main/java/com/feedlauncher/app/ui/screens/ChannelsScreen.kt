@@ -499,6 +499,8 @@ fun ChannelsScreen(
                 }
             }
         }
+        item { SettingsSectionHeader(stringResource(R.string.settings_section_roms)) }
+        item { RomSettingsCard() }
         item { SettingsSectionHeader(stringResource(R.string.settings_section_layout)) }
         item {
             Card(

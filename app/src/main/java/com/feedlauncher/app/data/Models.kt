@@ -121,6 +121,8 @@ data class GameEntry(
     val icon: androidx.compose.ui.graphics.ImageBitmap? = null,
     /** Image URL or local file path (Steam artwork). */
     val iconSource: String? = null,
+    /** Short text shown behind the image while there is no cover (ROM console tag). */
+    val badge: String? = null,
     /** Android: package name. Steam: app id. */
     val launchTarget: String = id
 )

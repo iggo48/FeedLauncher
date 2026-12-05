@@ -1,0 +1,30 @@
+package com.feedlauncher.app.ui.screens
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import java.io.File
+import javax.swing.JFileChooser
+import javax.swing.SwingUtilities
+
+/** Desktop: opens a folder chooser dialog and reports the chosen folder. */
+@Composable
+internal fun rememberFolderPicker(onPicked: (String) -> Unit): () -> Unit {
+    val callback = rememberUpdatedState(onPicked)
+    return remember {
+        {
+            SwingUtilities.invokeLater {
+                val chooser = JFileChooser(File(System.getProperty("user.home"))).apply {
+                    fileSelectionMode = JFileChooser.DIRECTORIES_ONLY
+                }
+                if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) {
+                    callback.value(chooser.selectedFile.absolutePath)
+                }
+            }
+        }
+    }
+}
+
+/** Desktop: ROM folders are plain folders, nothing to grant. */
+@Composable
+internal fun RomStorageAccessRow() {}

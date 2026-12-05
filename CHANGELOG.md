@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.15.0
+- **ROMs in the Games tab**, split by console. Pick a ROM folder in Settings -> ROMs (put each console's games in a sub folder named after it: snes, gba, ps2, switch, psx, n64, nds, 3ds, gc, wii, genesis, dreamcast, psp, arcade...; loose files are recognised by an unambiguous extension). The Games tab gets a chip per console that has ROMs; tapping a ROM starts it in the console's emulator. Covers are fetched from the libretro thumbnail server when the file name matches (otherwise a console tag is shown).
+- **Emulators**: RetroArch (cores) for most consoles; dedicated emulators for 3DS, Switch, PS2, GameCube / Wii (and optional ones for PSP, PS1, Dreamcast, DS). Each console's emulator can be changed in Settings; Android also offers the system app chooser, desktop a custom command (`{rom}` = game file).
+- Android: needs "all files access" for the ROM folder (Settings shows a button). Launch recipes for the emulators are best effort. Desktop: native installs and Flatpak are tried.
+
 ## 1.14.1
 - **Games tab** is now a fixed icon grid: 2 columns in portrait, 4 in landscape (also on desktop, by window shape).
 - Desktop: the **Games tab shows cover art** instead of small icons: the tiles stay square and the cover fills them (centre-cropped). Covers come from Steam's local library cache when it has them, otherwise they are fetched from Steam's CDN and cached.

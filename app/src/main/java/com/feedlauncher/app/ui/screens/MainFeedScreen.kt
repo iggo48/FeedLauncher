@@ -209,6 +209,7 @@ fun MainFeedScreen(
     onToggleYouTubePlayPause: () -> Unit = {},
     onStopYouTube: () -> Unit = {},
     onLaunchGame: (com.feedlauncher.app.data.GameEntry) -> Unit = {},
+    onLaunchRom: (com.feedlauncher.app.data.RomEntry) -> Unit = {},
     onRefreshGames: () -> Unit = {},
     onClockSettingsChanged: () -> Unit = {},
     onOpenWeather: () -> Unit = {},
@@ -849,8 +850,10 @@ fun MainFeedScreen(
                                 GlowPage(pageIndex) { pageColor ->
                                     GamesScreen(
                                         games = state.games,
+                                        roms = state.roms,
                                         isLoading = state.isLoadingGames,
                                         onLaunchGame = onLaunchGame,
+                                        onLaunchRom = onLaunchRom,
                                         onRefresh = onRefreshGames,
                                         containerColor = pageColor
                                     )
