@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.15.2
+- Fix: some ROMs still had no cover (e.g. PSP "Need for Speed - Carbon - Own the City"). The official game lists of both No-Intro and Redump are now used together (PSP and other systems are spelled differently in each), and every candidate name is checked against the cover repository before it is used, so the first one that really has a cover wins. Found covers are remembered, so the check happens once per game.
+
 ## 1.15.1
 - Fix: ROMs got no cover art unless the file name was an exact No-Intro name. Covers are now looked up by matching the (cleaned-up) file name against the console's official game list from the libretro database (cached for 30 days), so "Super Mario World.sfc" or "Pokemon Emerald.gba" find their box art, and multi-disc games work too. Covers come from the libretro-thumbnails repository on GitHub. Consoles without an official list (Switch, arcade) still try the exact file name.
 

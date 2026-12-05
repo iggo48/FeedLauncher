@@ -2,6 +2,8 @@ package com.feedlauncher.app.data
 
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.net.URLEncoder
@@ -19,23 +21,11 @@ private const val INDEX_MAX_AGE_MS = 30L * 24 * 60 * 60 * 1000
 
 private fun enc(s: String) = URLEncoder.encode(s, "UTF-8").replace("+", "%20")
 
-private fun download(url: String, maxBytes: Int = Int.MAX_VALUE): String? = try {
+private fun download(url: String): String? = try {
     val conn = URL(url).openConnection() as HttpURLConnection
     conn.connectTimeout = 15000
     conn.readTimeout = 30000
-    if (conn.responseCode != 200) null
-    else if (maxBytes == Int.MAX_VALUE) conn.inputStream.bufferedReader().use { it.readText() }
-    else conn.inputStream.use { input ->
-        // only the start is needed (a link file is tiny; a real image is binary and gets discarded)
-        val buf = ByteArray(maxBytes)
-        var n = 0
-        while (n < maxBytes) {
-            val r = input.read(buf, n, maxBytes - n)
-            if (r < 0) break
-            n += r
-        }
-        if (n >= maxBytes) "" else String(buf, 0, n, Charsets.UTF_8)
-    }
+    if (conn.responseCode == 200) conn.inputStream.bufferedReader().use { it.readText() } else null
 } catch (_: Exception) {
     null
 }
@@ -48,10 +38,12 @@ private fun loadIndex(context: Context, console: RomConsole): List<String>? {
         return cache.readLines().filter { it.isNotBlank() }.takeIf { it.isNotEmpty() }
     }
     val system = enc(console.thumbSystem)
-    val text = download("$DB_BASE/no-intro/$system.dat") ?: download("$DB_BASE/redump/$system.dat")
-    val names = text?.lineSequence()
-        ?.mapNotNull { Regex("^\\tname \"(.*)\"\\s*$").find(it)?.groupValues?.get(1) }
-        ?.distinct()?.toList().orEmpty()
+    // Cartridge consoles are listed by No-Intro, disc consoles by Redump, some (PSP) by both under different spellings
+    val names = listOf("no-intro", "redump").flatMap { db ->
+        download("$DB_BASE/$db/$system.dat")?.lineSequence()
+            ?.mapNotNull { Regex("^\\tname \"(.*)\"\\s*$").find(it)?.groupValues?.get(1) }
+            ?.toList().orEmpty()
+    }.distinct()
     if (names.isEmpty()) return cache.takeIf { it.isFile }?.readLines()?.filter { it.isNotBlank() }?.takeIf { it.isNotEmpty() }
     cache.writeText(names.joinToString("\n"))
     return names
@@ -83,36 +75,41 @@ private fun releaseScore(name: String): Int {
     return score
 }
 
-/** Best official name for a ROM's file name, or null. */
-internal fun matchOfficialName(fileName: String, index: List<String>): String? {
-    if (fileName in index) return fileName
+/** Official names that could belong to a ROM's file name, best first (at most [limit]). */
+internal fun candidateOfficialNames(fileName: String, index: List<String>, limit: Int = 6): List<String> {
     val target = normalizeTitle(fileName)
-    if (target.isEmpty()) return null
+    if (target.isEmpty()) return emptyList()
     val byNorm = index.groupBy { normalizeTitle(it) }
-    val exact = byNorm[target]
-    val candidates = exact ?: byNorm.entries
+    val similar = byNorm[target] ?: byNorm.entries
         .filter { (k, _) -> k.startsWith(target) && target.length >= 6 }
         .flatMap { it.value }
-    return candidates.minWithOrNull(compareBy({ releaseScore(it) }, { it.length }))
+    val ordered = similar.sortedWith(compareBy({ releaseScore(it) }, { it.length }))
+    return (listOfNotNull(fileName.takeIf { it in index }) + ordered).distinct().take(limit)
 }
 
-/**
- * The thumbnail repository stores some covers (e.g. every disc of a multi-disc game) as tiny link files whose text is the
- * name of the real image. Returns the real file name for such a cover, or the name itself.
- */
-private fun followLink(context: Context, console: RomConsole, officialName: String): String {
-    if ("(Disc " !in officialName) return officialName
-    val dir = File(context.cacheDir, "rom_covers").apply { mkdirs() }
-    val cache = File(dir, "links_${console.id}.txt")
-    val known = if (cache.isFile) cache.readLines().mapNotNull {
-        it.split('\t', limit = 2).takeIf { p -> p.size == 2 }?.let { p -> p[0] to p[1] }
-    }.toMap() else emptyMap()
-    known[officialName]?.let { return it }
-    val body = download(thumbUrl(console, officialName), maxBytes = 300) ?: return officialName
-    // a real PNG starts with a signature byte; link files are short plain text ending in ".png"
-    val target = if (body.length < 300 && body.trim().endsWith(".png")) body.trim().removeSuffix(".png") else officialName
-    try { cache.appendText("$officialName\t$target\n") } catch (_: Exception) {}
-    return target
+/** Result of asking the thumbnail repository for a cover: the real image's name, or null if there is none. */
+private fun probeCover(console: RomConsole, officialName: String): String? {
+    // The repository stores some covers (e.g. every disc of a multi-disc game) as tiny link files whose text is the
+    // name of the real image; a real image is far bigger than the 300 bytes read here.
+    return try {
+        val conn = URL(thumbUrl(console, officialName)).openConnection() as HttpURLConnection
+        conn.connectTimeout = 15000
+        conn.readTimeout = 30000
+        if (conn.responseCode != 200) return null
+        val buf = ByteArray(300)
+        var n = 0
+        conn.inputStream.use { input ->
+            while (n < buf.size) {
+                val r = input.read(buf, n, buf.size - n)
+                if (r < 0) break
+                n += r
+            }
+        }
+        val text = if (n < buf.size) String(buf, 0, n, Charsets.UTF_8).trim() else ""
+        if (text.endsWith(".png") && text.none { it.code < 32 }) text.removeSuffix(".png") else officialName
+    } catch (_: Exception) {
+        null
+    }
 }
 
 private fun thumbUrl(console: RomConsole, officialName: String): String {
@@ -121,17 +118,35 @@ private fun thumbUrl(console: RomConsole, officialName: String): String {
     return "$THUMB_BASE/${enc(repo)}/master/Named_Boxarts/${enc(safe)}.png"
 }
 
-/** Cover image URLs for [roms] (path -> url); ROMs without a match are left out. Does network and disk work. */
+/** Cover image URLs for [roms] (path -> url); ROMs without a cover are left out. Does network and disk work. */
 suspend fun resolveRomCovers(context: Context, roms: List<RomEntry>): Map<String, String> =
     withContext(Dispatchers.IO) {
-        val result = HashMap<String, String>()
+        val result = java.util.concurrent.ConcurrentHashMap<String, String>()
+        val dir = File(context.cacheDir, "rom_covers").apply { mkdirs() }
         for ((consoleId, group) in roms.groupBy { it.consoleId }) {
             val console = RomConsoles.byId[consoleId] ?: continue
             val index = loadIndex(context, console)
-            for (rom in group) {
-                val official = if (index != null) matchOfficialName(rom.fileName, index) else rom.fileName
-                if (official != null) result[rom.path] = thumbUrl(console, followLink(context, console, official))
+            // names found earlier (file name -> real cover name), so the network is only asked once per ROM
+            val cache = File(dir, "found_${console.id}.txt")
+            val known = HashMap<String, String>()
+            if (cache.isFile) cache.readLines().forEach { line ->
+                line.split('\t', limit = 2).takeIf { it.size == 2 }?.let { known[it[0]] = it[1] }
+            }
+            group.chunked(8).forEach { chunk ->
+                chunk.map { rom ->
+                    async {
+                        val cached = known[rom.fileName]
+                        val cover = cached ?: (if (index != null) candidateOfficialNames(rom.fileName, index) else listOf(rom.fileName))
+                            .firstNotNullOfOrNull { probeCover(console, it) }
+                        if (cover != null) {
+                            result[rom.path] = thumbUrl(console, cover)
+                            if (cached == null) synchronized(cache) {
+                                try { cache.appendText("${rom.fileName}\t$cover\n") } catch (_: Exception) {}
+                            }
+                        }
+                    }
+                }.awaitAll()
             }
         }
-        result
+        result.toMap()
     }

@@ -8,7 +8,7 @@ plugins {
 }
 
 group = "com.feedlauncher"
-version = "1.15.1"
+version = "1.15.2"
 
 java {
     sourceCompatibility = JavaVersion.VERSION_17
