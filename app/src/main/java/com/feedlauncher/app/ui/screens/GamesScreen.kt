@@ -149,8 +149,8 @@ private fun GameTile(game: GameEntry, onClick: () -> Unit) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(if (game.isCover) 2f / 3f else 1f)
-                .clip(RoundedCornerShape(if (game.isCover) 12.dp else 18.dp))
+                .aspectRatio(1f)
+                .clip(RoundedCornerShape(18.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant),
             contentAlignment = Alignment.Center
         ) {

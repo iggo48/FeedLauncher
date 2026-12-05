@@ -121,8 +121,6 @@ data class GameEntry(
     val icon: androidx.compose.ui.graphics.ImageBitmap? = null,
     /** Image URL or local file path (Steam artwork). */
     val iconSource: String? = null,
-    /** True when [iconSource] is a portrait cover (shown in a 2:3 tile) instead of a square icon. */
-    val isCover: Boolean = false,
     /** Android: package name. Steam: app id. */
     val launchTarget: String = id
 )

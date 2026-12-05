@@ -72,7 +72,7 @@ suspend fun loadInstalledGames(context: Context): List<GameEntry> = withContext(
                 // Cover art: Steam's local cache first, otherwise fetched from Steam's CDN (and cached by the image loader)
                 val source = localSteamCover(root, appId)?.absolutePath
                     ?: "https://cdn.cloudflare.steamstatic.com/steam/apps/$appId/library_600x900.jpg"
-                games[appId] = GameEntry(id = appId, name = name, iconSource = source, isCover = true, launchTarget = appId)
+                games[appId] = GameEntry(id = appId, name = name, iconSource = source, launchTarget = appId)
             }
         }
     }

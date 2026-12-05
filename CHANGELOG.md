@@ -1,7 +1,7 @@
 # Changelog
 
 ## 1.14.1
-- Desktop: the **Games tab shows cover art** (portrait 2:3 tiles) instead of small icons. Covers come from Steam's local library cache when it has them, otherwise they are fetched from Steam's CDN and cached.
+- Desktop: the **Games tab shows cover art** instead of small icons: the tiles stay square and the cover fills them (centre-cropped). Covers come from Steam's local library cache when it has them, otherwise they are fetched from Steam's CDN and cached.
 
 ## 1.14.0
 - **Gamepad support on Android** (Bluetooth / USB pads, Android TV remotes with a pad layout): the same controls as on the desktop. The D-pad selects the main item of a screen (article, episode, pin, board, recipe, game) with a highlight ring, **A** opens it, **X / Y** run its extra actions, **B** goes back, **LB / RB** switch tabs, the **right stick** scrolls, the **left stick** moves between buttons and controls, **Start** opens settings, **Select** goes Home and **R3** shows the full legend. The on-screen controls strip appears while you use the pad; touching the screen hides the selection ring again. The legend is also in Settings -> Layout.
