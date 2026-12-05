@@ -18,6 +18,13 @@ import com.feedlauncher.app.data.RomEntry
 import com.feedlauncher.app.data.RomArt
 import com.feedlauncher.app.data.resolveRomCovers
 import androidx.compose.ui.draw.blur
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import com.feedlauncher.app.ui.gamepad.GamepadSelection
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.Column
@@ -210,13 +217,24 @@ fun GamesScreen(
 
 @Composable
 private fun GameTile(game: GameEntry, onClick: () -> Unit) {
+    // Covers stay plain; hovering (mouse), pressing or selecting a tile with the pad blurs the cover and shows the logo
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    val pressed by interaction.collectIsPressedAsState()
+    val padSelected = GamepadSelection.itemsMode && GamepadSelection.enabled &&
+        GamepadSelection.selected?.id == "game_" + game.id
+    val reveal by animateFloatAsState(
+        targetValue = if (hovered || pressed || padSelected) 1f else 0f,
+        animationSpec = tween(220),
+        label = "logoReveal"
+    )
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .gamepadItem(key = "game_" + game.id, a = GamepadAction(R.string.pad_launch, onClick))
-            .clickable(onClick = onClick)
+            .clickable(interactionSource = interaction, indication = LocalIndication.current, onClick = onClick)
             .padding(4.dp)
     ) {
         Box(
@@ -243,18 +261,20 @@ private fun GameTile(game: GameEntry, onClick: () -> Unit) {
                     modifier = Modifier.fillMaxSize()
                 )
                 game.iconSource != null && game.logoSource != null -> Box(modifier = Modifier.fillMaxSize()) {
-                    // The box art as a blurred, darkened backdrop with the game's logo centred on top
                     AsyncImage(
                         model = game.iconSource,
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize().blur(14.dp, androidx.compose.ui.draw.BlurredEdgeTreatment.Unbounded)
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .blur((14f * reveal).dp, androidx.compose.ui.draw.BlurredEdgeTreatment.Unbounded)
                     )
-                    Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)))
+                    Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f * reveal)))
                     AsyncImage(
                         model = game.logoSource,
                         contentDescription = game.name,
                         contentScale = ContentScale.Fit,
+                        alpha = reveal,
                         modifier = Modifier.fillMaxSize().padding(14.dp)
                     )
                 }

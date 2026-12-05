@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.16.1
+- ROM tiles show the plain box art again; the blur + centred game logo now appears only while you hover a game with the mouse, press it, or select it with the gamepad (smooth fade).
+
 ## 1.16.0
 - ROM tiles show the **game logo centred on the tile**: the logo (transparent image from the libretro-thumbnails repository) is drawn over the box art, which becomes a blurred, darkened backdrop. Games without a logo in the repository keep the plain box art.
 
