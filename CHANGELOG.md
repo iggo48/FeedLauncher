@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.17.6
+- Fix (Android): Flycast still said "Cannot open CDI file" when the ROM folder in Settings was spelled differently from the real folder (e.g. `ROMs` vs `Roms`). Storage ignores letter case but Flycast's folder permission does not, so the address now uses the folder names exactly as they are on disk.
+
 ## 1.17.5
 - Fix (Android): Flycast could not open the ROM ("Cannot open CDI file"): it only reads files through Android's storage access (the folder added in its settings). It now gets the system storage document address of the ROM (tree = the console folder, e.g. `Roms/Dreamcast`, matching the content location added in Flycast).
 

@@ -136,7 +136,7 @@ private fun relaxFileUriExposure() {
  */
 private fun storageDocumentUri(context: Context, file: File): Uri? {
     fun split(f: File): Pair<String, String>? {
-        val parts = f.absolutePath.split('/').filter { it.isNotEmpty() }
+        val parts = realCasePath(f).split('/').filter { it.isNotEmpty() }
         val volume = when {
             parts.size >= 3 && parts[0] == "storage" && parts[1] == "emulated" -> "primary"
             parts.size >= 2 && parts[0] == "storage" -> parts[1]
@@ -158,6 +158,22 @@ private fun storageDocumentUri(context: Context, file: File): Uri? {
     val authority = "com.android.externalstorage.documents"
     val tree = DocumentsContract.buildTreeDocumentUri(authority, "$volume:$treeRel")
     return DocumentsContract.buildDocumentUriUsingTree(tree, "$volume:$rel")
+}
+
+/**
+ * Shared storage ignores letter case ("ROMs" opens the folder named "Roms"), but document ids are case-sensitive and must
+ * match the real folder names, so rebuild the path with the names as they exist on disk.
+ */
+private fun realCasePath(f: File): String {
+    val parts = f.absolutePath.split('/').filter { it.isNotEmpty() }
+    var cur = File("/")
+    for (name in parts) {
+        val next = File(cur, name)
+        val real = if (next.exists() && cur.list()?.contains(name) != false) name
+        else cur.list()?.firstOrNull { it.equals(name, ignoreCase = true) } ?: name
+        cur = File(cur, real)
+    }
+    return cur.path
 }
 
 private fun flycastIntent(pkg: String, uri: Uri, mime: String?, grant: Boolean): Intent =
