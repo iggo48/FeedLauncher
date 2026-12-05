@@ -59,6 +59,20 @@ internal fun rememberImagePicker(onPicked: (String) -> Unit): () -> Unit {
     return { launcher.launch("image/*") }
 }
 
+/** Android: a bundled logo from assets/logos (null if the file does not exist), as an image model for coil. */
+@Composable
+internal fun rememberBundledLogo(name: String): Any? {
+    val context = LocalContext.current
+    return remember(name) {
+        try {
+            context.assets.open("logos/$name").close()
+            "file:///android_asset/logos/$name"
+        } catch (_: Exception) {
+            null
+        }
+    }
+}
+
 private fun treeUriToPath(uri: Uri): String? {
     val docId = try { DocumentsContract.getTreeDocumentId(uri) } catch (_: Exception) { return null }
     val parts = docId.split(":", limit = 2)

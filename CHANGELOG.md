@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.18.2
+- Games tab: the platform tabs show the platform's original logo only (no text) - console logos bundled from the "Console logos, professionally redrawn" pack. Arcade and Steam fall back to an icon and name until their logo file (`arcade.png`, `steam.png`) is added.
+
 ## 1.18.1
 - Games tab: on desktop the Steam games now sit under a chip with the Steam logo, and every console chip shows that platform's icon (RetroArch assets, loaded from the network). The chips are larger (48 dp tall, 16 sp text, bigger icons).
 

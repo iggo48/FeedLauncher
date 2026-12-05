@@ -158,22 +158,24 @@ fun GamesScreen(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 item {
-                    FilterChip(
+                    val steamLogo = if (GamesAreSteam) rememberBundledLogo("steam.png") else null
+                    PlatformChip(
                         selected = filter.isEmpty(),
                         onClick = { chosen = "" },
-                        modifier = Modifier.height(48.dp),
-                        label = { Text(stringResource(if (GamesAreSteam) R.string.games_steam else R.string.games_title), fontSize = 16.sp, fontWeight = FontWeight.Medium) },
-                        leadingIcon = if (GamesAreSteam) ({ SteamLogo(Modifier.size(28.dp)) }) else null
+                        label = stringResource(if (GamesAreSteam) R.string.games_steam else R.string.games_title),
+                        logo = steamLogo,
+                        fallbackIcon = if (GamesAreSteam) ({ SteamLogo(Modifier.size(28.dp)) }) else null
                     )
                 }
                 items(consoles.size, key = { consoles[it].id }) { i ->
                     val c = consoles[i]
-                    FilterChip(
+                    val logo = rememberBundledLogo(c.id + ".png")
+                    PlatformChip(
                         selected = filter == c.id,
                         onClick = { chosen = c.id },
-                        modifier = Modifier.height(48.dp),
-                        label = { Text(c.label, fontSize = 16.sp, fontWeight = FontWeight.Medium) },
-                        leadingIcon = { ConsoleLogo(c, Modifier.size(32.dp)) }
+                        label = c.label,
+                        logo = logo,
+                        fallbackIcon = { ConsoleLogo(c, Modifier.size(32.dp)) }
                     )
                 }
             }

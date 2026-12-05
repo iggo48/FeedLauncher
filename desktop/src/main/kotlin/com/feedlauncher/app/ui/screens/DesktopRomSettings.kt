@@ -46,3 +46,9 @@ internal fun rememberImagePicker(onPicked: (String) -> Unit): () -> Unit {
         }
     }
 }
+
+/** Desktop: a bundled logo from the resources' logos folder (null if the file does not exist), as image bytes for coil. */
+@Composable
+internal fun rememberBundledLogo(name: String): Any? = remember(name) {
+    object {}.javaClass.getResourceAsStream("/logos/$name")?.use { it.readBytes() }
+}
