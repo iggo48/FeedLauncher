@@ -140,6 +140,7 @@ fun SavedBoardsScreen(
     val isOverviewMode = selectedBoardFilter == BOARD_FILTER_OVERVIEW && q.isBlank()
     val selectedBoard = boards.find { it.id == selectedBoardFilter }
     val boardColumns = windowColumns(minColumn = 230.dp).coerceAtLeast(2)
+    val pinColumns = windowColumns(minColumn = 190.dp).coerceAtLeast(2)
 
     Column(
         modifier = Modifier
@@ -421,7 +422,7 @@ fun SavedBoardsScreen(
             // Pinterest-style 2-column Staggered Masonry Grid of Pins
             val activeBoard = boards.find { it.id == selectedBoardFilter }
             ScrollableStaggeredGrid(
-                columns = StaggeredGridCells.Adaptive(190.dp),
+                columns = StaggeredGridCells.Fixed(pinColumns), // at least 2 columns, even on narrow phones
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(10.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
