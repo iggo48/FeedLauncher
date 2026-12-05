@@ -1,7 +1,7 @@
 # Changelog
 
 ## 1.17.5
-- Fix (Android): Flycast could not open the ROM ("Cannot open CDI file"): it only reads files through Android's storage access (the folder added in its settings). It now gets the system storage document address of the ROM (under the ROM folder from FeedLauncher settings), so the folder must be added in Flycast as a content location that covers it.
+- Fix (Android): Flycast could not open the ROM ("Cannot open CDI file"): it only reads files through Android's storage access (the folder added in its settings). It now gets the system storage document address of the ROM (tree = the console folder, e.g. `Roms/Dreamcast`, matching the content location added in Flycast).
 
 ## 1.17.4
 - Fix (Android): Flycast showed "Cannot stat file:///…" — it uses the given address as a literal path, so it now gets the bare path (`/storage/emulated/0/...`) without the `file://` prefix.

@@ -132,7 +132,7 @@ private fun relaxFileUriExposure() {
 
 /**
  * `content://com.android.externalstorage.documents/tree/<root>/document/<file>` for a file on shared storage, where the tree is
- * the ROM folder from settings (falls back to the console folder). Null for files outside /storage/<volume>/.
+ * the console folder under the ROM folder from settings. Null for files outside /storage/<volume>/.
  */
 private fun storageDocumentUri(context: Context, file: File): Uri? {
     fun split(f: File): Pair<String, String>? {
@@ -146,10 +146,15 @@ private fun storageDocumentUri(context: Context, file: File): Uri? {
         return volume to parts.drop(skip).joinToString("/")
     }
     val (volume, rel) = split(file) ?: return null
-    val rootFile = File(RomSettings.folder(context))
-    val treeRel = split(rootFile)?.takeIf { it.first == volume && rel.startsWith(it.second + "/") }?.second
-        ?: file.parentFile?.let { split(it)?.second }
-        ?: return null
+    // The tree is the console folder (first folder under the ROM folder), which is what Flycast's "Content Location" usually
+    // points at (e.g. primary:Roms/Dreamcast); outside the ROM folder, the file's own folder.
+    val rootRel = split(File(RomSettings.folder(context)))?.takeIf { it.first == volume && rel.startsWith(it.second + "/") }?.second
+    val treeRel = if (rootRel != null) {
+        val below = rel.removePrefix("$rootRel/").split('/')
+        if (below.size >= 2) "$rootRel/${below[0]}" else rootRel
+    } else {
+        file.parentFile?.let { split(it)?.second } ?: return null
+    }
     val authority = "com.android.externalstorage.documents"
     val tree = DocumentsContract.buildTreeDocumentUri(authority, "$volume:$treeRel")
     return DocumentsContract.buildDocumentUriUsingTree(tree, "$volume:$rel")
