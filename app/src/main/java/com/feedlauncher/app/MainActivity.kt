@@ -22,6 +22,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
@@ -179,10 +180,7 @@ class MainActivity : ComponentActivity() {
                 val openYouTubeEpisode = activeYouTubeEpisode?.takeIf { state.youTubeScreenVisible }
                 val isFullAudioPlayerOpen = state.isFullAudioPlayerOpen && state.playbackState.currentEpisode != null
 
-                @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
-                val windowSize = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize
                 SideEffect {
-                    GamepadSelection.viewport = windowSize
                     GamepadSelection.enabled = !(state.isMenuOpen || openArticle != null || openRecipe != null ||
                         isFullAudioPlayerOpen || pendingSaveArticle != null || state.isWeatherOpen)
                 }
@@ -195,7 +193,7 @@ class MainActivity : ComponentActivity() {
                         onDemoClick = { vm.startDemoMode() }
                     )
                 } else {
-                    Box(modifier = Modifier.fillMaxSize()) {
+                    Box(modifier = Modifier.fillMaxSize().onSizeChanged { GamepadSelection.viewport = it }) {
                         BackHandler(
                             enabled = !state.isMenuOpen &&
                                 pendingSaveArticle == null &&
