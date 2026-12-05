@@ -7,6 +7,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Environment
 import android.os.StrictMode
+import android.provider.DocumentsContract
 import android.util.Log
 import androidx.core.content.FileProvider
 import com.feedlauncher.app.R
@@ -79,15 +80,15 @@ internal fun launchRom(context: Context, rom: RomEntry): String? {
             component = ComponentName(pkg, "xyz.aethersx2.android.EmulationActivity")
             putExtra("bootPath", file.absolutePath)
         })
-        // Flycast opens a game through its MainActivity with ACTION_VIEW. Its storage layer rejects foreign content:// URIs
-        // ("Invalid URI: content://<our provider>/..."), so it gets the plain file path (it has all-files access like we do);
-        // the content URI is only a last resort. An activity that starts cannot be retried, hence this order.
+        // Flycast opens a game through its MainActivity with ACTION_VIEW, and reads files only through Android's storage access
+        // (the folder added in its settings): a foreign content:// URI is "Invalid URI", a raw path "Cannot open CDI file".
+        // So it gets the document URI of the system storage provider, as a file manager would hand it over. An activity that
+        // starts cannot be retried, hence this order (plain paths / our own provider are only fallbacks).
         "flycast" -> {
             val contentUri = FileProvider.getUriForFile(context, "${context.packageName}.romprovider", file)
-            listOf(
-                // Flycast uses the URI string as the path verbatim, so file:///… fails ("Cannot stat file:///…"): bare path.
+            listOfNotNull(
+                storageDocumentUri(context, file)?.let { flycastIntent(pkg, it, null, grant = true) },
                 flycastIntent(pkg, Uri.parse(file.absolutePath), null, grant = false),
-                flycastIntent(pkg, Uri.fromFile(file), null, grant = false),
                 flycastIntent(pkg, contentUri, null, grant = true)
             )
         }
@@ -127,6 +128,31 @@ private fun relaxFileUriExposure() {
         StrictMode::class.java.getMethod("disableDeathOnFileUriExposure").invoke(null)
     } catch (_: Throwable) {
     }
+}
+
+/**
+ * `content://com.android.externalstorage.documents/tree/<root>/document/<file>` for a file on shared storage, where the tree is
+ * the ROM folder from settings (falls back to the console folder). Null for files outside /storage/<volume>/.
+ */
+private fun storageDocumentUri(context: Context, file: File): Uri? {
+    fun split(f: File): Pair<String, String>? {
+        val parts = f.absolutePath.split('/').filter { it.isNotEmpty() }
+        val volume = when {
+            parts.size >= 3 && parts[0] == "storage" && parts[1] == "emulated" -> "primary"
+            parts.size >= 2 && parts[0] == "storage" -> parts[1]
+            else -> return null
+        }
+        val skip = if (volume == "primary" && parts[1] == "emulated") 3 else 2
+        return volume to parts.drop(skip).joinToString("/")
+    }
+    val (volume, rel) = split(file) ?: return null
+    val rootFile = File(RomSettings.folder(context))
+    val treeRel = split(rootFile)?.takeIf { it.first == volume && rel.startsWith(it.second + "/") }?.second
+        ?: file.parentFile?.let { split(it)?.second }
+        ?: return null
+    val authority = "com.android.externalstorage.documents"
+    val tree = DocumentsContract.buildTreeDocumentUri(authority, "$volume:$treeRel")
+    return DocumentsContract.buildDocumentUriUsingTree(tree, "$volume:$rel")
 }
 
 private fun flycastIntent(pkg: String, uri: Uri, mime: String?, grant: Boolean): Intent =
