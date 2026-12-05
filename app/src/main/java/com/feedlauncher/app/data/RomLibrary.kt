@@ -140,6 +140,15 @@ object RomSettings {
         prefs(context).edit().putString("folder", path.trim()).apply()
     }
 
+    private fun logoPrefs(context: Context) = context.getSharedPreferences("rom_logos", Context.MODE_PRIVATE)
+
+    /** A logo (URL or image path) the user picked for a ROM file name, or null. */
+    fun logoOverride(context: Context, fileName: String): String? = logoPrefs(context).getString(fileName, null)
+
+    fun setLogoOverride(context: Context, fileName: String, logo: String?) {
+        logoPrefs(context).edit().apply { if (logo.isNullOrBlank()) remove(fileName) else putString(fileName, logo.trim()) }.apply()
+    }
+
     /** SteamGridDB API key (optional): used to look up a game logo when the libretro thumbnails have none. */
     fun steamGridDbKey(context: Context): String = prefs(context).getString("sgdb_key", null).orEmpty()
 

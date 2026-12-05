@@ -146,6 +146,51 @@ private fun steamGridDbLogo(title: String, key: String): String? {
     }
 }
 
+/** Logos from SteamGridDB for [title]: up to [limit] image URLs over the first few matching games. */
+private fun steamGridDbLogos(title: String, key: String, limit: Int = 12): List<String> {
+    val term = title.replace(Regex("\\s*[\\(\\[][^\\)\\]]*[\\)\\]]"), " ").replace(Regex("\\s+"), " ").trim()
+    if (term.isEmpty()) return emptyList()
+    return try {
+        val games = org.json.JSONObject(httpGet("https://www.steamgriddb.com/api/v2/search/autocomplete/${enc(term)}", key) ?: return emptyList())
+            .optJSONArray("data") ?: return emptyList()
+        val out = LinkedHashSet<String>()
+        for (i in 0 until minOf(games.length(), 3)) {
+            val id = games.getJSONObject(i).optInt("id", 0).takeIf { it != 0 } ?: continue
+            val logos = org.json.JSONObject(
+                httpGet("https://www.steamgriddb.com/api/v2/logos/game/$id?types=static&mimes=image/png", key) ?: continue
+            ).optJSONArray("data") ?: continue
+            for (j in 0 until logos.length()) {
+                logos.getJSONObject(j).optString("url").takeIf { it.startsWith("http") }?.let { out.add(it) }
+                if (out.size >= limit) return out.toList()
+            }
+        }
+        out.toList()
+    } catch (_: Exception) {
+        emptyList()
+    }
+}
+
+/** A logo the user can pick: [source] says which repository it comes from. */
+class LogoOption(val url: String, val source: String)
+
+/** Every logo the available repositories offer for [rom]: libretro thumbnails, then SteamGridDB (with a key). */
+suspend fun findLogoOptions(context: Context, rom: RomEntry): List<LogoOption> = withContext(Dispatchers.IO) {
+    val console = RomConsoles.byId[rom.consoleId] ?: return@withContext emptyList()
+    val out = ArrayList<LogoOption>()
+    val index = loadIndex(context, console)
+    val candidates = if (index != null) candidateOfficialNames(rom.fileName, index, 10) else listOf(rom.fileName)
+    for (folder in listOf("Named_Logos", "Named_Titles")) {
+        for (c in candidates) {
+            val real = probeCover(console, c, folder) ?: continue
+            val url = thumbUrl(console, real, folder)
+            if (out.none { it.url == url }) out.add(LogoOption(url, if (folder == "Named_Logos") "libretro logo" else "libretro title"))
+        }
+    }
+    val key = RomSettings.steamGridDbKey(context)
+    if (key.isNotEmpty()) steamGridDbLogos(rom.displayName, key).forEach { out.add(LogoOption(it, "SteamGridDB")) }
+    out
+}
+
 /** Artwork of a ROM: the box art, and the game's logo (transparent image) when the repository has one. */
 class RomArt(val cover: String, val logo: String?)
 
@@ -188,7 +233,8 @@ suspend fun resolveRomCovers(context: Context, roms: List<RomEntry>): Map<String
                             }
                         }
                         if (entry != null) {
-                            var logoUrl = entry.second.takeIf { it != "-" }?.let { thumbUrl(console, it, "Named_Logos") }
+                            var logoUrl = RomSettings.logoOverride(context, rom.fileName)
+                                ?: entry.second.takeIf { it != "-" }?.let { thumbUrl(console, it, "Named_Logos") }
                             if (logoUrl == null && sgdbKey.isNotEmpty()) {
                                 var found = sgdbKnown[rom.fileName]
                                 if (found == null) {

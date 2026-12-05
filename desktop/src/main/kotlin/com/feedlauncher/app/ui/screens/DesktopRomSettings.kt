@@ -28,3 +28,21 @@ internal fun rememberFolderPicker(onPicked: (String) -> Unit): () -> Unit {
 /** Desktop: ROM folders are plain folders, nothing to grant. */
 @Composable
 internal fun RomStorageAccessRow() {}
+
+/** Desktop: opens a file chooser for an image and reports the chosen file path. */
+@Composable
+internal fun rememberImagePicker(onPicked: (String) -> Unit): () -> Unit {
+    val callback = rememberUpdatedState(onPicked)
+    return remember {
+        {
+            SwingUtilities.invokeLater {
+                val chooser = JFileChooser(File(System.getProperty("user.home"))).apply {
+                    fileFilter = javax.swing.filechooser.FileNameExtensionFilter("Images", "png", "jpg", "jpeg", "webp", "gif")
+                }
+                if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) {
+                    callback.value(chooser.selectedFile.absolutePath)
+                }
+            }
+        }
+    }
+}

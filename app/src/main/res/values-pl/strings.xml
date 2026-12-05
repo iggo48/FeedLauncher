@@ -521,6 +521,15 @@
     <string name="roms_folder_hint">Wrzuć ROM-y każdej konsoli do podfolderu o jej nazwie (snes, gba, ps2, switch...) - zakładka Gry pogrupuje je wtedy według konsol. Pliki poza takimi folderami są rozpoznawane po rozszerzeniu, jeśli jest jednoznaczne.</string>
     <string name="roms_sgdb_title">Klucz API SteamGridDB (opcjonalnie)</string>
     <string name="roms_sgdb_hint">Służy do szukania logo gry, gdy w miniaturach libretro go brak. Darmowy klucz weźmiesz na steamgriddb.com (Profil - Preferences - API); wklej go tutaj i odśwież zakładkę Gry.</string>
+    <string name="roms_logo_title">Logo: %1$s</string>
+    <string name="roms_logo_searching">Szukam w repozytoriach...</string>
+    <string name="roms_logo_none">Nie znaleziono logo w repozytoriach. Wklej adres obrazka albo wybierz plik poniżej.</string>
+    <string name="roms_logo_none_no_key">Brak logo w miniaturach libretro. Dodaj klucz SteamGridDB w Ustawienia -> ROM-y, żeby szukać też tam, albo wklej adres obrazka / wybierz plik poniżej.</string>
+    <string name="roms_logo_manual">Adres obrazka lub ścieżka pliku</string>
+    <string name="roms_logo_use">Użyj</string>
+    <string name="roms_logo_file">Wybierz plik obrazu...</string>
+    <string name="roms_logo_close">Zamknij</string>
+    <string name="roms_logo_reset">Resetuj</string>
     <string name="roms_browse">Wybierz</string>
     <string name="roms_permission_desc">Odczyt folderu z ROM-ami wymaga dostępu do wszystkich plików. Nadaj go na następnym ekranie i wróć do aplikacji.</string>
     <string name="roms_permission_button">Nadaj dostęp do plików</string>

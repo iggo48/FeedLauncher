@@ -41,6 +41,24 @@ internal fun rememberFolderPicker(onPicked: (String) -> Unit): () -> Unit {
     return { launcher.launch(null) }
 }
 
+/** Android: opens the system image picker; the chosen image is copied into the app's files and reported as a path. */
+@Composable
+internal fun rememberImagePicker(onPicked: (String) -> Unit): () -> Unit {
+    val context = LocalContext.current
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            try {
+                val dir = java.io.File(context.filesDir, "rom_logos").apply { mkdirs() }
+                val target = java.io.File(dir, "logo_${System.currentTimeMillis()}.img")
+                context.contentResolver.openInputStream(uri)?.use { input -> target.outputStream().use { input.copyTo(it) } }
+                if (target.length() > 0) onPicked(target.absolutePath)
+            } catch (_: Exception) {
+            }
+        }
+    }
+    return { launcher.launch("image/*") }
+}
+
 private fun treeUriToPath(uri: Uri): String? {
     val docId = try { DocumentsContract.getTreeDocumentId(uri) } catch (_: Exception) { return null }
     val parts = docId.split(":", limit = 2)

@@ -3,6 +3,7 @@ package com.feedlauncher.app.ui.screens
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -85,7 +86,9 @@ fun GamesScreen(
         ?: if (games.isEmpty() && consoles.isNotEmpty()) consoles.first().id else ""
     val context = LocalContext.current
     // Cover art: matched against the console's official game list, so it appears a moment after the tiles
-    val covers by produceState(emptyMap<String, RomArt>(), roms, filter) {
+    var coversVersion by remember { mutableStateOf(0) }
+    var logoRom by remember { mutableStateOf<RomEntry?>(null) }
+    val covers by produceState(emptyMap<String, RomArt>(), roms, filter, coversVersion) {
         value = if (filter.isEmpty()) emptyMap()
         else resolveRomCovers(context, roms.filter { it.consoleId == filter })
     }
@@ -104,6 +107,12 @@ fun GamesScreen(
     val launch: (GameEntry) -> Unit = { entry ->
         if (filter.isEmpty()) onLaunchGame(entry)
         else roms.firstOrNull { it.path == entry.launchTarget }?.let(onLaunchRom)
+    }
+    val editLogo: ((GameEntry) -> Unit)? = if (filter.isEmpty()) null else { entry ->
+        logoRom = roms.firstOrNull { it.path == entry.launchTarget }
+    }
+    logoRom?.let { rom ->
+        RomLogoDialog(rom = rom, onDismiss = { logoRom = null }, onChanged = { coversVersion++ })
     }
 
     Column(
@@ -207,7 +216,11 @@ fun GamesScreen(
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     items(shownGames.size, key = { shownGames[it].id }) { index ->
-                        GameTile(game = shownGames[index], onClick = { launch(shownGames[index]) })
+                        GameTile(
+                            game = shownGames[index],
+                            onClick = { launch(shownGames[index]) },
+                            onLongClick = editLogo?.let { edit -> { edit(shownGames[index]) } }
+                        )
                     }
                 }
             }
@@ -215,8 +228,9 @@ fun GamesScreen(
     }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun GameTile(game: GameEntry, onClick: () -> Unit) {
+private fun GameTile(game: GameEntry, onClick: () -> Unit, onLongClick: (() -> Unit)? = null) {
     // Covers stay plain; hovering (mouse), pressing or selecting a tile with the pad blurs the cover and shows the logo
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
@@ -235,7 +249,7 @@ private fun GameTile(game: GameEntry, onClick: () -> Unit) {
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .gamepadItem(key = "game_" + game.id, a = GamepadAction(R.string.pad_launch, onClick))
-            .clickable(interactionSource = interaction, indication = LocalIndication.current, onClick = onClick)
+            .combinedClickable(interactionSource = interaction, indication = LocalIndication.current, onClick = onClick, onLongClick = onLongClick)
             .padding(4.dp)
     ) {
         Box(
