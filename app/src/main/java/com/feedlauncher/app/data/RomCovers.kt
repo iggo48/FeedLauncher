@@ -118,8 +118,13 @@ private fun thumbUrl(console: RomConsole, officialName: String, folder: String =
     return "$THUMB_BASE/${enc(repo)}/master/$folder/${enc(safe)}.png"
 }
 
-/** Artwork of a ROM: its box art, and the game's logo (transparent image) when the repository has one. */
-class RomArt(val cover: String, val logo: String?)
+/**
+ * Artwork of a ROM: the box art, the game's logo (transparent image) and an in-game screenshot, when the repository has
+ * them. Box art has the title printed on it, so [image] prefers the screenshot (art without any logo).
+ */
+class RomArt(val cover: String, val logo: String?, val snap: String?) {
+    val image: String get() = snap ?: cover
+}
 
 /** Artwork for [roms] (path -> art); ROMs without a cover are left out. Does network and disk work. */
 suspend fun resolveRomCovers(context: Context, roms: List<RomEntry>): Map<String, RomArt> =
@@ -130,11 +135,11 @@ suspend fun resolveRomCovers(context: Context, roms: List<RomEntry>): Map<String
             val console = RomConsoles.byId[consoleId] ?: continue
             val index = loadIndex(context, console)
             // names found earlier (file name -> cover name, logo name or "-"), so the network is asked once per ROM
-            val cache = File(dir, "art_${console.id}.txt")
-            val known = HashMap<String, Pair<String, String>>()
+            val cache = File(dir, "art2_${console.id}.txt")
+            val known = HashMap<String, Triple<String, String, String>>()
             if (cache.isFile) cache.readLines().forEach { line ->
                 val p = line.split('\t')
-                if (p.size == 3) known[p[0]] = p[1] to p[2]
+                if (p.size == 4) known[p[0]] = Triple(p[1], p[2], p[3])
             }
             group.chunked(8).forEach { chunk ->
                 chunk.map { rom ->
@@ -145,16 +150,18 @@ suspend fun resolveRomCovers(context: Context, roms: List<RomEntry>): Map<String
                             val cover = candidates.firstNotNullOfOrNull { probeCover(console, it) }
                             if (cover != null) {
                                 val logo = candidates.firstNotNullOfOrNull { probeCover(console, it, "Named_Logos") }
-                                entry = cover to (logo ?: "-")
+                                val snap = candidates.firstNotNullOfOrNull { probeCover(console, it, "Named_Snaps") }
+                                entry = Triple(cover, logo ?: "-", snap ?: "-")
                                 synchronized(cache) {
-                                    try { cache.appendText("${rom.fileName}\t$cover\t${logo ?: "-"}\n") } catch (_: Exception) {}
+                                    try { cache.appendText("${rom.fileName}\t$cover\t${logo ?: "-"}\t${snap ?: "-"}\n") } catch (_: Exception) {}
                                 }
                             }
                         }
                         if (entry != null) {
                             result[rom.path] = RomArt(
                                 thumbUrl(console, entry.first),
-                                entry.second.takeIf { it != "-" }?.let { thumbUrl(console, it, "Named_Logos") }
+                                entry.second.takeIf { it != "-" }?.let { thumbUrl(console, it, "Named_Logos") },
+                                entry.third.takeIf { it != "-" }?.let { thumbUrl(console, it, "Named_Snaps") }
                             )
                         }
                     }
