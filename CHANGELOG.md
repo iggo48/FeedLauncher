@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.14.0
+- **Gamepad support on Android** (Bluetooth / USB pads, Android TV remotes with a pad layout): the same controls as on the desktop. The D-pad selects the main item of a screen (article, episode, pin, board, recipe, game) with a highlight ring, **A** opens it, **X / Y** run its extra actions, **B** goes back, **LB / RB** switch tabs, the **right stick** scrolls, the **left stick** moves between buttons and controls, **Start** opens settings, **Select** goes Home and **R3** shows the full legend. The on-screen controls strip appears while you use the pad; touching the screen hides the selection ring again. The legend is also in Settings -> Layout.
+- Internal: the pad logic (selection, scrolling, button mapping) now lives in shared code used by both the Android app and the desktop app; only reading the device differs.
+
 ## 1.13.1
 - Fix (Android): with the tab bar at the top it ran into the front camera / notch. Screens now keep their top content below the camera cut-out (plus a small margin) - the status bar is hidden in this app, so the old status-bar padding was zero. Applies to the tab bar and the top bars of Settings, the reader, recipes, the podcast player, the weather screen and the app drawer.
 

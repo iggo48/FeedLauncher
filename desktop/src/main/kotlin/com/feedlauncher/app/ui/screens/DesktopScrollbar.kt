@@ -24,11 +24,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.input.key.Key
-import com.feedlauncher.desktop.platform.KeyScroll
 import kotlinx.coroutines.launch
 import kotlin.math.ceil
-
-internal val LocalPageActive = compositionLocalOf { true }
 
 /** Draws the scrollbar and makes this scrollable the target of Up/Down/PageUp/PageDown while it is on top. */
 @Composable
@@ -51,19 +48,7 @@ private fun ScrollbarWithKeyboard(
             hoverColor = color.copy(alpha = 0.7f)
         )
     )
-    val active = LocalPageActive.current
-    val scope = rememberCoroutineScope()
-    val viewport by rememberUpdatedState(viewportPx)
-    DisposableEffect(scrollable, active) {
-        if (!active) return@DisposableEffect onDispose { }
-        val entry = KeyScroll.Entry(
-            scrollBy = { dy -> scope.launch { scrollable.animateScrollBy(dy) } },
-            viewportHeight = { viewport() },
-            scrollNow = { dy -> scope.launch { scrollable.scrollBy(dy) } }
-        )
-        KeyScroll.register(entry)
-        onDispose { KeyScroll.unregister(entry) }
-    }
+    RegisterKeyScroll(scrollable, viewportPx)
 }
 
 @Composable

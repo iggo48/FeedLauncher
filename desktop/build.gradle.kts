@@ -8,7 +8,7 @@ plugins {
 }
 
 group = "com.feedlauncher"
-version = "1.13.1"
+version = "1.14.0"
 
 java {
     sourceCompatibility = JavaVersion.VERSION_17
@@ -29,11 +29,11 @@ val sharedExcludes = listOf(
     "**/util/PodcastAudioPlayer.kt",
     "**/util/IcoDecoder.kt",
     "**/screens/AppDrawer.kt",
+    "**/gamepad/AndroidGamepad.kt",
     "**/data/GameLibrary.kt",
     "**/screens/PlatformScrollbar.kt",
     "**/screens/PlatformVideo.kt",
     "**/screens/PlatformWindow.kt",
-    "**/screens/PlatformGamepad.kt",
     "**/screens/PodcastsWebPlayers.kt"
 )
 sourceSets.main {

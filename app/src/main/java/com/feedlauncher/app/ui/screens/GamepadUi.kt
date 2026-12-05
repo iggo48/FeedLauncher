@@ -49,8 +49,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.feedlauncher.app.R
-import com.feedlauncher.desktop.platform.GamepadSelection
-import com.feedlauncher.desktop.platform.PadItem
+import com.feedlauncher.app.ui.gamepad.GamepadSelection
+import com.feedlauncher.app.ui.gamepad.PadItem
 import kotlinx.coroutines.delay
 
 internal const val GamepadSupported = true
@@ -155,7 +155,7 @@ private val LegendRows = listOf(
     LegendRow(R.string.pad_key_select, R.string.pad_desc_select),
     LegendRow(R.string.pad_key_l3, R.string.pad_desc_l3),
     LegendRow(R.string.pad_key_r3, R.string.pad_desc_r3)
-)
+).filter { FullscreenSupported || it.key != R.string.pad_key_l3 }
 
 @Composable
 private fun LegendTable() {

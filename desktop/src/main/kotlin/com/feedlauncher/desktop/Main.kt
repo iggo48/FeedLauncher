@@ -16,7 +16,7 @@ import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import com.feedlauncher.app.FeedLauncherApplication
 import com.feedlauncher.desktop.platform.BackDispatcher
-import com.feedlauncher.desktop.platform.KeyScroll
+import com.feedlauncher.app.ui.gamepad.KeyScroll
 
 /**
  * On Wayland the window runs through XWayland, where Skia's OpenGL renderer can leave stale pixels: translucent

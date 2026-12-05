@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -46,7 +47,13 @@ import com.feedlauncher.app.ui.screens.RecipeDetailScreen
 import com.feedlauncher.app.ui.screens.FullPodcastPlayerScreen
 import com.feedlauncher.app.ui.screens.SaveToBoardSheet
 import com.feedlauncher.app.ui.screens.YouTubeEpisodePlayerScreen
+import com.feedlauncher.app.ui.gamepad.AndroidGamepad
+import com.feedlauncher.app.ui.gamepad.GamepadActions
+import com.feedlauncher.app.ui.gamepad.GamepadSelection
+import com.feedlauncher.app.ui.screens.GamepadOverlay
 import com.feedlauncher.app.ui.theme.FeedLauncherTheme
+import android.view.KeyEvent
+import android.view.MotionEvent
 
 class MainActivity : ComponentActivity() {
 
@@ -61,6 +68,23 @@ class MainActivity : ComponentActivity() {
                 WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             controller.hide(WindowInsetsCompat.Type.systemBars())
         } catch (_: Exception) {}
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean =
+        AndroidGamepad.onKeyEvent(event) || super.dispatchKeyEvent(event)
+
+    override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean =
+        AndroidGamepad.onMotionEvent(event) || super.dispatchGenericMotionEvent(event)
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        // Touching the screen hides the pad's selection ring again
+        if (event.action == MotionEvent.ACTION_DOWN) GamepadSelection.itemsMode = false
+        return super.dispatchTouchEvent(event)
+    }
+
+    override fun onDestroy() {
+        AndroidGamepad.uninstall(this)
+        super.onDestroy()
     }
 
     override fun onResume() {
@@ -79,6 +103,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         hideSystemNavigationBar()
+        AndroidGamepad.install(this)
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val granted = ContextCompat.checkSelfPermission(
@@ -134,6 +159,18 @@ class MainActivity : ComponentActivity() {
                 hideSystemNavigationBar()
             }
 
+            // Gamepad actions (see ui/gamepad/GamepadController.kt)
+            SideEffect {
+                GamepadActions.switchTab = { delta ->
+                    val tabs = vm.uiState.value.visibleTabs
+                    val index = tabs.indexOf(vm.uiState.value.currentTab).coerceAtLeast(0)
+                    vm.selectTab(tabs[(index + delta + tabs.size) % tabs.size])
+                }
+                GamepadActions.goHome = { vm.selectTab(MainTab.HOME) }
+                GamepadActions.openSettings = { vm.openMenu() }
+                GamepadActions.back = { onBackPressedDispatcher.onBackPressed() }
+            }
+
             FeedLauncherTheme(themeMode = state.themeMode) {
                 val openArticle = state.openArticle
                 val openRecipe = state.openRecipe
@@ -141,6 +178,14 @@ class MainActivity : ComponentActivity() {
                 val activeYouTubeEpisode = state.openYouTubeEpisode
                 val openYouTubeEpisode = activeYouTubeEpisode?.takeIf { state.youTubeScreenVisible }
                 val isFullAudioPlayerOpen = state.isFullAudioPlayerOpen && state.playbackState.currentEpisode != null
+
+                @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+                val windowSize = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize
+                SideEffect {
+                    GamepadSelection.viewport = windowSize
+                    GamepadSelection.enabled = !(state.isMenuOpen || openArticle != null || openRecipe != null ||
+                        isFullAudioPlayerOpen || pendingSaveArticle != null || state.isWeatherOpen)
+                }
 
                 if (!state.isLoggedIn) {
                     LoginScreen(
@@ -395,6 +440,8 @@ class MainActivity : ComponentActivity() {
                                 onOpenOriginal = { openInBrowser(openArticle.link) }
                             )
                         }
+
+                        GamepadOverlay()
                     }
                 }
             }

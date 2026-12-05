@@ -81,16 +81,16 @@ class PadLayout(
         const val ABS_HAT0X = 0x10
         const val ABS_HAT0Y = 0x11
 
-        const val BTN_A = 0
-        const val BTN_B = 1
-        const val BTN_X = 2
-        const val BTN_Y = 3
-        const val BTN_LB = 4
-        const val BTN_RB = 5
-        const val BTN_SELECT = 6
-        const val BTN_START = 7
-        const val BTN_L3 = 9
-        const val BTN_R3 = 10
+        const val BTN_A = com.feedlauncher.app.ui.gamepad.PadButton.A
+        const val BTN_B = com.feedlauncher.app.ui.gamepad.PadButton.B
+        const val BTN_X = com.feedlauncher.app.ui.gamepad.PadButton.X
+        const val BTN_Y = com.feedlauncher.app.ui.gamepad.PadButton.Y
+        const val BTN_LB = com.feedlauncher.app.ui.gamepad.PadButton.LB
+        const val BTN_RB = com.feedlauncher.app.ui.gamepad.PadButton.RB
+        const val BTN_SELECT = com.feedlauncher.app.ui.gamepad.PadButton.SELECT
+        const val BTN_START = com.feedlauncher.app.ui.gamepad.PadButton.START
+        const val BTN_L3 = com.feedlauncher.app.ui.gamepad.PadButton.L3
+        const val BTN_R3 = com.feedlauncher.app.ui.gamepad.PadButton.R3
         const val DPAD_UP = 101
         const val DPAD_DOWN = 102
         const val DPAD_LEFT = 103

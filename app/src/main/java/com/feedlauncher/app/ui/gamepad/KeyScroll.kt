@@ -1,4 +1,4 @@
-package com.feedlauncher.desktop.platform
+package com.feedlauncher.app.ui.gamepad
 
 import androidx.compose.ui.input.key.Key
 import java.util.concurrent.CopyOnWriteArrayList

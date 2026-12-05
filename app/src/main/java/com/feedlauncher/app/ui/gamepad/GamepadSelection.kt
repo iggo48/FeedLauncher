@@ -1,4 +1,4 @@
-package com.feedlauncher.desktop.platform
+package com.feedlauncher.app.ui.gamepad
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf

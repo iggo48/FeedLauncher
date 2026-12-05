@@ -6,8 +6,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import com.feedlauncher.app.ui.screens.DesktopVideo
 import androidx.compose.ui.focus.focusProperties
-import com.feedlauncher.desktop.platform.GamepadActions
-import com.feedlauncher.desktop.platform.GamepadSelection
+import com.feedlauncher.app.ui.gamepad.GamepadActions
+import com.feedlauncher.app.ui.gamepad.GamepadSelection
 import com.feedlauncher.app.ui.screens.GamepadOverlay
 import com.feedlauncher.desktop.platform.BackDispatcher
 import com.feedlauncher.app.ui.screens.DesktopWindowState
