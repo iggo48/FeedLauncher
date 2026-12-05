@@ -94,7 +94,7 @@ fun GamesScreen(
             GameEntry(
                 id = rom.path,
                 name = rom.displayName,
-                iconSource = covers[rom.path]?.image,
+                iconSource = covers[rom.path]?.cover,
                 logoSource = covers[rom.path]?.logo,
                 badge = RomConsoles.byId[rom.consoleId]?.short,
                 launchTarget = rom.path

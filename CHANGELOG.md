@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.16.3
+- ROM tiles go back to the box art (not the in-game screenshot), fitted to the square tile as before; the blur + centred logo on hover / press / pad selection stays.
+
 ## 1.16.2
 - ROM tiles now show an **in-game screenshot** instead of the box art (the box art has the title printed on it, and the square crop cut it in half). Games without a screenshot in the repository fall back to the box art. The logo + blur on hover / press / pad selection stays.
 
