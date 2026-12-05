@@ -41,7 +41,11 @@ object GamepadInput {
         }
         GamepadController.pressConfirm = { pressKey(KeyEvent.VK_ENTER) }
         GamepadController.start()
-        thread(name = "gamepad-reader", isDaemon = true) { readLoop() }
+        if (Os.isWindows) {
+            thread(name = "gamepad-xinput", isDaemon = true) { WindowsGamepad.run(debug) }
+        } else {
+            thread(name = "gamepad-reader", isDaemon = true) { readLoop() }
+        }
     }
 
     private fun devicePaths(): List<File> {

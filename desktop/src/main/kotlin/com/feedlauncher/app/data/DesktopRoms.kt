@@ -2,6 +2,7 @@ package com.feedlauncher.app.data
 
 import android.content.Context
 import com.feedlauncher.app.R
+import com.feedlauncher.desktop.platform.Os
 import java.io.File
 import java.util.concurrent.TimeUnit
 
@@ -17,7 +18,7 @@ internal fun defaultRomFolder(): String = File(System.getProperty("user.home"), 
 /** One way to start an emulator; [flatpakApp] is set for Flatpak commands, which are only tried if that app is installed. */
 private class Launch(val args: List<String>, val flatpakApp: String? = null)
 
-private fun flatpakInstalled(app: String): Boolean = try {
+private fun flatpakInstalled(app: String): Boolean = !Os.isWindows && try {
     val p = ProcessBuilder("flatpak", "info", app).redirectErrorStream(true)
         .redirectOutput(ProcessBuilder.Redirect.DISCARD).start()
     p.waitFor(5, TimeUnit.SECONDS) && p.exitValue() == 0
@@ -25,16 +26,28 @@ private fun flatpakInstalled(app: String): Boolean = try {
     false
 }
 
-private fun onPath(exe: String): Boolean =
-    System.getenv("PATH").orEmpty().split(File.pathSeparator).any { File(it, exe).canExecute() }
+private fun nativeInstalled(exe: String): Boolean =
+    File(exe).isFile || Os.findExecutable(listOf(exe)) != null
 
 internal fun isEmulatorInstalled(context: Context, emulatorId: String): Boolean =
     emulatorId == CUSTOM || commandsFor(emulatorId, "", null).any {
-        if (it.flatpakApp != null) flatpakInstalled(it.flatpakApp) else onPath(it.args.first())
+        if (it.flatpakApp != null) flatpakInstalled(it.flatpakApp) else nativeInstalled(it.args.first())
     }
+
+/** RetroArch's folder on Windows (portable install next to its exe, or the Program Files / AppData default). */
+private fun retroArchDirs(): List<File> {
+    val exe = Os.findExecutable(listOf("retroarch"), listOf("RetroArch-Win64", "RetroArch", "RetroArch-Win32"))
+    return listOfNotNull(
+        exe?.parentFile,
+        System.getenv("APPDATA")?.let { File(it, "RetroArch") }
+    )
+}
 
 private fun libretroCoreFile(core: String): File? {
     val home = System.getProperty("user.home")
+    if (Os.isWindows) {
+        return retroArchDirs().map { File(it, "cores/${core}_libretro.dll") }.firstOrNull { it.isFile }
+    }
     val dirs = listOf(
         "$home/.config/retroarch/cores",
         "$home/.var/app/org.libretro.RetroArch/config/retroarch/cores",
@@ -44,51 +57,38 @@ private fun libretroCoreFile(core: String): File? {
     return dirs.map { File(it, "${core}_libretro.so") }.firstOrNull { it.isFile }
 }
 
+/** Native launch commands: every name is tried (PATH first, then the Windows install folders in [dirs]). */
+private fun nat(names: List<String>, dirs: List<String>, vararg args: String): List<Launch> =
+    names.map { name ->
+        val exe = Os.findExecutable(listOf(name), dirs)?.path ?: name
+        Launch(listOf(exe) + args)
+    }
+
+private fun flat(app: String, vararg args: String): List<Launch> =
+    if (Os.isWindows) emptyList() else listOf(Launch(listOf("flatpak", "run", app) + args, app))
+
 private fun commandsFor(emulatorId: String, rom: String, core: String?): List<Launch> = when (emulatorId) {
     "retroarch" -> {
         val so = core?.let { libretroCoreFile(it) }?.path ?: "${core}_libretro"
-        listOf(
-            Launch(listOf("retroarch", "-L", so, rom)),
-            Launch(listOf("flatpak", "run", "org.libretro.RetroArch", "-L", so, rom), "org.libretro.RetroArch")
-        )
+        nat(listOf("retroarch"), listOf("RetroArch-Win64", "RetroArch", "RetroArch-Win32"), "-L", so, rom) +
+            flat("org.libretro.RetroArch", "-L", so, rom)
     }
-    "dolphin" -> listOf(
-        Launch(listOf("dolphin-emu", "-b", "-e", rom)),
-        Launch(listOf("flatpak", "run", "org.DolphinEmu.dolphin-emu", "-b", "-e", rom), "org.DolphinEmu.dolphin-emu")
-    )
-    "pcsx2" -> listOf(
-        Launch(listOf("pcsx2-qt", "-batch", "--", rom)),
-        Launch(listOf("pcsx2", "-batch", "--", rom)),
-        Launch(listOf("flatpak", "run", "net.pcsx2.PCSX2", "-batch", "--", rom), "net.pcsx2.PCSX2")
-    )
-    "azahar" -> listOf(
-        Launch(listOf("azahar", rom)),
-        Launch(listOf("lime3ds", rom)),
-        Launch(listOf("flatpak", "run", "org.azahar_emu.azahar", rom), "org.azahar_emu.azahar")
-    )
-    "eden" -> listOf(
-        Launch(listOf("eden", "-g", rom)),
-        Launch(listOf("yuzu", "-g", rom)),
-        Launch(listOf("Ryujinx", rom)),
-        Launch(listOf("flatpak", "run", "dev.eden_emu.eden", "-g", rom), "dev.eden_emu.eden")
-    )
-    "ppsspp" -> listOf(
-        Launch(listOf("PPSSPPSDL", rom)),
-        Launch(listOf("ppsspp", rom)),
-        Launch(listOf("flatpak", "run", "org.ppsspp.PPSSPP", rom), "org.ppsspp.PPSSPP")
-    )
-    "duckstation" -> listOf(
-        Launch(listOf("duckstation-qt", "-batch", "--", rom)),
-        Launch(listOf("flatpak", "run", "org.duckstation.DuckStation", "-batch", "--", rom), "org.duckstation.DuckStation")
-    )
-    "flycast" -> listOf(
-        Launch(listOf("flycast", rom)),
-        Launch(listOf("flatpak", "run", "org.flycast.Flycast", rom), "org.flycast.Flycast")
-    )
-    "melonds" -> listOf(
-        Launch(listOf("melonDS", rom)),
-        Launch(listOf("flatpak", "run", "net.kuribo64.melonDS", rom), "net.kuribo64.melonDS")
-    )
+    "dolphin" -> nat(listOf("dolphin-emu", "Dolphin"), listOf("Dolphin-x64", "Dolphin", "Dolphin Emulator"), "-b", "-e", rom) +
+        flat("org.DolphinEmu.dolphin-emu", "-b", "-e", rom)
+    "pcsx2" -> nat(listOf("pcsx2-qt", "pcsx2"), listOf("PCSX2", "PCSX2 Nightly", "PCSX2-Qt"), "-batch", "--", rom) +
+        flat("net.pcsx2.PCSX2", "-batch", "--", rom)
+    "azahar" -> nat(listOf("azahar", "lime3ds"), listOf("Azahar", "Lime3DS"), rom) +
+        flat("org.azahar_emu.azahar", rom)
+    "eden" -> nat(listOf("eden", "yuzu", "Ryujinx"), listOf("Eden", "yuzu", "Ryujinx"), "-g", rom) +
+        flat("dev.eden_emu.eden", "-g", rom)
+    "ppsspp" -> nat(listOf("PPSSPPSDL", "ppsspp", "PPSSPPWindows64", "PPSSPPWindows"), listOf("PPSSPP"), rom) +
+        flat("org.ppsspp.PPSSPP", rom)
+    "duckstation" -> nat(
+        listOf("duckstation-qt", "duckstation-qt-x64-ReleaseLTCG", "duckstation-nogui-x64-ReleaseLTCG"),
+        listOf("DuckStation"), "-batch", "--", rom
+    ) + flat("org.duckstation.DuckStation", "-batch", "--", rom)
+    "flycast" -> nat(listOf("flycast"), listOf("Flycast"), rom) + flat("org.flycast.Flycast", rom)
+    "melonds" -> nat(listOf("melonDS"), listOf("melonDS"), rom) + flat("net.kuribo64.melonDS", rom)
     else -> emptyList()
 }
 

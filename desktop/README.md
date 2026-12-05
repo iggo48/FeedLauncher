@@ -43,6 +43,16 @@ On Arch you can build a package from `packaging/arch/PKGBUILD` (`makepkg -si`).
 - `F11` toggles fullscreen (also in Settings -> Layout).
 - `Up` / `Down` / `Page Up` / `Page Down` scroll the visible list; `Tab` / `Shift+Tab` and `Enter` navigate and activate.
 
+## Windows
+
+The same app runs on Windows 10 / 11 (64-bit). CI builds it on every push: **FeedLauncher-Desktop-Windows-portable** (zip, unpack and run `feedlauncher.exe`; the Java runtime is bundled) and **FeedLauncher-Desktop-Windows-installer** (MSI). Data lives in `%APPDATA%\FeedLauncher`, the cache in `%LOCALAPPDATA%\FeedLauncher\Cache`.
+
+- **Gamepad**: XInput pads (Xbox 360 / One / Series, or any pad presented as one through Steam Input / DS4Windows). Same controls as on Linux (table below).
+- **Games**: Steam games are found through the registry / `Program Files (x86)\Steam` and started through the `steam://` protocol.
+- **ROMs**: default folder `%USERPROFILE%\ROMs`. RetroArch is looked up on the PATH and in `Program Files\RetroArch-Win64`; cores are read from its `cores` folder (`<core>_libretro.dll`). Dolphin, PCSX2, Azahar, Eden / Yuzu, PPSSPP, DuckStation, Flycast and melonDS are looked up on the PATH and in their usual `Program Files` / `%LOCALAPPDATA%\Programs` folders; for anything else use the "Custom command" emulator in Settings.
+- **Podcasts / YouTube** need [mpv](https://mpv.io) (and yt-dlp for YouTube) on the PATH: `winget install mpv yt-dlp`.
+- Known gaps: DualShock / DualSense pads need DS4Windows or Steam Input (no XInput otherwise).
+
 ## Rendering
 
 On Wayland sessions the app uses Skia's software renderer (the GPU renderer glitches through XWayland: dark hover overlays and white bars on buttons). Set `FEEDLAUNCHER_RENDER_API=OPENGL` to force the GPU renderer, or `SKIKO_RENDER_API=...` for any other Skiko API.

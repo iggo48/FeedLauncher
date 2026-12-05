@@ -1,0 +1,62 @@
+name: Build FeedLauncher Desktop (Windows)
+
+on:
+  push:
+    branches: [ main, master, 'claude/**' ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build Windows desktop app
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build jar and app folder
+        working-directory: desktop
+        run: gradle packageUberJarForCurrentOS createDistributable --no-daemon
+
+      - name: Build MSI installer
+        working-directory: desktop
+        continue-on-error: true
+        run: gradle packageMsi --no-daemon
+
+      - name: Zip app folder
+        working-directory: desktop
+        shell: pwsh
+        run: Compress-Archive -Path build/compose/binaries/main/app/feedlauncher -DestinationPath feedlauncher-windows-x64.zip
+
+      - name: Upload portable app (zip with bundled runtime)
+        uses: actions/upload-artifact@v4
+        with:
+          name: FeedLauncher-Desktop-Windows-portable
+          path: desktop/feedlauncher-windows-x64.zip
+          retention-days: 30
+
+      - name: Upload MSI installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: FeedLauncher-Desktop-Windows-installer
+          path: desktop/build/compose/binaries/main/msi/*.msi
+          retention-days: 30
+          if-no-files-found: warn
+
+      - name: Upload jar
+        uses: actions/upload-artifact@v4
+        with:
+          name: FeedLauncher-Desktop-Windows-jar
+          path: desktop/build/compose/jars/*.jar
+          retention-days: 30

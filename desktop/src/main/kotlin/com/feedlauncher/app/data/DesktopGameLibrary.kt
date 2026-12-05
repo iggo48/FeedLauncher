@@ -2,6 +2,7 @@ package com.feedlauncher.app.data
 
 import android.content.Context
 import com.feedlauncher.app.R
+import com.feedlauncher.desktop.platform.Os
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -16,9 +17,19 @@ internal val GamesEmptyHintRes = R.string.games_empty_desktop
 private val HIDDEN_STEAM_APP_IDS = setOf("228980") // Steamworks Common Redistributables
 private val HIDDEN_NAME_PREFIXES = listOf("Proton", "Steam Linux Runtime", "Steamworks Common", "SteamVR")
 
-/** Possible Steam installation roots (native, legacy symlink and Flatpak). */
+/** Possible Steam installation roots (Linux: native, legacy symlink and Flatpak; Windows: registry and Program Files). */
 internal fun steamRoots(): List<File> {
     val home = System.getProperty("user.home")
+    if (Os.isWindows) {
+        val fromRegistry = windowsSteamPath()
+        val candidates = listOfNotNull(
+            fromRegistry?.let { File(it) },
+            System.getenv("ProgramFiles(x86)")?.let { File(it, "Steam") },
+            System.getenv("ProgramFiles")?.let { File(it, "Steam") },
+            File("C:\\Program Files (x86)\\Steam")
+        )
+        return candidates.distinct().filter { File(it, "steamapps").isDirectory }
+    }
     val xdg = System.getenv("XDG_DATA_HOME")?.takeIf { it.isNotBlank() }
     return listOfNotNull(
         xdg?.let { File(it, "Steam") },
@@ -26,6 +37,17 @@ internal fun steamRoots(): List<File> {
         File(home, ".steam/steam"),
         File(home, ".var/app/com.valvesoftware.Steam/.local/share/Steam")
     ).filter { File(it, "steamapps").isDirectory }
+}
+
+/** Steam's install folder from the Windows registry (`reg query`), or null. */
+private fun windowsSteamPath(): String? = try {
+    val p = ProcessBuilder("reg", "query", "HKCU\\Software\\Valve\\Steam", "/v", "SteamPath")
+        .redirectErrorStream(true).start()
+    val out = p.inputStream.bufferedReader().readText()
+    p.waitFor()
+    Regex("SteamPath\\s+REG_SZ\\s+(.+)").find(out)?.groupValues?.get(1)?.trim()?.replace('/', '\\')
+} catch (_: Exception) {
+    null
 }
 
 internal fun libraryDirs(root: File): List<File> {
@@ -82,7 +104,11 @@ suspend fun loadInstalledGames(context: Context): List<GameEntry> = withContext(
 
 fun launchGame(context: Context, game: GameEntry) {
     val url = "steam://rungameid/${game.launchTarget}"
-    val commands = listOf(listOf("xdg-open", url), listOf("steam", url))
+    val commands = if (Os.isWindows) {
+        listOf(listOf("rundll32", "url.dll,FileProtocolHandler", url), listOf("cmd", "/c", "start", "", url))
+    } else {
+        listOf(listOf("xdg-open", url), listOf("steam", url))
+    }
     for (cmd in commands) {
         try {
             ProcessBuilder(cmd).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start()

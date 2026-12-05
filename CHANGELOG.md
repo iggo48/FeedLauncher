@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.17.0
+- **Windows version of the desktop app** (Windows 10 / 11, 64-bit): portable zip and MSI installer built by CI. Data goes to `%APPDATA%\FeedLauncher`. XInput gamepad support (same controls as on Linux), Steam library detection (registry / Program Files) and launching, ROM emulators found in their usual Windows install folders (RetroArch cores from its `cores` folder), podcasts and videos through mpv (named-pipe control and embedded video on Windows). See `desktop/README.md`.
+
 ## 1.16.3
 - ROM tiles go back to the box art (not the in-game screenshot), fitted to the square tile as before; the blur + centred logo on hover / press / pad selection stays.
 
