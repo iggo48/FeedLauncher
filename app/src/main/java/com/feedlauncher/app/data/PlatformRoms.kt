@@ -85,8 +85,9 @@ internal fun launchRom(context: Context, rom: RomEntry): String? {
         "flycast" -> {
             val contentUri = FileProvider.getUriForFile(context, "${context.packageName}.romprovider", file)
             listOf(
-                flycastIntent(pkg, Uri.fromFile(file), null, grant = false),
+                // Flycast uses the URI string as the path verbatim, so file:///… fails ("Cannot stat file:///…"): bare path.
                 flycastIntent(pkg, Uri.parse(file.absolutePath), null, grant = false),
+                flycastIntent(pkg, Uri.fromFile(file), null, grant = false),
                 flycastIntent(pkg, contentUri, null, grant = true)
             )
         }

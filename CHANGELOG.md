@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.17.4
+- Fix (Android): Flycast showed "Cannot stat file:///…" — it uses the given address as a literal path, so it now gets the bare path (`/storage/emulated/0/...`) without the `file://` prefix.
+
 ## 1.17.3
 - Fix (Android): Flycast started but showed "Storage access failed: Invalid URI: content://…". Flycast now gets the plain file path of the ROM (needs all-files access, same as FeedLauncher); the content URI is only a last resort.
 
