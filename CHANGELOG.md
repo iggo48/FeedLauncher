@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.15.1
+- Fix: ROMs got no cover art unless the file name was an exact No-Intro name. Covers are now looked up by matching the (cleaned-up) file name against the console's official game list from the libretro database (cached for 30 days), so "Super Mario World.sfc" or "Pokemon Emerald.gba" find their box art, and multi-disc games work too. Covers come from the libretro-thumbnails repository on GitHub. Consoles without an official list (Switch, arcade) still try the exact file name.
+
 ## 1.15.0
 - **ROMs in the Games tab**, split by console. Pick a ROM folder in Settings -> ROMs (put each console's games in a sub folder named after it: snes, gba, ps2, switch, psx, n64, nds, 3ds, gc, wii, genesis, dreamcast, psp, arcade...; loose files are recognised by an unambiguous extension). The Games tab gets a chip per console that has ROMs; tapping a ROM starts it in the console's emulator. Covers are fetched from the libretro thumbnail server when the file name matches (otherwise a console tag is shown).
 - **Emulators**: RetroArch (cores) for most consoles; dedicated emulators for 3DS, Switch, PS2, GameCube / Wii (and optional ones for PSP, PS1, Dreamcast, DS). Each console's emulator can be changed in Settings; Android also offers the system app chooser, desktop a custom command (`{rom}` = game file).

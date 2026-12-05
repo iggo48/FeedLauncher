@@ -15,7 +15,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.feedlauncher.app.data.RomConsoles
 import com.feedlauncher.app.data.RomEntry
-import com.feedlauncher.app.data.romCoverUrl
+import com.feedlauncher.app.data.resolveRomCovers
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -72,12 +74,18 @@ fun GamesScreen(
     }
     val filter = chosen?.takeIf { it.isEmpty() || consoles.any { c -> c.id == it } }
         ?: if (games.isEmpty() && consoles.isNotEmpty()) consoles.first().id else ""
-    val shownGames: List<GameEntry> = if (filter.isEmpty()) games else remember(roms, filter) {
+    val context = LocalContext.current
+    // Cover art: matched against the console's official game list, so it appears a moment after the tiles
+    val covers by produceState(emptyMap<String, String>(), roms, filter) {
+        value = if (filter.isEmpty()) emptyMap()
+        else resolveRomCovers(context, roms.filter { it.consoleId == filter })
+    }
+    val shownGames: List<GameEntry> = if (filter.isEmpty()) games else remember(roms, filter, covers) {
         roms.filter { it.consoleId == filter }.map { rom ->
             GameEntry(
                 id = rom.path,
                 name = rom.displayName,
-                iconSource = romCoverUrl(rom),
+                iconSource = covers[rom.path],
                 badge = RomConsoles.byId[rom.consoleId]?.short,
                 launchTarget = rom.path
             )

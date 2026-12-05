@@ -2,7 +2,6 @@ package com.feedlauncher.app.data
 
 import android.content.Context
 import java.io.File
-import java.net.URLEncoder
 
 /** A console whose ROMs the Games tab can list and launch. */
 class RomConsole(
@@ -185,12 +184,4 @@ fun scanRoms(root: File): List<RomEntry> {
     }
     walk(root, null, 0)
     return found.values.sortedWith(compareBy({ RomConsoles.all.indexOfFirst { c -> c.id == it.consoleId } }, { it.displayName.lowercase() }))
-}
-
-/** Cover art from the libretro thumbnail server (best effort: the ROM's file name has to match the No-Intro name). */
-fun romCoverUrl(rom: RomEntry): String? {
-    val system = RomConsoles.byId[rom.consoleId]?.thumbSystem ?: return null
-    fun enc(s: String) = URLEncoder.encode(s, "UTF-8").replace("+", "%20")
-    val name = rom.fileName.replace(Regex("[&*/:`<>?\\\\|]"), "_")
-    return "https://thumbnails.libretro.com/${enc(system)}/Named_Boxarts/${enc(name)}.png"
 }
