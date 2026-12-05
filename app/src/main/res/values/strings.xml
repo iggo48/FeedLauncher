@@ -148,6 +148,8 @@
     <string name="wallpaper_selected_cd">Selected wallpaper</string>
     <string name="clock_customize_title">Customize clock &amp; wallpaper</string>
     <string name="clock_wallpaper_section">WALLPAPER</string>
+    <string name="clock_random_wallpaper">Random wallpaper</string>
+    <string name="clock_random_loading">Downloading...</string>
     <string name="clock_pick_gallery">From gallery</string>
     <string name="clock_style_section">CLOCK STYLE</string>
     <string name="clock_show_seconds_title">Show seconds</string>

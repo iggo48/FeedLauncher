@@ -66,6 +66,11 @@ import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.CircularProgressIndicator
@@ -160,6 +165,21 @@ data class InstalledLauncherApp(
     val label: String,
     val icon: ImageBitmap?
 )
+
+/** Calls [onRightClick] when a mouse's secondary button is pressed (desktop: opens the wallpaper & clock sheet). */
+private fun Modifier.onRightClick(enabled: Boolean, onRightClick: () -> Unit): Modifier =
+    pointerInput(enabled) {
+        if (!enabled) return@pointerInput
+        awaitPointerEventScope {
+            while (true) {
+                val event = awaitPointerEvent()
+                if (event.type == androidx.compose.ui.input.pointer.PointerEventType.Press && event.buttons.isSecondaryPressed) {
+                    event.changes.forEach { it.consume() }
+                    onRightClick()
+                }
+            }
+        }
+    }
 
 private enum class ClockStyleOption(val id: String, val labelRes: Int) {
     STACKED("STACKED", R.string.clock_style_stacked),
@@ -495,6 +515,27 @@ fun ClockTabScreen(
     var showSeconds by remember { mutableStateOf(prefs.isClockShowSeconds()) }
     var scrimAlpha by remember { mutableFloatStateOf(prefs.getClockScrimAlpha()) }
     var showCustomizeSheet by remember { mutableStateOf(false) }
+    var isFetchingRandom by remember { mutableStateOf(false) }
+    var windowPortrait by remember { mutableStateOf(true) }
+    val scope = rememberCoroutineScope()
+    val fetchRandomWallpaper: () -> Unit = {
+        if (!isFetchingRandom) {
+            isFetchingRandom = true
+            scope.launch {
+                val dest = File(context.filesDir, "clock_custom_wallpaper.jpg")
+                val ok = com.feedlauncher.app.util.downloadRandomWallpaper(dest, windowPortrait)
+                if (ok) {
+                    customWallpaperPath = dest.absolutePath
+                    selectedWallpaperId = "custom"
+                    customImageVersion++
+                    prefs.saveClockCustomWallpaperPath(dest.absolutePath)
+                    prefs.saveClockWallpaperId("custom")
+                    onClockSettingsChanged()
+                }
+                isFetchingRandom = false
+            }
+        }
+    }
 
     // Reload clock & wallpaper preferences whenever WebDAV pulls remote changes
     LaunchedEffect(settingsSyncNonce) {
@@ -646,6 +687,8 @@ fun ClockTabScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .onSizeChanged { windowPortrait = it.height >= it.width }
+            .onRightClick(!isAppDrawerOpen) { showCustomizeSheet = true }
             .pointerInput(isAppDrawerOpen) {
                 if (!isAppDrawerOpen) {
                     var totalDragY = 0f
@@ -727,7 +770,7 @@ fun ClockTabScreen(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Box(
-                modifier = Modifier.combinedClickable(
+                modifier = Modifier.onRightClick(!isAppDrawerOpen) { showCustomizeSheet = true }.combinedClickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
                     onClick = { openSystemClockApp(context) },
@@ -973,6 +1016,24 @@ fun ClockTabScreen(
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        OutlinedButton(
+                            onClick = fetchRandomWallpaper,
+                            enabled = !isFetchingRandom,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Shuffle,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                stringResource(if (isFetchingRandom) R.string.clock_random_loading else R.string.clock_random_wallpaper),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
                         OutlinedButton(
                             onClick = { galleryPicker.launch("image/*") },
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),

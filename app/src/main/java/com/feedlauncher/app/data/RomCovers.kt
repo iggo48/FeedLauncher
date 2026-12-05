@@ -146,6 +146,27 @@ private fun steamGridDbLogo(title: String, key: String): String? {
     }
 }
 
+/** A cover (box art / grid) for [title] from SteamGridDB, or null. For consoles the libretro thumbnails do not cover (Switch). */
+private fun steamGridDbCover(title: String, key: String): String? {
+    val term = title.replace(Regex("\\s*[\\(\\[][^\\)\\]]*[\\)\\]]"), " ").replace(Regex("\\s+"), " ").trim()
+    if (term.isEmpty()) return null
+    return try {
+        val games = org.json.JSONObject(httpGet("https://www.steamgriddb.com/api/v2/search/autocomplete/${enc(term)}", key) ?: return null)
+            .optJSONArray("data") ?: return null
+        val id = (0 until games.length()).map { games.getJSONObject(it) }.firstOrNull()?.optInt("id", 0) ?: return null
+        if (id == 0) return null
+        for (dims in listOf("600x900", "342x482,660x930", "512x512,1024x1024")) {
+            val grids = org.json.JSONObject(
+                httpGet("https://www.steamgriddb.com/api/v2/grids/game/$id?dimensions=$dims&types=static", key) ?: continue
+            ).optJSONArray("data") ?: continue
+            if (grids.length() > 0) return grids.getJSONObject(0).optString("url").takeIf { it.startsWith("http") }
+        }
+        null
+    } catch (_: Exception) {
+        null
+    }
+}
+
 /** Logos from SteamGridDB for [title]: up to [limit] image URLs over the first few matching games. */
 private fun steamGridDbLogos(title: String, key: String, limit: Int = 12): List<String> {
     val term = title.replace(Regex("\\s*[\\(\\[][^\\)\\]]*[\\)\\]]"), " ").replace(Regex("\\s+"), " ").trim()
@@ -217,6 +238,12 @@ suspend fun resolveRomCovers(context: Context, roms: List<RomEntry>): Map<String
                 val p = line.split('\t')
                 if (p.size == 2) sgdbKnown[p[0]] = p[1]
             }
+            val sgdbCoverCache = File(dir, "sgdbc_${console.id}.txt")
+            val sgdbCoverKnown = HashMap<String, String>()
+            if (sgdbCoverCache.isFile) sgdbCoverCache.readLines().forEach { line ->
+                val p = line.split('\t')
+                if (p.size == 2) sgdbCoverKnown[p[0]] = p[1]
+            }
             group.chunked(8).forEach { chunk ->
                 chunk.map { rom ->
                     async {
@@ -232,7 +259,22 @@ suspend fun resolveRomCovers(context: Context, roms: List<RomEntry>): Map<String
                                 }
                             }
                         }
-                        if (entry != null) {
+                        if (entry == null && sgdbKey.isNotEmpty()) {
+                            // no libretro cover: try SteamGridDB (needed for Switch, which libretro has no thumbnails for)
+                            var c = sgdbCoverKnown[rom.fileName]
+                            if (c == null) {
+                                c = steamGridDbCover(rom.displayName, sgdbKey) ?: "-"
+                                synchronized(sgdbCoverCache) {
+                                    try { sgdbCoverCache.appendText("${rom.fileName}\t$c\n") } catch (_: Exception) {}
+                                }
+                            }
+                            if (c != "-") {
+                                val logo = RomSettings.logoOverride(context, rom.fileName)
+                                    ?: sgdbKnown[rom.fileName]?.takeIf { it != "-" }
+                                    ?: steamGridDbLogo(rom.displayName, sgdbKey)
+                                result[rom.path] = RomArt(c, logo)
+                            }
+                        } else if (entry != null) {
                             var logoUrl = RomSettings.logoOverride(context, rom.fileName)
                                 ?: entry.second.takeIf { it != "-" }?.let { thumbUrl(console, it, "Named_Logos") }
                             if (logoUrl == null && sgdbKey.isNotEmpty()) {

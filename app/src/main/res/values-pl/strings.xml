@@ -148,6 +148,8 @@
     <string name="wallpaper_selected_cd">Wybrana tapeta</string>
     <string name="clock_customize_title">Dostosuj zegar i tapetę</string>
     <string name="clock_wallpaper_section">TAPETA</string>
+    <string name="clock_random_wallpaper">Losowa tapeta</string>
+    <string name="clock_random_loading">Pobieram...</string>
     <string name="clock_pick_gallery">Z galerii</string>
     <string name="clock_style_section">STYL ZEGARA</string>
     <string name="clock_show_seconds_title">Pokazuj sekundy</string>

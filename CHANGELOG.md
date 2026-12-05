@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.19.0
+- Wallpaper: **Random wallpaper** button in the clock & wallpaper sheet downloads a random photo from the internet (Picsum, fallback Bing picture of the day) and uses it as the wallpaper (portrait or landscape to match the window).
+- Right mouse button on the clock screen opens the wallpaper & clock customisation sheet (desktop).
+- New default theme is Clean white; the default wallpaper dimming is 0%. Existing choices are kept.
+- Steam logo in the Games tab.
+- Switch (and any ROM with no libretro cover): covers now also come from SteamGridDB when an API key is set in Settings -> ROMs (libretro has no Switch thumbnails at all).
+
 ## 1.18.2
 - Games tab: the platform tabs show the platform's original logo only (no text) - console logos bundled from the "Console logos, professionally redrawn" pack. Arcade and Steam fall back to an icon and name until their logo file (`arcade.png`, `steam.png`) is added.
 

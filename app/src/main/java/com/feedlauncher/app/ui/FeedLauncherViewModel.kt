@@ -65,7 +65,7 @@ data class YouTubePlaybackSnapshot(
 data class FeedLauncherUiState(
     val isLoggedIn: Boolean = false,
     val config: ServerConfig? = null,
-    val themeMode: AppThemeMode = AppThemeMode.AMOLED,
+    val themeMode: AppThemeMode = AppThemeMode.CLEAN,
     val tabBarPosition: TabBarPosition = TabBarPosition.TOP,
     val tabBarVisibility: TabBarVisibility = TabBarVisibility.AUTO,
     val youtubeEnabled: Boolean = true,

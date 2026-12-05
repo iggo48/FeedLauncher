@@ -82,10 +82,10 @@ class PreferencesStore(context: Context) {
             return try {
                 AppThemeMode.valueOf(stored)
             } catch (_: Exception) {
-                AppThemeMode.AMOLED
+                AppThemeMode.CLEAN
             }
         }
-        return AppThemeMode.AMOLED
+        return AppThemeMode.CLEAN
     }
 
     fun setThemeMode(mode: AppThemeMode) {
@@ -384,7 +384,7 @@ class PreferencesStore(context: Context) {
     }
 
     fun getClockScrimAlpha(): Float =
-        (sqlite.getSetting(KEY_CLOCK_SCRIM_ALPHA)?.toFloatOrNull() ?: 0.22f).coerceIn(0f, 0.75f)
+        (sqlite.getSetting(KEY_CLOCK_SCRIM_ALPHA)?.toFloatOrNull() ?: 0f).coerceIn(0f, 0.75f)
 
     fun saveClockScrimAlpha(alpha: Float) {
         sqlite.putSetting(KEY_CLOCK_SCRIM_ALPHA, alpha.coerceIn(0f, 0.75f).toString())
