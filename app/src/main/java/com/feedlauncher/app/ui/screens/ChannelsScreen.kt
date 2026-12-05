@@ -1,5 +1,6 @@
 package com.feedlauncher.app.ui.screens
 
+import com.feedlauncher.app.ui.theme.safeTopPadding
 import com.feedlauncher.app.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.BorderStroke
@@ -19,11 +20,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.feedlauncher.app.ui.theme.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -49,6 +51,12 @@ import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.RssFeed
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Fullscreen
+import androidx.compose.material.icons.filled.SmartDisplay
+import androidx.compose.material.icons.filled.SportsEsports
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -60,6 +68,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.RadioButton
@@ -87,6 +96,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.feedlauncher.app.data.AppThemeMode
+import com.feedlauncher.app.data.MainTab
+import com.feedlauncher.app.data.TabBarPosition
+import com.feedlauncher.app.data.TabBarVisibility
 import com.feedlauncher.app.data.FeedCategory
 import com.feedlauncher.app.data.FeedSubscription
 import com.feedlauncher.app.data.FreshRssClient
@@ -114,6 +126,16 @@ fun ChannelsScreen(
     onMoveSubscription: (subscriptionId: String, delta: Int) -> Unit = { _, _ -> },
     onMarkAllRead: () -> Unit,
     onSelectThemeMode: (AppThemeMode) -> Unit,
+    tabBarPosition: TabBarPosition = TabBarPosition.TOP,
+    onSelectTabBarPosition: (TabBarPosition) -> Unit = {},
+    tabBarVisibility: TabBarVisibility = TabBarVisibility.AUTO,
+    onSelectTabBarVisibility: (TabBarVisibility) -> Unit = {},
+    youtubeEnabled: Boolean = true,
+    onToggleYoutubeEnabled: (Boolean) -> Unit = {},
+    tabOrder: List<MainTab> = MainTab.entries,
+    disabledTabs: Set<MainTab> = emptySet(),
+    onToggleTab: (MainTab, Boolean) -> Unit = { _, _ -> },
+    onMoveTab: (MainTab, Int) -> Unit = { _, _ -> },
     onToggleDefaultFullArticle: () -> Unit,
     webDavConfig: WebDavConfig = WebDavConfig(),
     isWebDavSyncing: Boolean = false,
@@ -147,7 +169,7 @@ fun ChannelsScreen(
                 color = MaterialTheme.colorScheme.surface,
                 shadowElevation = if (isAmoled) 0.dp else 2.dp
             ) {
-                Column(modifier = Modifier.statusBarsPadding()) {
+                Column(modifier = Modifier.safeTopPadding()) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -175,13 +197,17 @@ fun ChannelsScreen(
             }
         }
 
-        LazyColumn(
+        ScrollableLazyColumn(
             modifier = Modifier
+                .align(Alignment.CenterHorizontally)
+                .widthIn(max = 760.dp)
                 .fillMaxWidth()
                 .weight(1f),
             contentPadding = PaddingValues(12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+        item { SettingsSectionHeader(stringResource(R.string.settings_section_sync)) }
+        item { SettingsSubLabel(stringResource(R.string.settings_rss_login)) }
         // Server Account Card
         item {
             Card(
@@ -215,35 +241,33 @@ fun ChannelsScreen(
 
                     Spacer(modifier = Modifier.height(12.dp))
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Button(
-                            onClick = onAddFeedClick,
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(8.dp)
-                        ) {
-                            Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(stringResource(R.string.menu_add_rss), fontSize = 13.sp)
-                        }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
-                        OutlinedButton(
-                            onClick = onMarkAllRead,
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(8.dp)
-                        ) {
-                            Icon(Icons.Filled.DoneAll, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(stringResource(R.string.menu_mark_all_read), fontSize = 13.sp)
-                        }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(onClick = onLogout)
+                            .padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.Logout,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.error
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Text(
+                            text = stringResource(R.string.menu_logout),
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.error
+                        )
                     }
                 }
             }
         }
 
-        // WebDAV Sync Card (Podcasts, Recipes, Boards, Wallpaper & Clock Settings)
+        item { SettingsSubLabel(stringResource(R.string.settings_webdav_login)) }
         item {
             val isConfigured = webDavConfig.isConfigured()
             val lastSyncLabel = if (lastWebDavSyncMs > 0L) {
@@ -340,7 +364,43 @@ fun ChannelsScreen(
             }
         }
 
-        // Quick Settings Card
+        item {
+            Card(
+                shape = RoundedCornerShape(12.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = cardBorder
+            ) {
+                Column {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(onClick = onRestoreBackup)
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Backup,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.menu_restore_backup_title),
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Text(
+                                text = stringResource(R.string.menu_restore_backup_subtitle),
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        item { SettingsSectionHeader(stringResource(R.string.settings_section_appearance)) }
         item {
             Card(
                 shape = RoundedCornerShape(12.dp),
@@ -360,6 +420,7 @@ fun ChannelsScreen(
                                     AppThemeMode.DARK -> Icons.Filled.DarkMode
                                     AppThemeMode.LIGHT -> Icons.Filled.LightMode
                                     AppThemeMode.MATERIAL_YOU -> Icons.Filled.Palette
+                                    AppThemeMode.CLEAN -> Icons.Filled.AutoAwesome
                                 },
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.primary
@@ -397,6 +458,7 @@ fun ChannelsScreen(
                                             AppThemeMode.DARK -> Icons.Filled.DarkMode
                                             AppThemeMode.LIGHT -> Icons.Filled.LightMode
                                             AppThemeMode.MATERIAL_YOU -> Icons.Filled.Palette
+                                            AppThemeMode.CLEAN -> Icons.Filled.AutoAwesome
                                         }
                                         FilterChip(
                                             selected = selected,
@@ -433,6 +495,266 @@ fun ChannelsScreen(
                         }
                     }
 
+
+                }
+            }
+        }
+        item { SettingsSectionHeader(stringResource(R.string.settings_section_roms)) }
+        item { RomSettingsCard() }
+        item { SettingsSectionHeader(stringResource(R.string.settings_section_layout)) }
+        item {
+            Card(
+                shape = RoundedCornerShape(12.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = cardBorder
+            ) {
+                Column {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.settings_tabbar_position_title),
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        SettingsChoiceRow(
+                            options = TabBarPosition.entries,
+                            selected = tabBarPosition,
+                            label = { stringResource(it.labelRes) },
+                            onSelect = onSelectTabBarPosition
+                        )
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.settings_tabbar_visibility_title),
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        SettingsChoiceRow(
+                            options = TabBarVisibility.entries,
+                            selected = tabBarVisibility,
+                            label = { stringResource(it.labelRes) },
+                            onSelect = onSelectTabBarVisibility
+                        )
+                    }
+                }
+            }
+        }
+        if (FullscreenSupported) {
+            item {
+                Card(
+                    shape = RoundedCornerShape(12.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = cardBorder
+                ) {
+                    val fullscreen = isFullscreenWindow()
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { setFullscreenWindow(!fullscreen) }
+                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Fullscreen,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.settings_fullscreen_title),
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Text(
+                                text = stringResource(R.string.settings_fullscreen_subtitle),
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = fullscreen,
+                            onCheckedChange = { setFullscreenWindow(it) }
+                        )
+                    }
+                }
+            }
+        }
+        if (GamepadSupported) {
+            item { GamepadLegendCard() }
+        }
+        item {
+            Card(
+                shape = RoundedCornerShape(12.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = cardBorder
+            ) {
+                Column {
+                    Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+                        Text(
+                            text = stringResource(R.string.settings_layout_tabs_title),
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                        Text(
+                            text = stringResource(R.string.settings_layout_tabs_hint),
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    val tabInfo = mapOf(
+                        MainTab.FEED to (Icons.Filled.RssFeed to R.string.tab_rss),
+                        MainTab.PODCASTS to (Icons.Filled.Headphones to R.string.tab_podcasts),
+                        MainTab.HOME to (Icons.Filled.Home to R.string.tab_home),
+                        MainTab.SAVED to (Icons.Filled.Bookmark to R.string.tab_saved),
+                        MainTab.GAMES to (Icons.Filled.SportsEsports to R.string.tab_games)
+                    )
+                    tabOrder.forEachIndexed { index, tab ->
+                        val info = tabInfo[tab] ?: return@forEachIndexed
+                        val enabled = tab == MainTab.HOME || tab !in disabledTabs
+                        if (index > 0) {
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 14.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = info.first,
+                                contentDescription = null,
+                                tint = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(info.second),
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+                                )
+                                if (tab == MainTab.HOME) {
+                                    Text(
+                                        text = stringResource(R.string.settings_layout_home_always),
+                                        fontSize = 12.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                            IconButton(onClick = { onMoveTab(tab, -1) }, enabled = index > 0) {
+                                Icon(
+                                    imageVector = Icons.Filled.KeyboardArrowUp,
+                                    contentDescription = stringResource(R.string.settings_layout_move_up_cd)
+                                )
+                            }
+                            IconButton(onClick = { onMoveTab(tab, 1) }, enabled = index < tabOrder.lastIndex) {
+                                Icon(
+                                    imageVector = Icons.Filled.KeyboardArrowDown,
+                                    contentDescription = stringResource(R.string.settings_layout_move_down_cd)
+                                )
+                            }
+                            if (tab == MainTab.HOME) {
+                                Spacer(modifier = Modifier.width(52.dp))
+                            } else {
+                                Switch(
+                                    checked = enabled,
+                                    onCheckedChange = { onToggleTab(tab, it) }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (DefaultLauncherSettingSupported) {
+            item { SettingsSectionHeader(stringResource(R.string.settings_section_defaults)) }
+            item {
+                Card(
+                    shape = RoundedCornerShape(12.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = cardBorder
+                ) {
+                    Column {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable(onClick = onOpenLauncherSettings)
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Home,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(R.string.menu_default_launcher_title),
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                                Text(
+                                    text = stringResource(R.string.menu_default_launcher_subtitle),
+                                    fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+
+            }
+        }
+        item { SettingsSectionHeader(stringResource(R.string.settings_section_rss)) }
+        item {
+            Card(
+                shape = RoundedCornerShape(12.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = cardBorder
+            ) {
+                Column {
+                    Column(modifier = Modifier.padding(14.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Button(
+                            onClick = onAddFeedClick,
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(stringResource(R.string.menu_add_rss), fontSize = 13.sp)
+                        }
+
+                        OutlinedButton(
+                            onClick = onMarkAllRead,
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Icon(Icons.Filled.DoneAll, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(stringResource(R.string.menu_mark_all_read), fontSize = 13.sp)
+                        }
+                    }
+                    }
+
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
                     Row(
@@ -463,87 +785,6 @@ fun ChannelsScreen(
                         Switch(
                             checked = defaultFullArticle,
                             onCheckedChange = { onToggleDefaultFullArticle() }
-                        )
-                    }
-
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable(onClick = onOpenLauncherSettings)
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Home,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = stringResource(R.string.menu_default_launcher_title),
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Medium
-                            )
-                            Text(
-                                text = stringResource(R.string.menu_default_launcher_subtitle),
-                                fontSize = 12.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable(onClick = onRestoreBackup)
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Backup,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = stringResource(R.string.menu_restore_backup_title),
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Medium
-                            )
-                            Text(
-                                text = stringResource(R.string.menu_restore_backup_subtitle),
-                                fontSize = 12.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable(onClick = onLogout)
-                            .padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.Logout,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.error
-                        )
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Text(
-                            text = stringResource(R.string.menu_logout),
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.error
                         )
                     }
                 }
@@ -833,6 +1074,48 @@ fun ChannelsScreen(
                                 modifier = Modifier.size(19.dp)
                             )
                         }
+                    }
+                }
+            }
+        }
+
+        item { SettingsSectionHeader(stringResource(R.string.settings_section_playback)) }
+        item {
+            Card(
+                shape = RoundedCornerShape(12.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = cardBorder
+            ) {
+                Column {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onToggleYoutubeEnabled(!youtubeEnabled) }
+                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.SmartDisplay,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.settings_youtube_title),
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Text(
+                                text = stringResource(R.string.settings_youtube_subtitle),
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = youtubeEnabled,
+                            onCheckedChange = { onToggleYoutubeEnabled(it) }
+                        )
                     }
                 }
             }
@@ -1362,4 +1645,70 @@ private fun WebDavConfigDialog(
             }
         }
     )
+}
+
+
+@Composable
+private fun SettingsSectionHeader(title: String) {
+    Text(
+        text = title.uppercase(),
+        fontSize = 12.sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = 0.6.sp,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(start = 4.dp, top = 14.dp)
+    )
+}
+
+@Composable
+private fun SettingsSubLabel(text: String) {
+    Text(
+        text = text,
+        fontSize = 13.sp,
+        fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 4.dp)
+    )
+}
+
+/** Single-choice chips laid out in rows of two. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun <T> SettingsChoiceRow(
+    options: List<T>,
+    selected: T,
+    label: @Composable (T) -> String,
+    onSelect: (T) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        options.chunked(2).forEach { rowItems ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                rowItems.forEach { option ->
+                    val isSelected = option == selected
+                    FilterChip(
+                        selected = isSelected,
+                        onClick = { onSelect(option) },
+                        label = {
+                            Text(
+                                text = label(option),
+                                fontSize = 12.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                            )
+                        },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                        ),
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                if (rowItems.size == 1) Spacer(modifier = Modifier.weight(1f))
+            }
+        }
+    }
 }

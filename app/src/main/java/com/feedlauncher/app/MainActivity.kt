@@ -22,7 +22,9 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -37,6 +39,7 @@ import com.feedlauncher.app.data.PodcastEpisode
 import com.feedlauncher.app.data.Recipe
 import com.feedlauncher.app.ui.FeedLauncherViewModel
 import com.feedlauncher.app.ui.screens.LoginScreen
+import com.feedlauncher.app.ui.screens.WeatherScreen
 import com.feedlauncher.app.ui.screens.AddFeedDialog
 import com.feedlauncher.app.ui.screens.ChannelsScreen
 import com.feedlauncher.app.ui.screens.MainFeedScreen
@@ -45,7 +48,13 @@ import com.feedlauncher.app.ui.screens.RecipeDetailScreen
 import com.feedlauncher.app.ui.screens.FullPodcastPlayerScreen
 import com.feedlauncher.app.ui.screens.SaveToBoardSheet
 import com.feedlauncher.app.ui.screens.YouTubeEpisodePlayerScreen
+import com.feedlauncher.app.ui.gamepad.AndroidGamepad
+import com.feedlauncher.app.ui.gamepad.GamepadActions
+import com.feedlauncher.app.ui.gamepad.GamepadSelection
+import com.feedlauncher.app.ui.screens.GamepadOverlay
 import com.feedlauncher.app.ui.theme.FeedLauncherTheme
+import android.view.KeyEvent
+import android.view.MotionEvent
 
 class MainActivity : ComponentActivity() {
 
@@ -60,6 +69,23 @@ class MainActivity : ComponentActivity() {
                 WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             controller.hide(WindowInsetsCompat.Type.systemBars())
         } catch (_: Exception) {}
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean =
+        AndroidGamepad.onKeyEvent(event) || super.dispatchKeyEvent(event)
+
+    override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean =
+        AndroidGamepad.onMotionEvent(event) || super.dispatchGenericMotionEvent(event)
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        // Touching the screen hides the pad's selection ring again
+        if (event.action == MotionEvent.ACTION_DOWN) GamepadSelection.itemsMode = false
+        return super.dispatchTouchEvent(event)
+    }
+
+    override fun onDestroy() {
+        AndroidGamepad.uninstall(this)
+        super.onDestroy()
     }
 
     override fun onResume() {
@@ -78,6 +104,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         hideSystemNavigationBar()
+        AndroidGamepad.install(this)
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val granted = ContextCompat.checkSelfPermission(
@@ -104,12 +131,13 @@ class MainActivity : ComponentActivity() {
                 state.openArticle == null &&
                 state.openRecipe == null &&
                 !state.youTubeScreenVisible &&
-                !state.isFullAudioPlayerOpen
+                !state.isFullAudioPlayerOpen &&
+                !state.isWeatherOpen
 
             val isDarkSystemBars = when {
                 isHomeWallpaperVisible -> true
                 state.themeMode == AppThemeMode.AMOLED || state.themeMode == AppThemeMode.DARK -> true
-                state.themeMode == AppThemeMode.LIGHT -> false
+                state.themeMode == AppThemeMode.LIGHT || state.themeMode == AppThemeMode.CLEAN -> false
                 else -> systemDark
             }
 
@@ -132,6 +160,18 @@ class MainActivity : ComponentActivity() {
                 hideSystemNavigationBar()
             }
 
+            // Gamepad actions (see ui/gamepad/GamepadController.kt)
+            SideEffect {
+                GamepadActions.switchTab = { delta ->
+                    val tabs = vm.uiState.value.visibleTabs
+                    val index = tabs.indexOf(vm.uiState.value.currentTab).coerceAtLeast(0)
+                    vm.selectTab(tabs[(index + delta + tabs.size) % tabs.size])
+                }
+                GamepadActions.goHome = { vm.selectTab(MainTab.HOME) }
+                GamepadActions.openSettings = { vm.openMenu() }
+                GamepadActions.back = { onBackPressedDispatcher.onBackPressed() }
+            }
+
             FeedLauncherTheme(themeMode = state.themeMode) {
                 val openArticle = state.openArticle
                 val openRecipe = state.openRecipe
@@ -139,6 +179,11 @@ class MainActivity : ComponentActivity() {
                 val activeYouTubeEpisode = state.openYouTubeEpisode
                 val openYouTubeEpisode = activeYouTubeEpisode?.takeIf { state.youTubeScreenVisible }
                 val isFullAudioPlayerOpen = state.isFullAudioPlayerOpen && state.playbackState.currentEpisode != null
+
+                SideEffect {
+                    GamepadSelection.enabled = !(state.isMenuOpen || openArticle != null || openRecipe != null ||
+                        isFullAudioPlayerOpen || pendingSaveArticle != null || state.isWeatherOpen)
+                }
 
                 if (!state.isLoggedIn) {
                     LoginScreen(
@@ -148,14 +193,15 @@ class MainActivity : ComponentActivity() {
                         onDemoClick = { vm.startDemoMode() }
                     )
                 } else {
-                    Box(modifier = Modifier.fillMaxSize()) {
+                    Box(modifier = Modifier.fillMaxSize().onSizeChanged { GamepadSelection.viewport = it }) {
                         BackHandler(
                             enabled = !state.isMenuOpen &&
                                 pendingSaveArticle == null &&
                                 openRecipe == null &&
                                 openArticle == null &&
                                 openYouTubeEpisode == null &&
-                                !isFullAudioPlayerOpen
+                                !isFullAudioPlayerOpen &&
+                                !state.isWeatherOpen
                         ) {
                             if (state.currentTab != MainTab.HOME) {
                                 vm.selectTab(MainTab.HOME)
@@ -190,12 +236,12 @@ class MainActivity : ComponentActivity() {
                             onMarkAllRead = { vm.markAllAsRead() },
                             onLogout = { vm.logout() },
                             onClearStatusMessage = { vm.clearStatusMessage() },
-                            onScrapeRecipe = { vm.scrapeAndSaveRecipe(it) },
+                            onScrapeRecipe = { boardId, url -> vm.scrapeAndSaveRecipe(url, boardId) },
                             onClearRecipeError = { vm.clearRecipeError() },
                             onOpenRecipe = { vm.openRecipe(it) },
                             onDeleteRecipe = { vm.deleteRecipe(it) },
                             onSelectBoardFilter = { vm.selectBoardFilter(it) },
-                            onCreateSavedBoard = { vm.createSavedBoard(it) },
+                            onCreateSavedBoard = { name, type -> vm.createSavedBoard(name, type = type) },
                             onRenameSavedBoard = { id, name -> vm.renameSavedBoard(id, name) },
                             onDeleteSavedBoard = { vm.deleteSavedBoard(it) },
                             onRemoveSavedArticle = { vm.removeFromSaved(it) },
@@ -222,7 +268,12 @@ class MainActivity : ComponentActivity() {
                             onShowYouTubePlayer = { vm.showYouTubePlayer() },
                             onToggleYouTubePlayPause = { vm.toggleYouTubePlayPause() },
                             onStopYouTube = { vm.closeYouTubeEpisode() },
-                            onClockSettingsChanged = { vm.onClockOrWallpaperChanged() }
+                            onLaunchGame = { vm.launchGameEntry(it) },
+                            onLaunchRom = { vm.launchRomEntry(it) },
+                            onRefreshGames = { vm.loadGames() },
+                            onClockSettingsChanged = { vm.onClockOrWallpaperChanged() },
+                            onOpenWeather = { vm.openWeather() },
+                            onToggleFavoriteApp = { vm.toggleFavoriteApp(it) }
                         )
 
 
@@ -246,6 +297,16 @@ class MainActivity : ComponentActivity() {
                                 onMoveSubscription = { id, delta -> vm.moveSubscription(id, delta) },
                                 onMarkAllRead = { vm.markAllAsRead() },
                                 onSelectThemeMode = { vm.setThemeMode(it) },
+                                tabBarPosition = state.tabBarPosition,
+                                onSelectTabBarPosition = { vm.setTabBarPosition(it) },
+                                tabBarVisibility = state.tabBarVisibility,
+                                onSelectTabBarVisibility = { vm.setTabBarVisibility(it) },
+                                youtubeEnabled = state.youtubeEnabled,
+                                onToggleYoutubeEnabled = { vm.setYoutubeEnabled(it) },
+                                tabOrder = state.tabOrder,
+                                disabledTabs = state.disabledTabs,
+                                onToggleTab = { tab, on -> vm.setTabEnabled(tab, on) },
+                                onMoveTab = { tab, delta -> vm.moveTab(tab, delta) },
                                 onToggleDefaultFullArticle = { vm.toggleDefaultFullArticle() },
                                 webDavConfig = state.webDavConfig,
                                 isWebDavSyncing = state.isWebDavSyncing,
@@ -290,6 +351,26 @@ class MainActivity : ComponentActivity() {
                             )
                         }
 
+
+                        if (state.isWeatherOpen) {
+                            BackHandler { vm.closeWeather() }
+                            WeatherScreen(
+                                location = state.weatherLocation,
+                                weather = state.weather,
+                                isLoading = state.isWeatherLoading,
+                                error = state.weatherError,
+                                fahrenheit = state.weatherFahrenheit,
+                                searchResults = state.weatherSearchResults,
+                                isSearching = state.isWeatherSearching,
+                                searchError = state.weatherSearchError,
+                                onBack = { vm.closeWeather() },
+                                onRefresh = { vm.refreshWeather(force = true) },
+                                onSearch = { vm.searchWeatherCity(it) },
+                                onClearSearch = { vm.clearWeatherSearch() },
+                                onSelectLocation = { vm.selectWeatherLocation(it) },
+                                onSetFahrenheit = { vm.setWeatherFahrenheit(it) }
+                            )
+                        }
 
                         if (isFullAudioPlayerOpen) {
                             val playingEp = state.playbackState.currentEpisode
@@ -358,6 +439,8 @@ class MainActivity : ComponentActivity() {
                                 onOpenOriginal = { openInBrowser(openArticle.link) }
                             )
                         }
+
+                        GamepadOverlay()
                     }
                 }
             }

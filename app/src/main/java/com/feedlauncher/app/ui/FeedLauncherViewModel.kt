@@ -6,6 +6,15 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.feedlauncher.app.data.AppThemeMode
+import com.feedlauncher.app.data.BoardType
+import com.feedlauncher.app.data.GameEntry
+import com.feedlauncher.app.data.WeatherClient
+import com.feedlauncher.app.data.WeatherData
+import com.feedlauncher.app.data.WeatherLocation
+import com.feedlauncher.app.data.launchGame
+import com.feedlauncher.app.data.loadInstalledGames
+import com.feedlauncher.app.data.TabBarPosition
+import com.feedlauncher.app.data.TabBarVisibility
 import com.feedlauncher.app.data.Article
 import com.feedlauncher.app.data.DemoData
 import com.feedlauncher.app.data.BackupManager
@@ -35,6 +44,8 @@ import org.jsoup.Jsoup
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -55,6 +66,27 @@ data class FeedLauncherUiState(
     val isLoggedIn: Boolean = false,
     val config: ServerConfig? = null,
     val themeMode: AppThemeMode = AppThemeMode.AMOLED,
+    val tabBarPosition: TabBarPosition = TabBarPosition.TOP,
+    val tabBarVisibility: TabBarVisibility = TabBarVisibility.AUTO,
+    val youtubeEnabled: Boolean = true,
+    /** All tabs in display order, including disabled ones (shown dimmed in Settings -> Layout). */
+    val tabOrder: List<MainTab> = MainTab.entries,
+    val disabledTabs: Set<MainTab> = emptySet(),
+    val games: List<GameEntry> = emptyList(),
+    val roms: List<com.feedlauncher.app.data.RomEntry> = emptyList(),
+    val isLoadingGames: Boolean = false,
+    /** Weather (Home pill + weather screen; the screen is only reachable from the pill). */
+    val weatherLocation: WeatherLocation? = null,
+    val weather: WeatherData? = null,
+    val isWeatherLoading: Boolean = false,
+    val weatherError: String? = null,
+    val weatherFahrenheit: Boolean = false,
+    val isWeatherOpen: Boolean = false,
+    val weatherSearchResults: List<WeatherLocation> = emptyList(),
+    val isWeatherSearching: Boolean = false,
+    val weatherSearchError: String? = null,
+    /** Favorite apps shown as round icons at the bottom of Home ("package/activity" keys). */
+    val favoriteApps: List<String> = emptyList(),
     val isLoading: Boolean = false,
     val isRefreshing: Boolean = false,
     val isLoadingMore: Boolean = false,
@@ -114,7 +146,18 @@ data class FeedLauncherUiState(
     val lastWebDavSyncMs: Long = 0L,
     val webDavSyncMessage: String? = null,
     val clockSettingsSyncNonce: Int = 0
-)
+) {
+    /** Tabs actually shown, in order. Home is always shown. */
+    val visibleTabs: List<MainTab>
+        get() = tabOrder.filter { it == MainTab.HOME || it !in disabledTabs }
+}
+
+private const val DEFAULT_RECIPE_BOARD_ID = "recipes-default"
+
+private const val WEATHER_MAX_AGE_MS = 30 * 60 * 1000L
+
+/** Number of favorite apps that fit in the Home row. */
+const val MAX_FAVORITE_APPS = 6
 
 class FeedLauncherViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -127,10 +170,23 @@ class FeedLauncherViewModel(application: Application) : AndroidViewModel(applica
     private var podcastSearchJob: Job? = null
     private var prefetchArticlesJob: Job? = null
     private val checkedNoThumbnailLinks = mutableSetOf<String>()
+    private val weatherClient = WeatherClient()
+    private var weatherJob: Job? = null
+    private var weatherSearchJob: Job? = null
+    private val initialWeatherLocation = prefs.getWeatherLocation()
 
     private val _uiState = MutableStateFlow(
         FeedLauncherUiState(
+            weatherLocation = initialWeatherLocation,
+            weather = loadCachedWeather(initialWeatherLocation),
+            weatherFahrenheit = prefs.isWeatherFahrenheit(),
+            favoriteApps = prefs.getFavoriteApps(),
             themeMode = prefs.getThemeMode(),
+            tabBarPosition = prefs.getTabBarPosition(),
+            tabBarVisibility = prefs.getTabBarVisibility(),
+            youtubeEnabled = prefs.isYoutubeEnabled(),
+            tabOrder = prefs.getTabOrder(),
+            disabledTabs = prefs.getDisabledTabs(),
             savedIds = prefs.getSavedIds(),
             defaultFullArticle = prefs.isDefaultFullArticle(),
             showFullText = prefs.isDefaultFullArticle(),
@@ -166,10 +222,25 @@ class FeedLauncherViewModel(application: Application) : AndroidViewModel(applica
 
 
     init {
+        // Keep the Home weather fresh while the app is running (fetches only when the data is older than 30 minutes)
+        viewModelScope.launch {
+            while (true) {
+                refreshWeather()
+                delay(10 * 60 * 1000L)
+            }
+        }
         viewModelScope.launch {
             audioPlayer.state.collect { pb ->
                 _uiState.update { it.copy(playbackState = pb) }
             }
+        }
+        // Recipes live in recipe boards: move any recipe that has no board yet (legacy data, sync from older devices) into
+        // the default recipe board.
+        viewModelScope.launch {
+            _uiState
+                .map { st -> st.recipes.any { it.boardId.isNullOrBlank() } }
+                .distinctUntilChanged()
+                .collect { hasOrphans -> if (hasOrphans) ensureRecipeBoard() }
         }
         restoreFromBackup(manual = false)
         if (prefs.loadWebDavConfig().isConfigured()) {
@@ -204,7 +275,8 @@ class FeedLauncherViewModel(application: Application) : AndroidViewModel(applica
             AppThemeMode.AMOLED -> AppThemeMode.MATERIAL_YOU
             AppThemeMode.MATERIAL_YOU -> AppThemeMode.DARK
             AppThemeMode.DARK -> AppThemeMode.LIGHT
-            AppThemeMode.LIGHT -> AppThemeMode.AMOLED
+            AppThemeMode.LIGHT -> AppThemeMode.CLEAN
+            AppThemeMode.CLEAN -> AppThemeMode.AMOLED
         }
         setThemeMode(next)
     }
@@ -213,6 +285,175 @@ class FeedLauncherViewModel(application: Application) : AndroidViewModel(applica
         prefs.setThemeMode(mode)
         _uiState.update { it.copy(themeMode = mode) }
         scheduleWebDavSync()
+    }
+
+    fun setTabEnabled(tab: MainTab, enabled: Boolean) {
+        if (tab == MainTab.HOME) return
+        val next = if (enabled) _uiState.value.disabledTabs - tab else _uiState.value.disabledTabs + tab
+        prefs.setDisabledTabs(next)
+        _uiState.update { it.copy(disabledTabs = next, currentTab = if (!enabled && it.currentTab == tab) MainTab.HOME else it.currentTab) }
+        if (!enabled && tab == MainTab.PODCASTS) {
+            // its player widget would be unreachable, so stop what is playing
+            stopAudioPlayback()
+            closeYouTubeEpisode()
+        }
+    }
+
+    /** Moves [tab] one step earlier (delta = -1) or later (delta = +1) in the order. */
+    fun moveTab(tab: MainTab, delta: Int) {
+        val order = _uiState.value.tabOrder.toMutableList()
+        val from = order.indexOf(tab)
+        val to = (from + delta).coerceIn(0, order.lastIndex)
+        if (from < 0 || from == to) return
+        order.removeAt(from)
+        order.add(to, tab)
+        prefs.setTabOrder(order)
+        _uiState.update { it.copy(tabOrder = order) }
+    }
+
+    fun setTabBarPosition(value: TabBarPosition) {
+        prefs.setTabBarPosition(value)
+        _uiState.update { it.copy(tabBarPosition = value) }
+    }
+
+    fun setTabBarVisibility(value: TabBarVisibility) {
+        prefs.setTabBarVisibility(value)
+        _uiState.update { it.copy(tabBarVisibility = value) }
+    }
+
+    // --- Weather ---
+
+    private fun loadCachedWeather(location: WeatherLocation?): WeatherData? {
+        if (location == null) return null
+        val (raw, fetchedAt) = prefs.getWeatherCache() ?: return null
+        return try {
+            WeatherClient.parse(raw, location, fetchedAt)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /** Fetches the forecast for the chosen city; skipped while the data is fresh unless [force]. */
+    fun refreshWeather(force: Boolean = false) {
+        val location = _uiState.value.weatherLocation ?: return
+        val age = System.currentTimeMillis() - (_uiState.value.weather?.fetchedAtMs ?: 0L)
+        if (!force && age < WEATHER_MAX_AGE_MS) return
+        if (weatherJob?.isActive == true) return
+        weatherJob = viewModelScope.launch {
+            _uiState.update { it.copy(isWeatherLoading = true, weatherError = null) }
+            try {
+                val raw = weatherClient.fetchRaw(location)
+                val now = System.currentTimeMillis()
+                val data = WeatherClient.parse(raw, location, now)
+                prefs.setWeatherCache(raw, now)
+                _uiState.update {
+                    if (it.weatherLocation == location) it.copy(weather = data, isWeatherLoading = false)
+                    else it.copy(isWeatherLoading = false)
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _uiState.update { it.copy(isWeatherLoading = false, weatherError = str(R.string.weather_error)) }
+            }
+        }
+    }
+
+    fun searchWeatherCity(query: String) {
+        weatherSearchJob?.cancel()
+        val q = query.trim()
+        if (q.length < 2) {
+            _uiState.update { it.copy(weatherSearchResults = emptyList(), isWeatherSearching = false, weatherSearchError = null) }
+            return
+        }
+        weatherSearchJob = viewModelScope.launch {
+            delay(350L)
+            _uiState.update { it.copy(isWeatherSearching = true, weatherSearchError = null) }
+            try {
+                val results = weatherClient.searchCity(q, java.util.Locale.getDefault().language)
+                _uiState.update {
+                    it.copy(
+                        weatherSearchResults = results,
+                        isWeatherSearching = false,
+                        weatherSearchError = if (results.isEmpty()) str(R.string.weather_no_results) else null
+                    )
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _uiState.update { it.copy(isWeatherSearching = false, weatherSearchError = str(R.string.weather_error)) }
+            }
+        }
+    }
+
+    fun selectWeatherLocation(location: WeatherLocation) {
+        prefs.setWeatherLocation(location)
+        _uiState.update {
+            it.copy(
+                weatherLocation = location,
+                weather = null,
+                weatherError = null,
+                weatherSearchResults = emptyList(),
+                weatherSearchError = null
+            )
+        }
+        refreshWeather(force = true)
+    }
+
+    fun clearWeatherLocation() {
+        prefs.setWeatherLocation(null)
+        _uiState.update { it.copy(weatherLocation = null, weather = null, weatherError = null) }
+    }
+
+    fun clearWeatherSearch() {
+        weatherSearchJob?.cancel()
+        _uiState.update { it.copy(weatherSearchResults = emptyList(), isWeatherSearching = false, weatherSearchError = null) }
+    }
+
+    fun setWeatherFahrenheit(value: Boolean) {
+        prefs.setWeatherFahrenheit(value)
+        _uiState.update { it.copy(weatherFahrenheit = value) }
+    }
+
+    fun openWeather() {
+        _uiState.update { it.copy(isWeatherOpen = true) }
+        refreshWeather()
+    }
+
+    fun closeWeather() {
+        _uiState.update { it.copy(isWeatherOpen = false, weatherSearchResults = emptyList(), weatherSearchError = null) }
+    }
+
+    // --- Favorite apps on Home ---
+
+    /** Adds / removes an app ("package/activity") from the Home favorites (at most [MAX_FAVORITE_APPS]). */
+    fun toggleFavoriteApp(key: String) {
+        val current = _uiState.value.favoriteApps
+        val next = when {
+            key in current -> current - key
+            current.size >= MAX_FAVORITE_APPS -> current
+            else -> current + key
+        }
+        if (next == current) return
+        prefs.setFavoriteApps(next)
+        _uiState.update { it.copy(favoriteApps = next) }
+    }
+
+    fun setYoutubeEnabled(value: Boolean) {
+        prefs.setYoutubeEnabled(value)
+        _uiState.update {
+            // turning YouTube off also stops any running video
+            if (!value && it.openYouTubeEpisode != null) {
+                it.copy(
+                    youtubeEnabled = false,
+                    openYouTubeEpisode = null,
+                    openYouTubeStartSeconds = 0,
+                    youTubeScreenVisible = false,
+                    youTubePlayback = YouTubePlaybackSnapshot()
+                )
+            } else {
+                it.copy(youtubeEnabled = value)
+            }
+        }
     }
 
     fun toggleDefaultFullArticle() {
@@ -452,6 +693,15 @@ class FeedLauncherViewModel(application: Application) : AndroidViewModel(applica
         _uiState.update {
             FeedLauncherUiState(
                 themeMode = it.themeMode,
+                tabBarPosition = it.tabBarPosition,
+                tabBarVisibility = it.tabBarVisibility,
+                youtubeEnabled = it.youtubeEnabled,
+                tabOrder = it.tabOrder,
+                disabledTabs = it.disabledTabs,
+                weatherLocation = it.weatherLocation,
+                weather = it.weather,
+                weatherFahrenheit = it.weatherFahrenheit,
+                favoriteApps = it.favoriteApps,
                 savedIds = it.savedIds,
                 recipes = it.recipes,
                 savedBoards = it.savedBoards,
@@ -485,6 +735,7 @@ class FeedLauncherViewModel(application: Application) : AndroidViewModel(applica
                 youTubeScreenVisible = false,
                 isFullAudioPlayerOpen = false,
                 articlePendingBoardSave = null,
+                isWeatherOpen = false,
                 homePressNonce = it.homePressNonce + 1
             )
         }
@@ -493,6 +744,7 @@ class FeedLauncherViewModel(application: Application) : AndroidViewModel(applica
     fun selectTab(tab: MainTab) {
         val current = _uiState.value
         _uiState.update { it.copy(currentTab = tab) }
+        if (tab == MainTab.GAMES) loadGames()
 
         if (tab == MainTab.PODCASTS && current.podcastChannels.isNotEmpty() && current.podcastEpisodes.isEmpty()) {
             refreshPodcasts()
@@ -502,6 +754,41 @@ class FeedLauncherViewModel(application: Application) : AndroidViewModel(applica
         if (tab == MainTab.FEED && current.articles.isEmpty()) {
             loadStream(reset = true)
         }
+    }
+
+    private var gamesJob: Job? = null
+
+    /** (Re)loads the Games tab: installed games on Android, the Steam library on desktop. */
+    fun loadGames() {
+        if (gamesJob?.isActive == true) return
+        gamesJob = viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingGames = true) }
+            val loaded = try {
+                loadInstalledGames(getApplication())
+            } catch (_: Exception) {
+                emptyList()
+            }
+            val roms = try {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    com.feedlauncher.app.data.scanRoms(
+                        java.io.File(com.feedlauncher.app.data.RomSettings.folder(getApplication()))
+                    )
+                }
+            } catch (_: Exception) {
+                emptyList()
+            }
+            _uiState.update { it.copy(games = loaded, roms = roms, isLoadingGames = false) }
+        }
+    }
+
+    /** Starts a ROM in the emulator chosen for its console; failures are reported as a status message. */
+    fun launchRomEntry(rom: com.feedlauncher.app.data.RomEntry) {
+        val error = com.feedlauncher.app.data.launchRom(getApplication(), rom)
+        if (error != null) _uiState.update { it.copy(statusMessage = error) }
+    }
+
+    fun launchGameEntry(game: GameEntry) {
+        launchGame(getApplication(), game)
     }
 
     fun toggleUnreadOnly() {
@@ -976,14 +1263,30 @@ class FeedLauncherViewModel(application: Application) : AndroidViewModel(applica
         }
     }
 
+    private fun ensureRecipeBoard() {
+        val cur = _uiState.value
+        val orphans = cur.recipes.filter { it.boardId.isNullOrBlank() }
+        if (orphans.isEmpty()) return
+        val board = cur.savedBoards.find { it.id == DEFAULT_RECIPE_BOARD_ID }
+            ?: SavedBoard(id = DEFAULT_RECIPE_BOARD_ID, name = str(R.string.tab_recipes), type = BoardType.RECIPES)
+        val boards = if (cur.savedBoards.any { it.id == board.id }) cur.savedBoards else cur.savedBoards + board
+        val recipes = cur.recipes.map { if (it.boardId.isNullOrBlank()) it.copy(boardId = board.id) else it }
+        persistAndBackupLocalData(recipes = recipes, boards = boards)
+        _uiState.update { it.copy(recipes = recipes, savedBoards = boards) }
+    }
+
     fun selectBoardFilter(boardId: String?) {
         _uiState.update { it.copy(selectedBoardFilter = boardId) }
     }
 
-    fun createSavedBoard(name: String, autoAssignToPendingArticle: Boolean = false): SavedBoard? {
+    fun createSavedBoard(
+        name: String,
+        autoAssignToPendingArticle: Boolean = false,
+        type: BoardType = BoardType.ARTICLES
+    ): SavedBoard? {
         val clean = name.trim()
         if (clean.isBlank()) return null
-        val existing = _uiState.value.savedBoards.find { it.name.equals(clean, ignoreCase = true) }
+        val existing = _uiState.value.savedBoards.find { it.name.equals(clean, ignoreCase = true) && it.type == type }
         if (existing != null) {
             if (autoAssignToPendingArticle) {
                 _uiState.value.articlePendingBoardSave?.let { pending ->
@@ -994,7 +1297,8 @@ class FeedLauncherViewModel(application: Application) : AndroidViewModel(applica
         }
         val newBoard = SavedBoard(
             id = UUID.randomUUID().toString(),
-            name = clean
+            name = clean,
+            type = type
         )
         val updatedBoards = listOf(newBoard) + _uiState.value.savedBoards
         persistAndBackupLocalData(boards = updatedBoards)
@@ -1039,11 +1343,19 @@ class FeedLauncherViewModel(application: Application) : AndroidViewModel(applica
                 entry
             }
         }
-        persistAndBackupLocalData(boards = updatedBoards, entries = updatedEntries)
+        // Deleting a recipe board deletes the recipes in it; deleting an article board only unpins the articles.
+        val updatedRecipes = if (deletedBoard?.type == BoardType.RECIPES) {
+            _uiState.value.recipes.filterNot { it.boardId == boardId }
+        } else {
+            _uiState.value.recipes
+        }
+        persistAndBackupLocalData(boards = updatedBoards, entries = updatedEntries, recipes = updatedRecipes)
         _uiState.update {
             it.copy(
                 savedBoards = updatedBoards,
                 savedEntries = updatedEntries,
+                recipes = updatedRecipes,
+                openRecipe = if (it.openRecipe != null && it.openRecipe.boardId == boardId && deletedBoard?.type == BoardType.RECIPES) null else it.openRecipe,
                 selectedBoardFilter = if (it.selectedBoardFilter == boardId) null else it.selectedBoardFilter,
                 statusMessage = str(R.string.vm_board_deleted)
             )
@@ -1849,7 +2161,8 @@ class FeedLauncherViewModel(application: Application) : AndroidViewModel(applica
             val full = RecipeExtractor.scrapeRecipe(recipe.sourceUrl).copy(
                 id = recipe.id.ifBlank { recipe.sourceUrl },
                 checkedIngredients = recipe.checkedIngredients,
-                addedAtSeconds = recipe.addedAtSeconds
+                addedAtSeconds = recipe.addedAtSeconds,
+                boardId = recipe.boardId
             )
             val updatedList = _uiState.value.recipes.map { item: Recipe ->
                 if (item.id == recipe.id || item.sourceUrl.equals(recipe.sourceUrl, ignoreCase = true)) full else item
@@ -1870,7 +2183,7 @@ class FeedLauncherViewModel(application: Application) : AndroidViewModel(applica
         }
     }
 
-    fun scrapeAndSaveRecipe(url: String) {
+    fun scrapeAndSaveRecipe(url: String, boardId: String? = null) {
         if (url.isBlank()) {
             _uiState.update { it.copy(recipeError = str(R.string.vm_recipe_url_empty)) }
             return
@@ -1878,7 +2191,7 @@ class FeedLauncherViewModel(application: Application) : AndroidViewModel(applica
         viewModelScope.launch {
             _uiState.update { it.copy(isScrapingRecipe = true, recipeError = null) }
             try {
-                val scraped = RecipeExtractor.scrapeRecipe(url)
+                val scraped = RecipeExtractor.scrapeRecipe(url).copy(boardId = boardId)
                 val updated = listOf(scraped) + _uiState.value.recipes.filterNot {
                     it.sourceUrl.equals(scraped.sourceUrl, ignoreCase = true)
                 }

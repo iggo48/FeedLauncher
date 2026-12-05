@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -27,7 +28,8 @@ import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.feedlauncher.app.ui.theme.RoundedCornerShape
+import com.feedlauncher.app.ui.theme.windowColumns
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bookmark
@@ -38,6 +40,7 @@ import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.outlined.Circle
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -67,6 +70,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -77,6 +81,8 @@ import coil.compose.AsyncImage
 import com.feedlauncher.app.data.AppThemeMode
 import com.feedlauncher.app.data.Article
 import com.feedlauncher.app.data.SavedArticleEntry
+import com.feedlauncher.app.data.BoardType
+import com.feedlauncher.app.data.Recipe
 import com.feedlauncher.app.data.SavedBoard
 import com.feedlauncher.app.ui.theme.LocalThemeMode
 
@@ -90,14 +96,23 @@ fun SavedBoardsScreen(
     selectedBoardFilter: String?,
     searchQuery: String,
     onSelectBoardFilter: (String?) -> Unit,
-    onCreateBoard: (String) -> Unit,
+    onCreateBoard: (String, BoardType) -> Unit,
     onRenameBoard: (String, String) -> Unit,
     onDeleteBoard: (String) -> Unit,
     onOpenArticle: (Article) -> Unit,
     onEditArticleBoards: (Article) -> Unit,
-    onRemoveSaved: (String) -> Unit
+    onRemoveSaved: (String) -> Unit,
+    recipes: List<Recipe> = emptyList(),
+    isScrapingRecipe: Boolean = false,
+    recipeError: String? = null,
+    onScrapeRecipe: (boardId: String, url: String) -> Unit = { _, _ -> },
+    onClearRecipeError: () -> Unit = {},
+    onOpenRecipe: (Recipe) -> Unit = {},
+    onDeleteRecipe: (String) -> Unit = {},
+    containerColor: Color = MaterialTheme.colorScheme.background
 ) {
     var showCreateDialog by remember { mutableStateOf(false) }
+    var newBoardType by remember { mutableStateOf(BoardType.ARTICLES) }
     var boardToRename by remember { mutableStateOf<SavedBoard?>(null) }
     var boardToDelete by remember { mutableStateOf<SavedBoard?>(null) }
 
@@ -123,11 +138,14 @@ fun SavedBoardsScreen(
     }
 
     val isOverviewMode = selectedBoardFilter == BOARD_FILTER_OVERVIEW && q.isBlank()
+    val selectedBoard = boards.find { it.id == selectedBoardFilter }
+    val boardColumns = windowColumns(minColumn = 230.dp).coerceAtLeast(2)
+    val pinColumns = windowColumns(minColumn = 190.dp).coerceAtLeast(2)
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(containerColor)
     ) {
         // Top Pinterest-style board filter bar + "+ Nowa tablica" button
         Surface(
@@ -171,7 +189,11 @@ fun SavedBoardsScreen(
                 }
 
                 items(boards, key = { it.id }) { board ->
-                    val count = savedEntries.count { it.boardIds.contains(board.id) }
+                    val count = if (board.type == BoardType.RECIPES) {
+                        recipes.count { it.boardId == board.id }
+                    } else {
+                        savedEntries.count { it.boardIds.contains(board.id) }
+                    }
                     FilterChip(
                         selected = selectedBoardFilter == board.id,
                         onClick = { onSelectBoardFilter(board.id) },
@@ -219,7 +241,63 @@ fun SavedBoardsScreen(
 
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
-        if (isOverviewMode) {
+        if (selectedBoard?.type == BoardType.RECIPES) {
+            // A recipe board: header with rename / delete, then the recipe importer + the recipes in this board
+            val boardRecipes = recipes.filter { it.boardId == selectedBoard.id }
+            Surface(
+                color = MaterialTheme.colorScheme.surface,
+                shape = RoundedCornerShape(12.dp),
+                border = cardBorder,
+                modifier = Modifier
+                    .widthIn(max = 784.dp)
+                    .fillMaxWidth()
+                    .padding(start = 12.dp, end = 12.dp, top = 12.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Restaurant,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(text = selectedBoard.name, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                        Text(
+                            text = stringResource(R.string.boards_recipes_count, boardRecipes.size),
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    IconButton(onClick = { boardToRename = selectedBoard }) {
+                        Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.boards_rename_title), modifier = Modifier.size(18.dp))
+                    }
+                    IconButton(onClick = { boardToDelete = selectedBoard }) {
+                        Icon(
+                            Icons.Filled.DeleteOutline,
+                            contentDescription = stringResource(R.string.boards_delete_title),
+                            tint = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            }
+            RecipesScreen(
+                recipes = boardRecipes,
+                isScraping = isScrapingRecipe,
+                scrapeError = recipeError,
+                onScrapeUrl = { url -> onScrapeRecipe(selectedBoard.id, url) },
+                onClearError = onClearRecipeError,
+                onOpenRecipe = onOpenRecipe,
+                onDeleteRecipe = onDeleteRecipe,
+                containerColor = Color.Transparent
+            )
+        } else if (isOverviewMode) {
             // Pinterest-style 2-column Boards Grid with 3-image collage covers
             if (boards.isEmpty()) {
                 Box(
@@ -269,12 +347,12 @@ fun SavedBoardsScreen(
                     }
                 }
             } else {
-                LazyColumn(
+                ScrollableLazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    val rows = boards.chunked(2)
+                    val rows = boards.chunked(boardColumns)
                     items(rows, key = { row -> row.joinToString("_") { it.id } }) { rowBoards ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -282,9 +360,11 @@ fun SavedBoardsScreen(
                         ) {
                             rowBoards.forEach { board ->
                                 val boardItems = savedEntries.filter { it.boardIds.contains(board.id) }
+                                val boardRecipes = recipes.filter { it.boardId == board.id }
                                 BoardCollageCard(
                                     board = board,
                                     entries = boardItems,
+                                    recipes = boardRecipes,
                                     cardBorder = cardBorder,
                                     onOpenBoard = { onSelectBoardFilter(board.id) },
                                     onRename = { boardToRename = board },
@@ -292,7 +372,7 @@ fun SavedBoardsScreen(
                                     modifier = Modifier.weight(1f)
                                 )
                             }
-                            if (rowBoards.size == 1) {
+                            repeat(boardColumns - rowBoards.size) {
                                 Spacer(modifier = Modifier.weight(1f))
                             }
                         }
@@ -341,8 +421,8 @@ fun SavedBoardsScreen(
         } else {
             // Pinterest-style 2-column Staggered Masonry Grid of Pins
             val activeBoard = boards.find { it.id == selectedBoardFilter }
-            LazyVerticalStaggeredGrid(
-                columns = StaggeredGridCells.Fixed(2),
+            ScrollableStaggeredGrid(
+                columns = StaggeredGridCells.Fixed(pinColumns), // at least 2 columns, even on narrow phones
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(10.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -416,9 +496,11 @@ fun SavedBoardsScreen(
             title = stringResource(R.string.boards_new_button),
             initialValue = "",
             confirmLabel = stringResource(R.string.common_create),
+            type = newBoardType,
+            onTypeChange = { newBoardType = it },
             onDismiss = { showCreateDialog = false },
             onConfirm = { name ->
-                onCreateBoard(name)
+                onCreateBoard(name, newBoardType)
                 showCreateDialog = false
             }
         )
@@ -441,7 +523,13 @@ fun SavedBoardsScreen(
         AlertDialog(
             onDismissRequest = { boardToDelete = null },
             title = { Text(stringResource(R.string.boards_delete_confirm_title, target.name)) },
-            text = { Text(stringResource(R.string.boards_delete_confirm_body)) },
+            text = {
+                Text(
+                    stringResource(
+                        if (target.type == BoardType.RECIPES) R.string.boards_delete_recipes_body else R.string.boards_delete_confirm_body
+                    )
+                )
+            },
             confirmButton = {
                 Button(onClick = {
                     onDeleteBoard(target.id)
@@ -463,6 +551,7 @@ fun SavedBoardsScreen(
 private fun BoardCollageCard(
     board: SavedBoard,
     entries: List<SavedArticleEntry>,
+    recipes: List<Recipe>,
     cardBorder: BorderStroke?,
     onOpenBoard: () -> Unit,
     onRename: () -> Unit,
@@ -470,15 +559,22 @@ private fun BoardCollageCard(
     modifier: Modifier = Modifier
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
-    val images = remember(entries) {
-        entries.mapNotNull { it.article.imageUrl?.takeIf { u -> u.isNotBlank() } }.take(3)
+    val isRecipeBoard = board.type == BoardType.RECIPES
+    val images = remember(entries, recipes, isRecipeBoard) {
+        if (isRecipeBoard) {
+            recipes.mapNotNull { it.imageUrl?.takeIf { u -> u.isNotBlank() } }.take(3)
+        } else {
+            entries.mapNotNull { it.article.imageUrl?.takeIf { u -> u.isNotBlank() } }.take(3)
+        }
     }
 
     Card(
         shape = RoundedCornerShape(14.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = cardBorder,
-        modifier = modifier.clickable(onClick = onOpenBoard)
+        modifier = modifier
+            .gamepadItem(key = "board_" + board.id, a = GamepadAction(R.string.pad_open, onOpenBoard))
+            .clickable(onClick = onOpenBoard)
     ) {
         Column {
             // 3-tile Pinterest collage cover
@@ -505,7 +601,7 @@ private fun BoardCollageCard(
                         )
                     } else {
                         Icon(
-                            imageVector = Icons.Filled.Bookmark,
+                            imageVector = if (isRecipeBoard) Icons.Filled.Restaurant else Icons.Filled.Bookmark,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
                             modifier = Modifier.size(26.dp)
@@ -567,7 +663,11 @@ private fun BoardCollageCard(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = stringResource(R.string.boards_pins_count, entries.size),
+                        text = if (isRecipeBoard) {
+                            stringResource(R.string.boards_recipes_count, recipes.size)
+                        } else {
+                            stringResource(R.string.boards_pins_count, entries.size)
+                        },
                         fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -629,6 +729,12 @@ private fun PinterestPinCard(
         border = cardBorder,
         modifier = Modifier
             .fillMaxWidth()
+            .gamepadItem(
+                key = article.id,
+                a = GamepadAction(R.string.pad_open, onOpenArticle),
+                x = GamepadAction(R.string.pad_boards, onEditBoards),
+                y = GamepadAction(R.string.pad_remove, onRemoveSaved)
+            )
             .clickable(onClick = onOpenArticle)
     ) {
         Column {
@@ -743,6 +849,9 @@ fun SaveToBoardSheet(
     onCreateBoardAndAssign: (String) -> Unit,
     onRemoveSaved: () -> Unit
 ) {
+    // Articles can only be pinned to article boards (recipe boards hold imported recipes).
+    @Suppress("NAME_SHADOWING")
+    val boards = boards.filter { it.type == BoardType.ARTICLES }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var newBoardName by remember { mutableStateOf("") }
     val currentEntry = remember(article.id, savedEntries) {
@@ -935,20 +1044,40 @@ private fun BoardNameDialog(
     initialValue: String,
     confirmLabel: String,
     onDismiss: () -> Unit,
-    onConfirm: (String) -> Unit
+    onConfirm: (String) -> Unit,
+    type: BoardType? = null,
+    onTypeChange: (BoardType) -> Unit = {}
 ) {
     var text by remember { mutableStateOf(initialValue) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
-            OutlinedTextField(
-                value = text,
-                onValueChange = { text = it },
-                placeholder = { Text(stringResource(R.string.boards_dialog_placeholder)) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (type != null) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = type == BoardType.ARTICLES,
+                            onClick = { onTypeChange(BoardType.ARTICLES) },
+                            leadingIcon = { Icon(Icons.Filled.Bookmark, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                            label = { Text(stringResource(R.string.boards_type_articles), fontSize = 12.sp) }
+                        )
+                        FilterChip(
+                            selected = type == BoardType.RECIPES,
+                            onClick = { onTypeChange(BoardType.RECIPES) },
+                            leadingIcon = { Icon(Icons.Filled.Restaurant, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                            label = { Text(stringResource(R.string.boards_type_recipes), fontSize = 12.sp) }
+                        )
+                    }
+                }
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it },
+                    placeholder = { Text(stringResource(R.string.boards_dialog_placeholder)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
         },
         confirmButton = {
             Button(

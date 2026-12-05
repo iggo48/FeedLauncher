@@ -1,5 +1,6 @@
 package com.feedlauncher.app.ui.screens
 
+import com.feedlauncher.app.ui.theme.safeTopPadding
 import com.feedlauncher.app.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.BorderStroke
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -25,13 +27,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.staggeredgrid.items
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.feedlauncher.app.ui.theme.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -150,6 +157,7 @@ fun PodcastsScreen(
     onClearError: () -> Unit,
     onPlayEpisode: (PodcastEpisode) -> Unit,
     onPlayEpisodeFromStart: (PodcastEpisode) -> Unit = {},
+    youtubeEnabled: Boolean = true,
     nowPlaying: NowPlayingInfo? = null,
     onOpenNowPlaying: () -> Unit = {},
     onToggleNowPlaying: () -> Unit = {},
@@ -158,6 +166,12 @@ fun PodcastsScreen(
     onShareEpisode: (PodcastEpisode) -> Unit,
     containerColor: Color = MaterialTheme.colorScheme.background
 ) {
+    // With YouTube switched off in settings, hide YouTube channels and their episodes.
+    @Suppress("NAME_SHADOWING")
+    val channels = if (youtubeEnabled) channels else channels.filter { it.sourceType != PodcastSourceType.YOUTUBE }
+    @Suppress("NAME_SHADOWING")
+    val episodes = if (youtubeEnabled) episodes else episodes.filter { it.sourceType != PodcastSourceType.YOUTUBE }
+
     val isAmoled = LocalThemeMode.current == AppThemeMode.AMOLED
     val cardBorder = if (isAmoled) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null
 
@@ -198,17 +212,20 @@ fun PodcastsScreen(
             .fillMaxSize()
             .background(containerColor)
     ) {
-        LazyColumn(
+        ScrollableStaggeredGrid(
+            columns = StaggeredGridCells.Adaptive(420.dp),
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalItemSpacing = 10.dp
         ) {
             // Top actions + quick search launcher card
-            item {
+            item(span = StaggeredGridItemSpan.FullLine) {
                 Card(
                     shape = RoundedCornerShape(14.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = cardBorder
+                    border = cardBorder,
+                    modifier = Modifier.wrapContentWidth(Alignment.Start).widthIn(max = 760.dp)
                 ) {
                     Column(modifier = Modifier.padding(14.dp)) {
                         Row(
@@ -268,7 +285,7 @@ fun PodcastsScreen(
                             onStop = onStopNowPlaying
                         )
 
-                        if (YouTubeAccountSupported) {
+                        if (YouTubeAccountSupported && youtubeEnabled) {
                             Spacer(modifier = Modifier.height(4.dp))
 
                             YouTubeAccountRow(
@@ -338,7 +355,7 @@ fun PodcastsScreen(
 
             // Channels strip + Edit toggle (always shown: it hosts the "Add" button)
             run {
-                item {
+                item(span = StaggeredGridItemSpan.FullLine) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(
                             modifier = Modifier
@@ -422,7 +439,7 @@ fun PodcastsScreen(
                 }
 
                 // Filter strip (Unplayed only)
-                if (channels.isNotEmpty()) item {
+                if (channels.isNotEmpty()) item(span = StaggeredGridItemSpan.FullLine) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -478,7 +495,7 @@ fun PodcastsScreen(
 
             // Empty state or episodes list
             if (channels.isEmpty()) {
-                item {
+                item(span = StaggeredGridItemSpan.FullLine) {
                     Card(
                         shape = RoundedCornerShape(14.dp),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -530,30 +547,32 @@ fun PodcastsScreen(
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(stringResource(R.string.podcasts_search_podcast_btn))
                                 }
-                                OutlinedButton(
-                                    onClick = {
-                                        onClearError()
-                                        onClearPodcastSearch()
-                                        initialDiscoverTab = 1
-                                        showDiscoverDialog = true
-                                    },
-                                    shape = RoundedCornerShape(10.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.SmartDisplay,
-                                        contentDescription = null,
-                                        tint = YouTubeAccentRed,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(stringResource(R.string.podcasts_search_yt_btn))
+                                if (youtubeEnabled) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            onClearError()
+                                            onClearPodcastSearch()
+                                            initialDiscoverTab = 1
+                                            showDiscoverDialog = true
+                                        },
+                                        shape = RoundedCornerShape(10.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.SmartDisplay,
+                                            contentDescription = null,
+                                            tint = YouTubeAccentRed,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(stringResource(R.string.podcasts_search_yt_btn))
+                                    }
                                 }
                             }
                         }
                     }
                 }
             } else if (filteredEpisodes.isEmpty()) {
-                item {
+                item(span = StaggeredGridItemSpan.FullLine) {
                     Card(
                         shape = RoundedCornerShape(14.dp),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -616,13 +635,14 @@ fun PodcastsScreen(
                 }
             }
 
-            item { Spacer(modifier = Modifier.height(20.dp)) }
+            item(span = StaggeredGridItemSpan.FullLine) { Spacer(modifier = Modifier.height(20.dp)) }
         }
     }
 
     if (showDiscoverDialog) {
         DiscoverAndAddPodcastDialog(
             initialTab = initialDiscoverTab,
+            youtubeEnabled = youtubeEnabled,
             subscriptions = subscriptions,
             existingChannels = channels,
             searchResults = podcastSearchResults,
@@ -909,6 +929,12 @@ private fun PodcastEpisodeCard(
         border = cardBorder,
         modifier = Modifier
             .fillMaxWidth()
+            .gamepadItem(
+                key = episode.id,
+                a = GamepadAction(R.string.pad_play, onPlay),
+                x = GamepadAction(R.string.pad_from_start, onPlayFromStart),
+                y = GamepadAction(if (isPlayed) R.string.pad_mark_unplayed else R.string.pad_mark_played, onTogglePlayed)
+            )
             .clickable(onClick = onPlay)
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
@@ -1191,6 +1217,7 @@ private fun PodcastEpisodeCard(
 @Composable
 private fun DiscoverAndAddPodcastDialog(
     initialTab: Int,
+    youtubeEnabled: Boolean,
     subscriptions: List<FeedSubscription>,
     existingChannels: List<PodcastChannel>,
     searchResults: List<PodcastSearchResult>,
@@ -1254,18 +1281,20 @@ private fun DiscoverAndAddPodcastDialog(
                         label = { Text(stringResource(R.string.tab_podcasts), fontSize = 12.sp, maxLines = 1) },
                         modifier = Modifier.weight(1f)
                     )
-                    FilterChip(
-                        selected = activeMode == 1,
-                        onClick = {
-                            if (activeMode != 1) {
-                                activeMode = 1
-                                onClearSearch()
-                                if (searchInput.isNotBlank()) onSearch(searchInput, true)
-                            }
-                        },
-                        label = { Text("YouTube", fontSize = 12.sp, maxLines = 1) },
-                        modifier = Modifier.weight(1f)
-                    )
+                    if (youtubeEnabled) {
+                        FilterChip(
+                            selected = activeMode == 1,
+                            onClick = {
+                                if (activeMode != 1) {
+                                    activeMode = 1
+                                    onClearSearch()
+                                    if (searchInput.isNotBlank()) onSearch(searchInput, true)
+                                }
+                            },
+                            label = { Text("YouTube", fontSize = 12.sp, maxLines = 1) },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                     FilterChip(
                         selected = activeMode == 2,
                         onClick = { activeMode = 2 },
@@ -1701,7 +1730,7 @@ internal fun PlayerTopBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .statusBarsPadding()
+                .safeTopPadding()
                 .padding(horizontal = 8.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -1936,7 +1965,11 @@ private fun NowPlayingWidget(
                 )
             }
         } else {
-            Box(modifier = Modifier.clip(RoundedCornerShape(12.dp))) {
+            Column(modifier = Modifier.clip(RoundedCornerShape(12.dp))) {
+                if (info.isVideo && PlatformVideoSurfaceSupported) {
+                    // Desktop: the video plays right here, inside the widget.
+                    PlatformVideoSurface(modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f))
+                }
                 NowPlayingBar(
                     info = info,
                     onOpenFullPlayer = onOpen,
@@ -2016,72 +2049,82 @@ fun FullPodcastPlayerScreen(
             )
         }
     ) { innerPadding ->
-        Column(
-            modifier = Modifier
+        val podcastScrollState = rememberScrollState()
+        Box(modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .navigationBarsPadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 18.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Box(
+                .navigationBarsPadding()) {
+            Column(
                 modifier = Modifier
-                    .fillMaxWidth(0.75f)
-                    .aspectRatio(1f)
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
-                contentAlignment = Alignment.Center
+                    .align(Alignment.TopCenter)
+                    .widthIn(max = 640.dp)
+                    .fillMaxSize()
+                    .verticalScroll(podcastScrollState)
+                    .padding(horizontal = 24.dp, vertical = 18.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                if (!episode.imageUrl.isNullOrBlank()) {
-                    AsyncImage(
-                        model = episode.imageUrl,
-                        contentDescription = episode.title,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                } else {
-                    Icon(
-                        imageVector = Icons.Filled.Headphones,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(72.dp)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(0.75f)
+                        .aspectRatio(1f)
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (!episode.imageUrl.isNullOrBlank()) {
+                        AsyncImage(
+                            model = episode.imageUrl,
+                            contentDescription = episode.title,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Filled.Headphones,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(72.dp)
+                        )
+                    }
+                }
+    
+                Spacer(modifier = Modifier.height(22.dp))
+    
+                PlayerTitleBlock(episode = episode, centered = true)
+    
+                if (!playbackState.errorMessage.isNullOrBlank()) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = playbackState.errorMessage,
+                        color = MaterialTheme.colorScheme.error,
+                        fontSize = 13.sp,
+                        textAlign = TextAlign.Center
                     )
                 }
-            }
-
-            Spacer(modifier = Modifier.height(22.dp))
-
-            PlayerTitleBlock(episode = episode, centered = true)
-
-            if (!playbackState.errorMessage.isNullOrBlank()) {
-                Spacer(modifier = Modifier.height(10.dp))
-                Text(
-                    text = playbackState.errorMessage,
-                    color = MaterialTheme.colorScheme.error,
-                    fontSize = 13.sp,
-                    textAlign = TextAlign.Center
+    
+                Spacer(modifier = Modifier.height(18.dp))
+    
+                PlayerTransportControls(
+                    resetKey = episode.id,
+                    positionMs = playbackState.positionMs,
+                    durationMs = playbackState.durationMs,
+                    isPlaying = playbackState.isPlaying,
+                    isBuffering = playbackState.isBuffering,
+                    playbackSpeed = playbackState.playbackSpeed,
+                    onTogglePlayPause = onTogglePlayPause,
+                    onSeekTo = onSeekTo,
+                    onSeekBy = onSeekBy,
+                    onCycleSpeed = onCycleSpeed
+                )
+    
+                PlayerDescription(
+                    header = stringResource(R.string.podcasts_episode_desc),
+                    text = episode.description
                 )
             }
-
-            Spacer(modifier = Modifier.height(18.dp))
-
-            PlayerTransportControls(
-                resetKey = episode.id,
-                positionMs = playbackState.positionMs,
-                durationMs = playbackState.durationMs,
-                isPlaying = playbackState.isPlaying,
-                isBuffering = playbackState.isBuffering,
-                playbackSpeed = playbackState.playbackSpeed,
-                onTogglePlayPause = onTogglePlayPause,
-                onSeekTo = onSeekTo,
-                onSeekBy = onSeekBy,
-                onCycleSpeed = onCycleSpeed
-            )
-
-            PlayerDescription(
-                header = stringResource(R.string.podcasts_episode_desc),
-                text = episode.description
+            PlatformVerticalScrollbar(
+                state = podcastScrollState,
+                modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight().padding(end = 2.dp)
             )
         }
     }

@@ -1,5 +1,6 @@
 package com.feedlauncher.app.ui.screens
 
+import com.feedlauncher.app.ui.theme.safeTopPadding
 import com.feedlauncher.app.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.BorderStroke
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -21,11 +23,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.staggeredgrid.items
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.feedlauncher.app.ui.theme.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -101,19 +108,22 @@ fun RecipesScreen(
         }
     }
 
-    LazyColumn(
+    ScrollableStaggeredGrid(
+        columns = StaggeredGridCells.Adaptive(340.dp),
         modifier = Modifier
             .fillMaxSize()
             .background(containerColor),
         contentPadding = PaddingValues(12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalItemSpacing = 12.dp
     ) {
         // Scraper input card
-        item {
+        item(span = StaggeredGridItemSpan.FullLine) {
             Card(
                 shape = RoundedCornerShape(14.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = cardBorder
+                border = cardBorder,
+                modifier = Modifier.wrapContentWidth(Alignment.Start).widthIn(max = 760.dp)
             ) {
                 Column(modifier = Modifier.padding(14.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -227,7 +237,7 @@ fun RecipesScreen(
 
         // Saved recipes header + optional filter
         if (recipes.isNotEmpty()) {
-            item {
+            item(span = StaggeredGridItemSpan.FullLine) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -266,7 +276,7 @@ fun RecipesScreen(
         }
 
         if (filteredRecipes.isEmpty()) {
-            item {
+            item(span = StaggeredGridItemSpan.FullLine) {
                 Card(
                     shape = RoundedCornerShape(14.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -311,6 +321,10 @@ fun RecipesScreen(
                     border = cardBorder,
                     modifier = Modifier
                         .fillMaxWidth()
+                        .gamepadItem(
+                            key = "recipe_" + recipe.id,
+                            a = GamepadAction(R.string.pad_open) { onOpenRecipe(recipe) }
+                        )
                         .clickable { onOpenRecipe(recipe) }
                 ) {
                     Column {
@@ -408,7 +422,7 @@ fun RecipeDetailScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .statusBarsPadding()
+                            .safeTopPadding()
                             .padding(horizontal = 4.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -496,202 +510,212 @@ fun RecipeDetailScreen(
             }
         }
     ) { innerPadding ->
-        Column(
-            modifier = Modifier
+        val recipeScrollState = rememberScrollState()
+        Box(modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 14.dp)
-        ) {
-            Text(
-                text = recipe.title,
-                fontSize = 23.sp,
-                lineHeight = 29.sp,
-                fontWeight = FontWeight.ExtraBold
-            )
-
-            val metaBadges = buildList {
-                if (recipe.prepTime.isNotBlank()) add(Pair(Icons.Filled.AccessTime, stringResource(R.string.recipe_prep_time, recipe.prepTime)))
-                if (recipe.cookTime.isNotBlank()) add(Pair(Icons.Filled.AccessTime, stringResource(R.string.recipe_cook_time, recipe.cookTime)))
-                if (recipe.totalTime.isNotBlank() && recipe.totalTime != recipe.prepTime) {
-                    add(Pair(Icons.Filled.AccessTime, stringResource(R.string.recipe_total_time, recipe.totalTime)))
-                }
-                if (recipe.servings.isNotBlank()) add(Pair(Icons.Filled.People, recipe.servings))
-            }
-
-            if (metaBadges.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(10.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    metaBadges.forEach { (icon, label) ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = icon,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = label,
-                                fontSize = 13.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
-            }
-
-            if (!recipe.imageUrl.isNullOrBlank()) {
-                Spacer(modifier = Modifier.height(14.dp))
-                AsyncImage(
-                    model = recipe.imageUrl,
-                    contentDescription = recipe.title,
-                    contentScale = ContentScale.FillWidth,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
-                )
-            }
-
-            if (recipe.description.isNotBlank()) {
-                Spacer(modifier = Modifier.height(14.dp))
+                .padding(innerPadding)) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .widthIn(max = 760.dp)
+                    .fillMaxSize()
+                    .verticalScroll(recipeScrollState)
+                    .padding(horizontal = 16.dp, vertical = 14.dp)
+            ) {
                 Text(
-                    text = recipe.description,
-                    fontSize = 14.sp,
-                    lineHeight = 21.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    text = recipe.title,
+                    fontSize = 23.sp,
+                    lineHeight = 29.sp,
+                    fontWeight = FontWeight.ExtraBold
                 )
-            }
-
-            // Ingredients checklist card
-            if (recipe.ingredients.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(18.dp))
-                Card(
-                    shape = RoundedCornerShape(14.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isAmoled) 0.55f else 0.45f)),
-                    border = cardBorder
-                ) {
-                    Column(modifier = Modifier.padding(14.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(
-                                text = stringResource(R.string.recipe_ingredients_title),
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                            if (recipe.checkedIngredients.isNotEmpty()) {
-                                TextButton(onClick = onClearChecked) {
-                                    Text(stringResource(R.string.recipe_clear_checked), fontSize = 12.sp)
-                                }
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(6.dp))
-
-                        recipe.ingredients.forEachIndexed { idx, ing ->
-                            if (ing.isSectionHeader) {
-                                Spacer(modifier = Modifier.height(10.dp))
-                                Text(
-                                    text = ing.text,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary
+    
+                val metaBadges = buildList {
+                    if (recipe.prepTime.isNotBlank()) add(Pair(Icons.Filled.AccessTime, stringResource(R.string.recipe_prep_time, recipe.prepTime)))
+                    if (recipe.cookTime.isNotBlank()) add(Pair(Icons.Filled.AccessTime, stringResource(R.string.recipe_cook_time, recipe.cookTime)))
+                    if (recipe.totalTime.isNotBlank() && recipe.totalTime != recipe.prepTime) {
+                        add(Pair(Icons.Filled.AccessTime, stringResource(R.string.recipe_total_time, recipe.totalTime)))
+                    }
+                    if (recipe.servings.isNotBlank()) add(Pair(Icons.Filled.People, recipe.servings))
+                }
+    
+                if (metaBadges.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        metaBadges.forEach { (icon, label) ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = icon,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(16.dp)
                                 )
-                                Spacer(modifier = Modifier.height(4.dp))
-                            } else {
-                                val checked = recipe.checkedIngredients.contains(idx)
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .clickable { onToggleIngredient(idx) }
-                                        .padding(vertical = 6.dp, horizontal = 2.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(
-                                        imageVector = if (checked) Icons.Filled.CheckBox else Icons.Filled.CheckBoxOutlineBlank,
-                                        contentDescription = null,
-                                        tint = if (checked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(10.dp))
-                                    Text(
-                                        text = ing.text,
-                                        fontSize = 15.sp,
-                                        lineHeight = 21.sp,
-                                        textDecoration = if (checked) TextDecoration.LineThrough else TextDecoration.None,
-                                        color = if (checked) {
-                                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurface
-                                        }
-                                    )
-                                }
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = label,
+                                    fontSize = 13.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
                         }
                     }
                 }
-            }
-
-            // Preparation steps
-            if (recipe.steps.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(20.dp))
-                Text(
-                    text = stringResource(R.string.recipe_steps_title),
-                    fontSize = 19.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-
-                recipe.steps.forEach { step ->
-                    if (step.isSectionHeader) {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = step.text,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                    } else {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(bottom = 14.dp),
-                            verticalAlignment = Alignment.Top
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(26.dp)
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.primaryContainer),
-                                contentAlignment = Alignment.Center
+    
+                if (!recipe.imageUrl.isNullOrBlank()) {
+                    Spacer(modifier = Modifier.height(14.dp))
+                    AsyncImage(
+                        model = recipe.imageUrl,
+                        contentDescription = recipe.title,
+                        contentScale = ContentScale.FillWidth,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                    )
+                }
+    
+                if (recipe.description.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(14.dp))
+                    Text(
+                        text = recipe.description,
+                        fontSize = 14.sp,
+                        lineHeight = 21.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+    
+                // Ingredients checklist card
+                if (recipe.ingredients.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(18.dp))
+                    Card(
+                        shape = RoundedCornerShape(14.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isAmoled) 0.55f else 0.45f)),
+                        border = cardBorder
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Text(
-                                    text = step.number.toString(),
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                    text = stringResource(R.string.recipe_ingredients_title),
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.Bold
                                 )
+                                if (recipe.checkedIngredients.isNotEmpty()) {
+                                    TextButton(onClick = onClearChecked) {
+                                        Text(stringResource(R.string.recipe_clear_checked), fontSize = 12.sp)
+                                    }
+                                }
                             }
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Text(
-                                text = step.text,
-                                fontSize = 15.sp,
-                                lineHeight = 23.sp,
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.94f),
-                                modifier = Modifier.weight(1f)
-                            )
+    
+                            Spacer(modifier = Modifier.height(6.dp))
+    
+                            recipe.ingredients.forEachIndexed { idx, ing ->
+                                if (ing.isSectionHeader) {
+                                    Spacer(modifier = Modifier.height(10.dp))
+                                    Text(
+                                        text = ing.text,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                } else {
+                                    val checked = recipe.checkedIngredients.contains(idx)
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .clickable { onToggleIngredient(idx) }
+                                            .padding(vertical = 6.dp, horizontal = 2.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            imageVector = if (checked) Icons.Filled.CheckBox else Icons.Filled.CheckBoxOutlineBlank,
+                                            contentDescription = null,
+                                            tint = if (checked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(10.dp))
+                                        Text(
+                                            text = ing.text,
+                                            fontSize = 15.sp,
+                                            lineHeight = 21.sp,
+                                            textDecoration = if (checked) TextDecoration.LineThrough else TextDecoration.None,
+                                            color = if (checked) {
+                                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurface
+                                            }
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
+    
+                // Preparation steps
+                if (recipe.steps.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(20.dp))
+                    Text(
+                        text = stringResource(R.string.recipe_steps_title),
+                        fontSize = 19.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+    
+                    recipe.steps.forEach { step ->
+                        if (step.isSectionHeader) {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = step.text,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                        } else {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = 14.dp),
+                                verticalAlignment = Alignment.Top
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(26.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.primaryContainer),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = step.number.toString(),
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Text(
+                                    text = step.text,
+                                    fontSize = 15.sp,
+                                    lineHeight = 23.sp,
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.94f),
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                    }
+                }
+    
+                Spacer(modifier = Modifier.height(24.dp))
             }
-
-            Spacer(modifier = Modifier.height(24.dp))
+            PlatformVerticalScrollbar(
+                state = recipeScrollState,
+                modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight().padding(end = 2.dp)
+            )
         }
     }
 }

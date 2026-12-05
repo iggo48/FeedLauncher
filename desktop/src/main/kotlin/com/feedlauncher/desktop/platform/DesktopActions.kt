@@ -16,7 +16,8 @@ object DesktopActions {
         } catch (_: Exception) {
         }
         try {
-            ProcessBuilder("xdg-open", url).start()
+            if (Os.isWindows) ProcessBuilder("rundll32", "url.dll,FileProtocolHandler", url).start()
+            else ProcessBuilder("xdg-open", url).start()
         } catch (_: Exception) {
         }
     }
