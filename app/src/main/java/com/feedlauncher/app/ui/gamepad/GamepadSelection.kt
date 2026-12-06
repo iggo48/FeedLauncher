@@ -113,6 +113,9 @@ object GamepadSelection {
         if (best != null) {
             selected = best
             ensureVisible(best)
+        } else if ((dir == PadDirection.Left || dir == PadDirection.Right) && sideScroll != null) {
+            // A horizontal lazy row (console chips) may have more items off-screen: let it scroll them in.
+            sideScroll?.invoke(dir == PadDirection.Right)
         } else if (dir == PadDirection.Down || dir == PadDirection.Up) {
             // Nothing composed further that way yet (lazy list): scroll to bring more items in.
             val step = viewport.height * 0.35f
@@ -120,6 +123,9 @@ object GamepadSelection {
         }
         return true
     }
+
+    /** Set by a screen with a horizontal lazy row of pad items; called with true=right when nothing further is composed. */
+    var sideScroll: ((Boolean) -> Unit)? = null
 
     private fun ensureVisible(item: PadItem) {
         val vt = margin

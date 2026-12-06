@@ -1,5 +1,8 @@
 package com.feedlauncher.app.ui.screens
 
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -184,7 +187,17 @@ fun GamesScreen(
         }
 
         if (consoles.isNotEmpty() || GamesAreSteam) {
+            val rowState = androidx.compose.foundation.lazy.rememberLazyListState()
+            val rowScope = rememberCoroutineScope()
+            androidx.compose.runtime.DisposableEffect(rowState) {
+                val hook: (Boolean) -> Unit = { right ->
+                    rowScope.launch { rowState.animateScrollBy(if (right) 400f else -400f) }
+                }
+                com.feedlauncher.app.ui.gamepad.GamepadSelection.sideScroll = hook
+                onDispose { if (com.feedlauncher.app.ui.gamepad.GamepadSelection.sideScroll === hook) com.feedlauncher.app.ui.gamepad.GamepadSelection.sideScroll = null }
+            }
             LazyRow(
+                state = rowState,
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -193,6 +206,7 @@ fun GamesScreen(
                     PlatformChip(
                         selected = filter.isEmpty(),
                         onClick = { chosen = "" },
+                        padKey = "steam",
                         label = stringResource(if (GamesAreSteam) R.string.games_steam else R.string.games_title),
                         logo = steamLogo,
                         fallbackIcon = if (GamesAreSteam) ({ SteamLogo(Modifier.size(28.dp)) }) else null
@@ -204,6 +218,7 @@ fun GamesScreen(
                     PlatformChip(
                         selected = filter == c.id,
                         onClick = { chosen = c.id },
+                        padKey = c.id,
                         label = c.label,
                         logo = logo,
                         fallbackIcon = { ConsoleLogo(c, Modifier.size(32.dp)) }

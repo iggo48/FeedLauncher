@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.19.4
+- Games tab: the console chips (and Steam) can be selected with the D-pad / gamepad (A opens, Left/Right scrolls the row).
+
 ## 1.19.3
 - Games tab speed: switching to the tab no longer rescans the games / ROMs every time (at most once a minute, the refresh button forces it), and ROM covers are kept in memory, so switching consoles shows them instantly; the other consoles' covers are fetched in the background. Fixes the stutter when switching tabs quickly (Retroid Pocket 5).
 

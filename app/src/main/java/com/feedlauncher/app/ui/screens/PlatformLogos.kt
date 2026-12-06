@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import com.feedlauncher.app.R
 import com.feedlauncher.app.data.RomConsole
 
 // Steam logo (Simple Icons, CC0), 24x24 viewBox
@@ -72,13 +73,15 @@ internal fun PlatformChip(
     onClick: () -> Unit,
     label: String,
     logo: Any?,
-    fallbackIcon: (@Composable () -> Unit)?
+    fallbackIcon: (@Composable () -> Unit)?,
+    padKey: String = label
 ) {
+    val pad = Modifier.gamepadItem(key = "chip_" + padKey, a = GamepadAction(R.string.pad_open, onClick))
     if (logo != null) {
         androidx.compose.material3.FilterChip(
             selected = selected,
             onClick = onClick,
-            modifier = Modifier.height(56.dp),
+            modifier = pad.height(56.dp),
             label = {
                 AsyncImage(
                     model = logo,
@@ -92,7 +95,7 @@ internal fun PlatformChip(
         androidx.compose.material3.FilterChip(
             selected = selected,
             onClick = onClick,
-            modifier = Modifier.height(48.dp),
+            modifier = pad.height(48.dp),
             label = {
                 androidx.compose.material3.Text(
                     label,
