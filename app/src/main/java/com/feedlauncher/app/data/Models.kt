@@ -48,15 +48,29 @@ enum class AppThemeMode(@StringRes val labelRes: Int) {
     AMOLED(R.string.theme_amoled),
     DARK(R.string.theme_dark),
     LIGHT(R.string.theme_light),
-    MATERIAL_YOU(R.string.theme_material_you)
+    MATERIAL_YOU(R.string.theme_material_you),
+    CLEAN(R.string.theme_clean)
+}
+
+enum class TabBarPosition(@StringRes val labelRes: Int) {
+    TOP(R.string.tabbar_position_top),
+    BOTTOM(R.string.tabbar_position_bottom),
+    LEFT(R.string.tabbar_position_left),
+    RIGHT(R.string.tabbar_position_right)
+}
+
+enum class TabBarVisibility(@StringRes val labelRes: Int) {
+    ALWAYS(R.string.tabbar_visibility_always),
+    AUTO(R.string.tabbar_visibility_auto),
+    NEVER(R.string.tabbar_visibility_never)
 }
 
 enum class MainTab {
     FEED,
     PODCASTS,
     HOME,
-    RECIPES,
-    SAVED
+    SAVED,
+    GAMES
 }
 
 data class RecipeIngredient(
@@ -84,7 +98,9 @@ data class Recipe(
     val ingredients: List<RecipeIngredient> = emptyList(),
     val steps: List<RecipeStep> = emptyList(),
     val checkedIngredients: Set<Int> = emptySet(),
-    val addedAtSeconds: Long = System.currentTimeMillis() / 1000L
+    val addedAtSeconds: Long = System.currentTimeMillis() / 1000L,
+    /** The recipe board this recipe lives in (null only for legacy recipes before migration). */
+    val boardId: String? = null
 )
 
 sealed class ReaderBlock {
@@ -94,10 +110,30 @@ sealed class ReaderBlock {
     data class Image(val url: String, val caption: String? = null) : ReaderBlock()
 }
 
+/** What a board holds: saved articles, or recipes imported from URLs. */
+enum class BoardType { ARTICLES, RECIPES }
+
+/** A game shown in the Games tab: an installed Android game, or a Steam game on desktop. */
+data class GameEntry(
+    val id: String,
+    val name: String,
+    /** Ready bitmap icon (Android app icons). */
+    val icon: androidx.compose.ui.graphics.ImageBitmap? = null,
+    /** Image URL or local file path (Steam artwork). */
+    val iconSource: String? = null,
+    /** Short text shown behind the image while there is no cover (ROM console tag). */
+    val badge: String? = null,
+    /** Transparent game logo drawn centred over a darkened, blurred [iconSource] (ROM covers). */
+    val logoSource: String? = null,
+    /** Android: package name. Steam: app id. */
+    val launchTarget: String = id
+)
+
 data class SavedBoard(
     val id: String,
     val name: String,
-    val createdAtSeconds: Long = System.currentTimeMillis() / 1000L
+    val createdAtSeconds: Long = System.currentTimeMillis() / 1000L,
+    val type: BoardType = BoardType.ARTICLES
 )
 
 data class SavedArticleEntry(

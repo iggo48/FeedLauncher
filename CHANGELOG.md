@@ -1,5 +1,199 @@
 # Changelog
 
+## 1.19.6
+- Gamepad: the console chips switch the console as soon as the D-pad selection lands on them (no A needed).
+- TheGamesDB: retries the title without a trailing version number; earlier misses are searched again.
+
+## 1.19.5
+- Covers: optional TheGamesDB API key (ROM settings) - box art and clear logos for Switch, 3DS, Wii, GC, PS2, PSP, DS, Dreamcast, PS1, N64 when libretro has none. SteamGridDB stays as the next fallback.
+
+## 1.19.4
+- Games tab: the console chips (and Steam) can be selected with the D-pad / gamepad (A opens, Left/Right scrolls the row).
+
+## 1.19.3
+- Games tab speed: switching to the tab no longer rescans the games / ROMs every time (at most once a minute, the refresh button forces it), and ROM covers are kept in memory, so switching consoles shows them instantly; the other consoles' covers are fetched in the background. Fixes the stutter when switching tabs quickly (Retroid Pocket 5).
+
+## 1.19.2
+- Desktop: back to the GPU renderer on Windows and X11 (the software renderer introduced in 1.19.1 made the app laggy); only Wayland keeps the software fallback. Games tab: the blur layer / dimming of a tile is only created while its hover effect is visible.
+
+## 1.19.1
+- Desktop: **podcasts play without installing anything** - a built-in MP3 player is used when mpv is not found (mpv is still used when installed, and needed for other formats, YouTube / video). Episodes are downloaded first, then played; speed changes the pitch with the built-in player.
+- Desktop: software rendering on every platform, fixing partly highlighted tiles / chips on hover (Windows and X11).
+- Random wallpaper: creates its folder if missing and shows "No connection - try again" when the download fails.
+
+## 1.19.0
+- Wallpaper: **Random wallpaper** button in the clock & wallpaper sheet downloads a random photo from the internet (Picsum, fallback Bing picture of the day) and uses it as the wallpaper (portrait or landscape to match the window).
+- Right mouse button on the clock screen opens the wallpaper & clock customisation sheet (desktop).
+- New default theme is Clean white; the default wallpaper dimming is 0%. Existing choices are kept.
+- Steam logo in the Games tab.
+- Switch (and any ROM with no libretro cover): covers now also come from SteamGridDB when an API key is set in Settings -> ROMs (libretro has no Switch thumbnails at all).
+
+## 1.18.2
+- Games tab: the platform tabs show the platform's original logo only (no text) - console logos bundled from the "Console logos, professionally redrawn" pack. Arcade and Steam fall back to an icon and name until their logo file (`arcade.png`, `steam.png`) is added.
+
+## 1.18.1
+- Games tab: on desktop the Steam games now sit under a chip with the Steam logo, and every console chip shows that platform's icon (RetroArch assets, loaded from the network). The chips are larger (48 dp tall, 16 sp text, bigger icons).
+
+## 1.18.0
+- Games tab: **choose a ROM's logo yourself.** Press and hold a ROM tile (long press / hold the mouse button) to open a picker with every logo the repositories offer (libretro logos and titles, SteamGridDB with your key), or paste an image URL / file path, or pick an image file. Reset returns to the automatic one.
+
+## 1.17.9
+- ROM logos: second source, SteamGridDB, for games the libretro thumbnails have no logo for (e.g. PSP Need for Speed Carbon). Needs a free API key from steamgriddb.com, pasted in Settings -> ROMs; without a key nothing changes (the game title is shown on hover instead).
+
+## 1.17.8
+- Desktop: Steam games in the Games tab now get the same hover effect as ROMs — the cover blurs and the game's logo appears on mouse-over / press / pad selection (logo from Steam's library cache or its image server). Games without a logo show their title over the blurred cover instead.
+
+## 1.17.7
+- Fix (Android): Flycast: the launcher tried to hand over a read grant for the system storage address, which Android refuses (SecurityException), so it fell back to the plain path that Flycast cannot read. The address is now sent without a grant (Flycast reads it with its own folder permission).
+
+## 1.17.6
+- Fix (Android): Flycast still said "Cannot open CDI file" when the ROM folder in Settings was spelled differently from the real folder (e.g. `ROMs` vs `Roms`). Storage ignores letter case but Flycast's folder permission does not, so the address now uses the folder names exactly as they are on disk.
+
+## 1.17.5
+- Fix (Android): Flycast could not open the ROM ("Cannot open CDI file"): it only reads files through Android's storage access (the folder added in its settings). It now gets the system storage document address of the ROM (tree = the console folder, e.g. `Roms/Dreamcast`, matching the content location added in Flycast).
+
+## 1.17.4
+- Fix (Android): Flycast showed "Cannot stat file:///…" — it uses the given address as a literal path, so it now gets the bare path (`/storage/emulated/0/...`) without the `file://` prefix.
+
+## 1.17.3
+- Fix (Android): Flycast started but showed "Storage access failed: Invalid URI: content://…". Flycast now gets the plain file path of the ROM (needs all-files access, same as FeedLauncher); the content URI is only a last resort.
+
+## 1.17.2
+- Fix (Android): Flycast (Dreamcast) failed to start with "Nie udało się uruchomić". The ROM is now sent straight to Flycast's `MainActivity` (no forced MIME type) and, if that is refused, retried with other URI forms (content URI variants, plain file path — `.gdi` / `.cue` try the file path first). The other emulators that are started with a plain "open file" intent get the same retries. Not tested on a device.
+
+## 1.17.1
+- Fix (Android): pins in Saved were shown one per row, with huge images, on narrow phones. They are back to at least 2 columns (more only on wide windows).
+
+## 1.17.0
+- **Windows version of the desktop app** (Windows 10 / 11, 64-bit): portable zip and MSI installer built by CI. Data goes to `%APPDATA%\FeedLauncher`. XInput gamepad support (same controls as on Linux), Steam library detection (registry / Program Files) and launching, ROM emulators found in their usual Windows install folders (RetroArch cores from its `cores` folder), podcasts and videos through mpv (named-pipe control and embedded video on Windows). See `desktop/README.md`.
+
+## 1.16.3
+- ROM tiles go back to the box art (not the in-game screenshot), fitted to the square tile as before; the blur + centred logo on hover / press / pad selection stays.
+
+## 1.16.2
+- ROM tiles now show an **in-game screenshot** instead of the box art (the box art has the title printed on it, and the square crop cut it in half). Games without a screenshot in the repository fall back to the box art. The logo + blur on hover / press / pad selection stays.
+
+## 1.16.1
+- ROM tiles show the plain box art again; the blur + centred game logo now appears only while you hover a game with the mouse, press it, or select it with the gamepad (smooth fade).
+
+## 1.16.0
+- ROM tiles show the **game logo centred on the tile**: the logo (transparent image from the libretro-thumbnails repository) is drawn over the box art, which becomes a blurred, darkened backdrop. Games without a logo in the repository keep the plain box art.
+
+## 1.15.2
+- Fix: some ROMs still had no cover (e.g. PSP "Need for Speed - Carbon - Own the City"). The official game lists of both No-Intro and Redump are now used together (PSP and other systems are spelled differently in each), and every candidate name is checked against the cover repository before it is used, so the first one that really has a cover wins. Found covers are remembered, so the check happens once per game.
+
+## 1.15.1
+- Fix: ROMs got no cover art unless the file name was an exact No-Intro name. Covers are now looked up by matching the (cleaned-up) file name against the console's official game list from the libretro database (cached for 30 days), so "Super Mario World.sfc" or "Pokemon Emerald.gba" find their box art, and multi-disc games work too. Covers come from the libretro-thumbnails repository on GitHub. Consoles without an official list (Switch, arcade) still try the exact file name.
+
+## 1.15.0
+- **ROMs in the Games tab**, split by console. Pick a ROM folder in Settings -> ROMs (put each console's games in a sub folder named after it: snes, gba, ps2, switch, psx, n64, nds, 3ds, gc, wii, genesis, dreamcast, psp, arcade...; loose files are recognised by an unambiguous extension). The Games tab gets a chip per console that has ROMs; tapping a ROM starts it in the console's emulator. Covers are fetched from the libretro thumbnail server when the file name matches (otherwise a console tag is shown).
+- **Emulators**: RetroArch (cores) for most consoles; dedicated emulators for 3DS, Switch, PS2, GameCube / Wii (and optional ones for PSP, PS1, Dreamcast, DS). Each console's emulator can be changed in Settings; Android also offers the system app chooser, desktop a custom command (`{rom}` = game file).
+- Android: needs "all files access" for the ROM folder (Settings shows a button). Launch recipes for the emulators are best effort. Desktop: native installs and Flatpak are tried.
+
+## 1.14.1
+- **Games tab** is now a fixed icon grid: 2 columns in portrait, 4 in landscape (also on desktop, by window shape).
+- Desktop: the **Games tab shows cover art** instead of small icons: the tiles stay square and the cover fills them (centre-cropped). Covers come from Steam's local library cache when it has them, otherwise they are fetched from Steam's CDN and cached.
+
+## 1.14.0
+- **Gamepad support on Android** (Bluetooth / USB pads, Android TV remotes with a pad layout): the same controls as on the desktop. The D-pad selects the main item of a screen (article, episode, pin, board, recipe, game) with a highlight ring, **A** opens it, **X / Y** run its extra actions, **B** goes back, **LB / RB** switch tabs, the **right stick** scrolls, the **left stick** moves between buttons and controls, **Start** opens settings, **Select** goes Home and **R3** shows the full legend. The on-screen controls strip appears while you use the pad; touching the screen hides the selection ring again. The legend is also in Settings -> Layout.
+- Internal: the pad logic (selection, scrolling, button mapping) now lives in shared code used by both the Android app and the desktop app; only reading the device differs.
+
+## 1.13.1
+- Fix (Android): with the tab bar at the top it ran into the front camera / notch. Screens now keep their top content below the camera cut-out (plus a small margin) - the status bar is hidden in this app, so the old status-bar padding was zero. Applies to the tab bar and the top bars of Settings, the reader, recipes, the podcast player, the weather screen and the app drawer.
+
+## 1.13.0
+- **Weather pill on Home** (under the date): current temperature, condition icon and city. Tapping it opens the **weather screen**, which is reachable only from that pill (it is not a tab): current conditions with feels-like, humidity, wind and rain chance, the next 24 hours, a 7-day forecast, sunrise / sunset, and a °C / °F switch. Without a city the pill reads "Add weather" and the screen asks you to search for one (no location permission needed). Data comes from Open-Meteo (free, no account); it is cached, so Home shows the weather instantly, and refreshed in the background (every 30 minutes).
+- **Favorite apps on Home** (Android): round icons in the bottom part of Home, up to 6. Long-press an app in the app drawer to add it to (or remove it from) the favorites; long-press a favorite on Home to remove it or open its info.
+- Desktop: the weather works the same; favorites are not shown (there is no app drawer on desktop).
+
+## 1.12.1
+- Desktop on **Wayland**: the software renderer is now used by default. Through XWayland the GPU renderer left stale pixels, so hover / press overlays piled up (chips turned dark gray) and a white bar showed through button labels. Set `FEEDLAUNCHER_RENDER_API=OPENGL` to get the GPU renderer back (X11 sessions keep using it by default).
+
+## 1.12.0
+- Desktop **gamepad rework**:
+  - **D-pad** now selects the main item of a screen: article, podcast episode, saved pin, board, recipe, game or "load older". The selected item gets a highlight ring and the list follows it automatically (it also works in the Feed now).
+  - **A** opens the selected item, **X / Y** run its extra actions (Feed: save / mark read, Podcasts: from start / mark played, Saved: boards / remove), **B** goes back.
+  - **LB / RB** switch tabs, the **right stick** scrolls, the **left stick** moves between buttons and controls (A presses the focused one). On screens without selectable items (Home, Settings, dialogs) the D-pad moves between buttons as well.
+  - **Start** settings, **Select** Home, **L3** fullscreen, **R3** shows the full controls legend.
+  - New on-screen **controls legend**: a strip with the buttons that matter right now appears at the bottom whenever you use the pad and fades out; R3 opens the full legend; it is also listed in Settings -> Layout.
+- Fullscreen on the pad moved from Y to L3 (F11 still works).
+- Fix: the pad layout is now **detected from the kernel** (axis / button codes) instead of assuming an Xbox pad. On DualShock-style pads the R2 trigger used to be read as the right stick, which scrolled the feed to the top non-stop, blocked scrolling and kept the legend on screen; buttons (Start, L3, R3...) were also shifted. Triggers are ignored; D-pad buttons are supported. Force a layout with `FEEDLAUNCHER_PAD_LAYOUT=xbox|ps`, print detection details with `FEEDLAUNCHER_PAD_DEBUG=1`.
+
+## 1.11.0
+- Feed: back to the previous card layout (multi-column cards) - the social-style feed from 1.10.0 was reverted.
+- Desktop: **fullscreen mode** (F11, Settings -> Layout, or the Y button on a pad).
+- Desktop: **gamepad support** through the Linux joystick API: D-pad / left stick to move between items, right stick to scroll, A to activate, B back, LB / RB to switch tabs, Y fullscreen, Start settings, Select Home. See `desktop/README.md`.
+- Keyboard / gamepad focus is now clearly visible (ring around the focused button) and only the tab that is on screen takes part in focus navigation.
+
+## 1.10.0
+- **Social-style Feed:** one centred timeline column (full width on phones, capped on wide windows); a "stories" row of your sources (ring = unread) above the posts; each post is flat with an avatar, source, "domain - time", a bold title, a big rounded picture, an icon-only action row (read, save, share, mark read) and hairline separators instead of boxed cards.
+- **Bigger tab bar** on wide windows (desktop, tablets, landscape): larger icons, pills and bars.
+- **Hover / press feedback** is now a plain translucent overlay on every button, replacing the Material ripple that drew a lighter band over buttons on desktop.
+- Desktop: a paused video stays paused when mpv has to restart (for example after opening Settings and coming back).
+
+## 1.9.0
+- **Wide layouts** for 16:9 desktop windows, tablets and phones in landscape (decided by the window width, so it also reacts to resizing and rotation):
+  - Feed, Podcasts and recipe lists flow into several columns; Saved pins and boards use more columns; Games get larger icons.
+  - Settings, the reader, recipe details and the full player are centred reading columns instead of stretching across the screen.
+  - The tab bar capsule / bar keeps a sensible width; the Home clock scales down in short windows so it always fits.
+- Desktop: the app opens in a 16:9 window (1280x720, minimum 900x506).
+- Portrait phones keep the single-column layout.
+
+## 1.8.4
+- Auto-hide: the tab bar no longer pops up while you scroll a list. Only real pointer movement or a press on the bar / its edge brings it back, and tiny sideways nudges from touchpad scrolling no longer count as swiping between tabs. The right-edge reveal zone sits next to (not on) the scrollbar.
+
+## 1.8.3
+- Tab bar "Auto-hide" now works on every tab, not just Home: the bar shows for a moment after you arrive on a tab and while swiping, then hides. Hover or touch the bar's screen edge to bring it back; it stays while the pointer is on it.
+- Side panel: tabs other than Home now shrink to make room when the panel is out (Home keeps the full-screen wallpaper with the panel floating over it) and grow back when it hides.
+- Top / bottom bars also give their space back to the page when hidden.
+
+## 1.8.2
+- Side tab bar (left / right): only the tab panel slides in, floating over the content. The page keeps the full screen width and the white strip is gone.
+
+## 1.8.1
+- Clean white: monochrome (near-black) accent instead of blue.
+- Clean white: the tab bar is now a floating capsule with a filled pill marking the selected tab (top, bottom and side positions).
+
+## 1.8.0
+- New theme **Clean white** (Settings -> Appearance): pure white pages, soft grey cards, crisp blue accent and much rounder corners everywhere (buttons, chips, cards, dialogs and the app's own shapes).
+- In the Clean theme the tab bar is always solid: no transparency, no dark gradient and no wallpaper glow over Home or the neighbouring tabs.
+
+## 1.7.0
+- New Settings section **Layout**: every tab (Feed, Podcasts, Saved, Games) can be turned on or off and moved earlier/later; Home can only be moved, never turned off.
+- Tab bar position and visibility moved from Appearance to Layout.
+- The wallpaper edge glow now follows whichever tabs sit next to Home. Turning Podcasts off also stops playback and hides the Home now-playing pill.
+
+## 1.6.0
+- New **Games** tab (fifth tab): square icons with the game name underneath, tap to launch.
+  - Android: lists installed apps that Android classifies as games.
+  - Desktop: lists installed Steam games (native, legacy and Flatpak Steam, all library folders) and launches them through Steam.
+
+## 1.5.0
+- Recipes are merged into the Saved tab (the separate Recipes tab is gone; the tab bar has four tabs).
+- New board type: **recipe boards**. Create one with "New board" -> Recipes, then paste recipe URLs into it to import them. Article boards work as before.
+- Existing recipes are moved into a default "Recipes" board automatically. Board type and a recipe's board are included in backups and WebDAV sync (database upgraded to v2).
+
+## 1.4.0
+- Settings rebuilt into sections: Sync (RSS login, WebDAV login, backup), Appearance (theme, tab bar position and visibility), Defaults (default launcher, Android only), RSS (folders & subscriptions) and Playback (YouTube on/off).
+- The settings button moved into the clock & wallpaper customization sheet and is now a labelled gear (the hamburger on Home is gone).
+- New: tab bar position (top, bottom, left, right) and tab bar visibility (always show, auto-hide, always hide).
+- New: switch to turn YouTube support off (hides YouTube channels, search and video playback).
+
+## 1.3.3
+- Desktop: video no longer restarts when switching tabs or opening menus (the video surface is shrunk instead of removed).
+- Desktop: fixed the pause button of the now-playing widget for videos.
+- Desktop: removed the "Default launcher" option from the menu.
+
+## 1.3.2
+- Desktop: YouTube video plays inside the now-playing widget on the Podcasts tab (no separate window, no separate player screen); other tabs keep the audio going.
+- Desktop: scrollbars on all long lists and screens (Feed, Podcasts, Recipes, Saved, Settings menu, Reader, recipe and player pages).
+- Desktop: scroll with Up / Down / Page Up / Page Down.
+
+## 1.3.1
+- Desktop: scrollbar in the Feed list.
+- Desktop: YouTube video now plays inside the app window (mpv embedded) instead of a separate window; minimizing keeps the audio playing.
+- Desktop: fixed the bundled Java runtime (java.sql etc.) so the packaged app starts.
+
 ## 1.3.0
 - New: Linux desktop version (Compose Multiplatform) sharing the Android code: Home clock & wallpapers, Feed, Podcasts & YouTube, Recipes, Saved. No app drawer. See `desktop/README.md`.
 - Android: no functional changes (code split to share it with desktop).

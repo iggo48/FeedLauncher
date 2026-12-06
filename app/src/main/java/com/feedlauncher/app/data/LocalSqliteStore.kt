@@ -37,6 +37,7 @@ class LocalSqliteStore private constructor(context: Context) :
                 name TEXT NOT NULL,
                 created_at_seconds INTEGER NOT NULL,
                 sort_order INTEGER NOT NULL DEFAULT 0,
+                kind TEXT NOT NULL DEFAULT 'ARTICLES',
                 updated_at INTEGER NOT NULL,
                 deleted_at INTEGER
             )
@@ -106,6 +107,13 @@ class LocalSqliteStore private constructor(context: Context) :
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         onCreate(db)
+        if (oldVersion < 2) {
+            // v2: boards can hold recipes (kind = RECIPES)
+            try {
+                db.execSQL("ALTER TABLE saved_boards ADD COLUMN kind TEXT NOT NULL DEFAULT 'ARTICLES'")
+            } catch (_: Exception) {
+            }
+        }
     }
 
     // ------------------------------------------------------------------
@@ -206,7 +214,7 @@ class LocalSqliteStore private constructor(context: Context) :
     fun getActiveBoards(): List<SavedBoard> {
         val out = mutableListOf<SavedBoard>()
         readableDatabase.rawQuery(
-            "SELECT id, name, created_at_seconds FROM saved_boards WHERE deleted_at IS NULL ORDER BY sort_order ASC, created_at_seconds DESC",
+            "SELECT id, name, created_at_seconds, kind FROM saved_boards WHERE deleted_at IS NULL ORDER BY sort_order ASC, created_at_seconds DESC",
             null
         ).use { c ->
             while (c.moveToNext()) {
@@ -214,7 +222,8 @@ class LocalSqliteStore private constructor(context: Context) :
                     SavedBoard(
                         id = c.getString(0),
                         name = c.getString(1),
-                        createdAtSeconds = c.getLong(2)
+                        createdAtSeconds = c.getLong(2),
+                        type = boardTypeOf(c.getString(3))
                     )
                 )
             }
@@ -249,6 +258,7 @@ class LocalSqliteStore private constructor(context: Context) :
                         put("name", b.name)
                         put("created_at_seconds", b.createdAtSeconds)
                         put("sort_order", idx)
+                        put("kind", b.type.name)
                         put("updated_at", now)
                         putNull("deleted_at")
                     }
@@ -536,13 +546,14 @@ class LocalSqliteStore private constructor(context: Context) :
         root.put("recipes", recipesArr)
 
         val boardsArr = JSONArray()
-        db.rawQuery("SELECT id, name, created_at_seconds, sort_order, updated_at, deleted_at FROM saved_boards", null).use { c ->
+        db.rawQuery("SELECT id, name, created_at_seconds, sort_order, updated_at, deleted_at, kind FROM saved_boards", null).use { c ->
             while (c.moveToNext()) {
                 boardsArr.put(JSONObject().apply {
                     put("id", c.getString(0))
                     put("name", c.getString(1))
                     put("createdAtSeconds", c.getLong(2))
                     put("sortOrder", c.getInt(3))
+                    put("kind", c.getString(6))
                     put("updatedAt", c.getLong(4))
                     if (!c.isNull(5)) put("deletedAt", c.getLong(5))
                 })
@@ -671,6 +682,7 @@ class LocalSqliteStore private constructor(context: Context) :
                         put("name", name)
                         put("created_at_seconds", obj.optLong("createdAtSeconds", 0L))
                         put("sort_order", obj.optInt("sortOrder", 0))
+                        put("kind", boardTypeOf(obj.optString("kind")).name)
                         put("updated_at", rUpdated)
                         if (obj.has("deletedAt") && !obj.isNull("deletedAt")) {
                             put("deleted_at", obj.optLong("deletedAt"))
@@ -821,6 +833,7 @@ class LocalSqliteStore private constructor(context: Context) :
         put("totalTime", r.totalTime)
         put("servings", r.servings)
         put("addedAtSeconds", r.addedAtSeconds)
+        put("boardId", r.boardId.orEmpty())
         put("ingredients", JSONArray().apply {
             r.ingredients.forEach { ing ->
                 put(JSONObject().apply {
@@ -842,6 +855,9 @@ class LocalSqliteStore private constructor(context: Context) :
             r.checkedIngredients.sorted().forEach { put(it) }
         })
     }
+
+    private fun boardTypeOf(raw: String?): BoardType =
+        runCatching { BoardType.valueOf(raw ?: "") }.getOrDefault(BoardType.ARTICLES)
 
     private fun parseRecipeJson(raw: String): Recipe? = try {
         val obj = JSONObject(raw)
@@ -875,7 +891,8 @@ class LocalSqliteStore private constructor(context: Context) :
                 ingredients = ingredients,
                 steps = steps,
                 checkedIngredients = checked,
-                addedAtSeconds = obj.optLong("addedAtSeconds", System.currentTimeMillis() / 1000L)
+                addedAtSeconds = obj.optLong("addedAtSeconds", System.currentTimeMillis() / 1000L),
+                boardId = obj.optString("boardId").takeIf { it.isNotBlank() }
             )
         }
     } catch (_: Exception) {
@@ -1024,7 +1041,7 @@ class LocalSqliteStore private constructor(context: Context) :
 
     companion object {
         private const val DB_NAME = "feedlauncher.db"
-        private const val DB_VERSION = 1
+        private const val DB_VERSION = 2
 
         const val SETTING_WALLPAPER_HASH = "clock_wallpaper_hash"
         const val SETTING_WALLPAPER_LOCAL_PATH = "clock_custom_wallpaper_path"

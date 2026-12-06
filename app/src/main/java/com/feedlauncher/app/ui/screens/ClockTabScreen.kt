@@ -1,6 +1,9 @@
 package com.feedlauncher.app.ui.screens
 
 import com.feedlauncher.app.R
+import com.feedlauncher.app.data.WeatherData
+import com.feedlauncher.app.data.WeatherLocation
+import com.feedlauncher.app.ui.MAX_FAVORITE_APPS
 import androidx.compose.ui.res.stringResource
 import android.content.BroadcastReceiver
 import android.content.ComponentName
@@ -51,7 +54,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.feedlauncher.app.ui.theme.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -63,6 +66,12 @@ import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ColorScheme
@@ -94,6 +103,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import com.feedlauncher.app.ui.theme.LocalWindowHeight
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -154,6 +165,21 @@ data class InstalledLauncherApp(
     val label: String,
     val icon: ImageBitmap?
 )
+
+/** Calls [onRightClick] when a mouse's secondary button is pressed (desktop: opens the wallpaper & clock sheet). */
+private fun Modifier.onRightClick(enabled: Boolean, onRightClick: () -> Unit): Modifier =
+    pointerInput(enabled) {
+        if (!enabled) return@pointerInput
+        awaitPointerEventScope {
+            while (true) {
+                val event = awaitPointerEvent()
+                if (event.type == androidx.compose.ui.input.pointer.PointerEventType.Press && event.buttons.isSecondaryPressed) {
+                    event.changes.forEach { it.consume() }
+                    onRightClick()
+                }
+            }
+        }
+    }
 
 private enum class ClockStyleOption(val id: String, val labelRes: Int) {
     STACKED("STACKED", R.string.clock_style_stacked),
@@ -468,7 +494,14 @@ fun ClockTabScreen(
     appDrawerEnabled: Boolean = AppDrawerSupported,
     nowPlayingTitle: String? = null,
     isNowPlaying: Boolean = false,
-    onNowPlayingClick: () -> Unit = {}
+    onNowPlayingClick: () -> Unit = {},
+    weatherLocation: WeatherLocation? = null,
+    weather: WeatherData? = null,
+    weatherFahrenheit: Boolean = false,
+    isWeatherLoading: Boolean = false,
+    onWeatherClick: () -> Unit = {},
+    favoriteApps: List<String> = emptyList(),
+    onToggleFavoriteApp: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
@@ -482,6 +515,31 @@ fun ClockTabScreen(
     var showSeconds by remember { mutableStateOf(prefs.isClockShowSeconds()) }
     var scrimAlpha by remember { mutableFloatStateOf(prefs.getClockScrimAlpha()) }
     var showCustomizeSheet by remember { mutableStateOf(false) }
+    var isFetchingRandom by remember { mutableStateOf(false) }
+    var randomFailed by remember { mutableStateOf(false) }
+    var windowPortrait by remember { mutableStateOf(true) }
+    val scope = rememberCoroutineScope()
+    val fetchRandomWallpaper: () -> Unit = {
+        if (!isFetchingRandom) {
+            isFetchingRandom = true
+            randomFailed = false
+            scope.launch {
+                val dest = File(context.filesDir, "clock_custom_wallpaper.jpg")
+                val ok = com.feedlauncher.app.util.downloadRandomWallpaper(dest, windowPortrait)
+                if (ok) {
+                    customWallpaperPath = dest.absolutePath
+                    selectedWallpaperId = "custom"
+                    customImageVersion++
+                    prefs.saveClockCustomWallpaperPath(dest.absolutePath)
+                    prefs.saveClockWallpaperId("custom")
+                    onClockSettingsChanged()
+                } else {
+                    randomFailed = true
+                }
+                isFetchingRandom = false
+            }
+        }
+    }
 
     // Reload clock & wallpaper preferences whenever WebDAV pulls remote changes
     LaunchedEffect(settingsSyncNonce) {
@@ -633,6 +691,8 @@ fun ClockTabScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .onSizeChanged { windowPortrait = it.height >= it.width }
+            .onRightClick(!isAppDrawerOpen) { showCustomizeSheet = true }
             .pointerInput(isAppDrawerOpen) {
                 if (!isAppDrawerOpen) {
                     var totalDragY = 0f
@@ -695,40 +755,15 @@ fun ClockTabScreen(
             )
         }
 
-        // 2. Top-Right Menu ("trzy paski") revealed only on wallpaper tap
-        AnimatedVisibility(
-            visible = controlsVisible && !isAppDrawerOpen,
-            enter = fadeIn(),
-            exit = fadeOut(),
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(top = topContentPadding + 12.dp, end = 14.dp)
-        ) {
-            Surface(
-                onClick = {
-                    onToggleControls()
-                    onOpenMenu()
-                },
-                color = Color.Black.copy(alpha = 0.42f),
-                shape = CircleShape,
-                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.24f)),
-                modifier = Modifier.size(44.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Filled.Menu,
-                        contentDescription = stringResource(R.string.menu_title),
-                        tint = Color.White,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
-            }
-        }
+        // (Settings now live in the clock & wallpaper customization sheet - long-press the clock.)
 
         // 3. Center Clock Display (tap opens system Clock app, long-press opens customization)
+        // Short windows (landscape phones, 16:9 desktop windows) shrink the clock so it always fits
+        val clockScale = (LocalWindowHeight.current / 780.dp).coerceIn(0.5f, 1.15f)
         Column(
             modifier = Modifier
                 .align(Alignment.Center)
+                .scale(clockScale)
                 .fillMaxWidth()
                 .padding(
                     start = 24.dp,
@@ -739,7 +774,7 @@ fun ClockTabScreen(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Box(
-                modifier = Modifier.combinedClickable(
+                modifier = Modifier.onRightClick(!isAppDrawerOpen) { showCustomizeSheet = true }.combinedClickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
                     onClick = { openSystemClockApp(context) },
@@ -813,6 +848,19 @@ fun ClockTabScreen(
                 }
             }
 
+            // Weather pill: current conditions; tap opens the weather screen (only reachable from here)
+            Spacer(modifier = Modifier.height(10.dp))
+            HomeWeatherPill(
+                location = weatherLocation,
+                weather = weather,
+                fahrenheit = weatherFahrenheit,
+                isLoading = isWeatherLoading,
+                contentColor = primaryClockColor,
+                containerColor = if (isLightClockText) Color.Black.copy(alpha = 0.24f) else Color.White.copy(alpha = 0.42f),
+                borderColor = if (isLightClockText) Color.White.copy(alpha = 0.22f) else Color(0xFF7A3E1D).copy(alpha = 0.22f),
+                onClick = onWeatherClick
+            )
+
             // Now-playing pill: shows what is playing; tap jumps to the Podcasts tab
             if (!nowPlayingTitle.isNullOrBlank()) {
                 Spacer(modifier = Modifier.height(10.dp))
@@ -855,6 +903,22 @@ fun ClockTabScreen(
             }
         }
 
+        // 3b. Favorite apps: round icons at the bottom (Android; set them with a long-press in the app drawer)
+        if (!isAppDrawerOpen && appDrawerEnabled && favoriteApps.isNotEmpty()) {
+            val favoriteLaunchers = remember(favoriteApps, installedApps) {
+                favoriteApps.mapNotNull { key -> installedApps.firstOrNull { it.favoriteKey() == key } }
+            }
+            FavoriteAppsRow(
+                apps = favoriteLaunchers,
+                onLaunch = { app -> launchInstalledApp(context, app) },
+                onRemove = { app -> onToggleFavoriteApp(app.favoriteKey()) },
+                onInfo = { app -> openAppDetailsSettings(context, app.packageName) },
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = bottomContentPadding + 36.dp)
+            )
+        }
+
         // 4. Subtle minimalist swipe-up handle at the very bottom
         if (!isAppDrawerOpen && appDrawerEnabled) {
             Box(
@@ -885,6 +949,9 @@ fun ClockTabScreen(
                 onOpenAppInfo = { app ->
                     openAppDetailsSettings(context, app.packageName)
                 },
+                favoriteKeys = favoriteApps.toSet(),
+                favoritesFull = favoriteApps.size >= MAX_FAVORITE_APPS,
+                onToggleFavorite = { app -> onToggleFavoriteApp(app.favoriteKey()) },
                 onDismiss = { isAppDrawerOpen = false }
             )
         }
@@ -906,12 +973,39 @@ fun ClockTabScreen(
                     .padding(bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Text(
-                    text = stringResource(R.string.clock_customize_title),
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 18.sp,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(R.string.clock_customize_title),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 18.sp,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f)
+                    )
+                    // Gear: opens all app settings
+                    OutlinedButton(
+                        onClick = {
+                            showCustomizeSheet = false
+                            onOpenMenu()
+                        },
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Settings,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = stringResource(R.string.settings_open_all),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
 
                 // Wallpaper thumbnails strip
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -926,6 +1020,28 @@ fun ClockTabScreen(
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        OutlinedButton(
+                            onClick = fetchRandomWallpaper,
+                            enabled = !isFetchingRandom,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Shuffle,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                stringResource(when {
+                                    isFetchingRandom -> R.string.clock_random_loading
+                                    randomFailed -> R.string.clock_random_failed
+                                    else -> R.string.clock_random_wallpaper
+                                }),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
                         OutlinedButton(
                             onClick = { galleryPicker.launch("image/*") },
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),

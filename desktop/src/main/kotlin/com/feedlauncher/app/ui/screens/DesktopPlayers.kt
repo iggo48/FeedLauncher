@@ -31,10 +31,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.awt.SwingPanel
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -65,6 +69,7 @@ internal fun YouTubeSignInDialog(onDismiss: () -> Unit, onSignedIn: () -> Unit) 
 // --- app drawer: intentionally not part of the desktop version -----------------------------------
 
 internal const val AppDrawerSupported = false
+internal const val DefaultLauncherSettingSupported = false
 
 internal suspend fun loadInstalledLauncherApps(context: Context): List<InstalledLauncherApp> = emptyList()
 
@@ -74,6 +79,9 @@ internal fun AppDrawerOverlay(
     isLoading: Boolean,
     onLaunchApp: (InstalledLauncherApp) -> Unit,
     onOpenAppInfo: (InstalledLauncherApp) -> Unit,
+    favoriteKeys: Set<String>,
+    favoritesFull: Boolean,
+    onToggleFavorite: (InstalledLauncherApp) -> Unit,
     onDismiss: () -> Unit
 ) {
 }
@@ -86,7 +94,7 @@ internal fun openSystemClockApp(context: Context) {}
 
 private fun openInMpv(url: String) {
     try {
-        ProcessBuilder("mpv", "--force-window=immediate", "--ytdl-format=bestvideo[height<=1080]+bestaudio/best", "--", url)
+        ProcessBuilder(com.feedlauncher.desktop.platform.Os.mpv(), "--force-window=immediate", "--ytdl-format=bestvideo[height<=1080]+bestaudio/best", "--", url)
             .redirectErrorStream(true)
             .redirectOutput(ProcessBuilder.Redirect.DISCARD)
             .start()
@@ -132,8 +140,8 @@ fun InAppYouTubePlayerBox(
 }
 
 /**
- * Desktop video player screen: playback runs in an mpv window (YouTube via yt-dlp), controlled from the same
- * transport UI as podcasts.
+ * Desktop video player. There is no separate screen: mpv (YouTube via yt-dlp) renders into the now-playing widget
+ * on the Podcasts tab ([PlatformVideoSurface]). When that widget is not on screen only the audio keeps playing.
  */
 @Composable
 fun YouTubeEpisodePlayerScreen(
@@ -156,16 +164,33 @@ fun YouTubeEpisodePlayerScreen(
             scope = scope,
             onProgressUpdate = { _, pos, dur -> onProgress(pos, dur) },
             onEpisodeCompleted = { onProgress(episode.durationSeconds * 1000L, episode.durationSeconds * 1000L) },
-            video = true
+            video = true,
+            ownerTag = "video_player_${episode.id}"
         )
     }
     val state by player.state.collectAsState()
 
-    LaunchedEffect(episode.id) {
-        val url = episode.videoUrl?.takeIf { it.isNotBlank() }
+    val windowId = DesktopVideo.windowId
+    val mediaUrl = remember(episode.id) {
+        episode.videoUrl?.takeIf { it.isNotBlank() }
             ?: episode.videoId?.takeIf { it.isNotBlank() }?.let { "https://www.youtube.com/watch?v=$it" }
             ?: episode.audioUrl
-        if (url != null) player.playUrl(episode, url, startSeconds * 1000L)
+    }
+    var started by remember(episode.id) { mutableStateOf(false) }
+    var launchedWindowId by remember(episode.id) { mutableLongStateOf(-1L) }
+    // Embedded video while the widget canvas exists, audio-only otherwise. The short delay lets the canvas appear
+    // first, so starting an episode does not launch mpv twice.
+    LaunchedEffect(episode.id, windowId) {
+        val url = mediaUrl ?: return@LaunchedEffect
+        kotlinx.coroutines.delay(350)
+        if (started && launchedWindowId == windowId) return@LaunchedEffect   // already playing into this window
+        val before = player.state.value
+        val resumeMs = if (started) before.positionMs else startSeconds * 1000L
+        // Switching between embedded video and audio-only restarts mpv; keep a paused video paused.
+        val keepPaused = started && !before.isPlaying && !before.isBuffering
+        started = true
+        launchedWindowId = windowId
+        player.playUrl(episode, url, resumeMs, windowId = windowId, audioOnly = windowId == 0L, paused = keepPaused)
     }
     DisposableEffect(episode.id) {
         onDispose { player.stop() }
@@ -173,96 +198,8 @@ fun YouTubeEpisodePlayerScreen(
     LaunchedEffect(state.isPlaying, state.positionMs / 1000, state.durationMs / 1000) {
         onPlaybackSnapshot(state.isPlaying, (state.positionMs / 1000).toInt(), (state.durationMs / 1000).toInt())
     }
-
-    if (!visible) return
-
-    val artwork = episode.imageUrl?.takeIf { it.isNotBlank() }
-        ?: episode.videoId?.let { "https://i.ytimg.com/vi/$it/hqdefault.jpg" }
-
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        topBar = {
-            PlayerTopBar(
-                channelTitle = episode.channelTitle,
-                isPlayed = isPlayed,
-                playedContentDescription = stringResource(R.string.podcasts_watched_cd),
-                onBack = onBack,
-                onTogglePlayed = onTogglePlayed,
-                onShare = onShare
-            )
-        }
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .navigationBarsPadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 18.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth(0.75f)
-                    .aspectRatio(16f / 9f)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Color.Black),
-                contentAlignment = Alignment.Center
-            ) {
-                if (artwork != null) {
-                    AsyncImage(
-                        model = artwork,
-                        contentDescription = episode.title,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-            }
-
-            androidx.compose.foundation.layout.Spacer(Modifier.size(width = 0.dp, height = 8.dp))
-            Text(
-                text = "Video plays in the mpv window",
-                fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
-            )
-            androidx.compose.foundation.layout.Spacer(Modifier.size(width = 0.dp, height = 14.dp))
-
-            PlayerTitleBlock(episode = episode, centered = true)
-
-            if (!state.errorMessage.isNullOrBlank()) {
-                androidx.compose.foundation.layout.Spacer(Modifier.size(width = 0.dp, height = 10.dp))
-                Text(
-                    text = state.errorMessage.orEmpty(),
-                    color = MaterialTheme.colorScheme.error,
-                    fontSize = 13.sp,
-                    textAlign = TextAlign.Center
-                )
-            }
-
-            androidx.compose.foundation.layout.Spacer(Modifier.size(width = 0.dp, height = 18.dp))
-
-            PlayerTransportControls(
-                resetKey = episode.id,
-                positionMs = state.positionMs,
-                durationMs = state.durationMs,
-                isPlaying = state.isPlaying,
-                isBuffering = state.isBuffering,
-                playbackSpeed = state.playbackSpeed,
-                onTogglePlayPause = { player.togglePlayPause() },
-                onSeekTo = { player.seekTo(it) },
-                onSeekBy = { player.seekBy(it) },
-                onCycleSpeed = {
-                    val speeds = listOf(1.0f, 1.25f, 1.5f, 1.75f, 2.0f)
-                    val idx = speeds.indexOfFirst { kotlin.math.abs(it - state.playbackSpeed) < 0.05f }
-                    player.setSpeed(speeds[(idx + 1) % speeds.size])
-                }
-            )
-
-            PlayerDescription(
-                header = stringResource(R.string.podcasts_episode_desc),
-                text = episode.description
-            )
-        }
+    // Tapping the widget asks to "open the player": the video is already in the widget, so just stay there.
+    LaunchedEffect(visible) {
+        if (visible) onBack()
     }
 }
