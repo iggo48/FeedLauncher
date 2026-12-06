@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.19.3
+- Games tab speed: switching to the tab no longer rescans the games / ROMs every time (at most once a minute, the refresh button forces it), and ROM covers are kept in memory, so switching consoles shows them instantly; the other consoles' covers are fetched in the background. Fixes the stutter when switching tabs quickly (Retroid Pocket 5).
+
 ## 1.19.2
 - Desktop: back to the GPU renderer on Windows and X11 (the software renderer introduced in 1.19.1 made the app laggy); only Wayland keeps the software fallback. Games tab: the blur layer / dimming of a tile is only created while its hover effect is visible.
 

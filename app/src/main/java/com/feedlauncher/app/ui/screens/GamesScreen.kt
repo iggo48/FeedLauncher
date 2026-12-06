@@ -66,6 +66,17 @@ import com.feedlauncher.app.data.GameEntry
 import com.feedlauncher.app.data.GamesEmptyHintRes
 import com.feedlauncher.app.data.GamesAreSteam
 
+/** Session-wide cache of ROM art (path -> art), so switching consoles does not reload covers. */
+internal object RomCoverMemory {
+    val map = java.util.concurrent.ConcurrentHashMap<String, RomArt>()
+    fun forPaths(paths: List<String>): Map<String, RomArt> = paths.mapNotNull { p -> map[p]?.let { p to it } }.toMap()
+    @Volatile var handledVersion = 0
+    private val tried: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+    fun putAll(items: Map<String, RomArt>, asked: List<RomEntry>) { map.putAll(items); asked.forEach { tried.add(it.path) } }
+    fun allTried(roms: List<RomEntry>): Boolean = roms.all { tried.contains(it.path) }
+    fun clear(paths: List<String>) { paths.forEach { map.remove(it); tried.remove(it) } }
+}
+
 /** Games tab: square icons with the game name underneath. */
 @Composable
 fun GamesScreen(
@@ -89,9 +100,29 @@ fun GamesScreen(
     // Cover art: matched against the console's official game list, so it appears a moment after the tiles
     var coversVersion by remember { mutableStateOf(0) }
     var logoRom by remember { mutableStateOf<RomEntry?>(null) }
-    val covers by produceState(emptyMap<String, RomArt>(), roms, filter, coversVersion) {
-        value = if (filter.isEmpty()) emptyMap()
-        else resolveRomCovers(context, roms.filter { it.consoleId == filter })
+    // Covers are kept in memory for the whole session: switching consoles shows them at once, and the other consoles are
+    // resolved in the background after the visible one.
+    val romPaths = remember(roms) { roms.map { it.path } }
+    val covers by produceState(
+        initialValue = if (filter.isEmpty()) emptyMap() else RomCoverMemory.forPaths(roms.filter { it.consoleId == filter }.map { it.path }),
+        romPaths, filter, coversVersion
+    ) {
+        if (coversVersion != RomCoverMemory.handledVersion) {
+            RomCoverMemory.handledVersion = coversVersion
+            RomCoverMemory.clear(roms.map { it.path })
+        }
+        if (filter.isEmpty()) { value = emptyMap(); return@produceState }
+        val visible = roms.filter { it.consoleId == filter }
+        value = RomCoverMemory.forPaths(visible.map { it.path })
+        if (!RomCoverMemory.allTried(visible)) {
+            RomCoverMemory.putAll(resolveRomCovers(context, visible), visible)
+            value = RomCoverMemory.forPaths(visible.map { it.path })
+        }
+        for (other in roms.map { it.consoleId }.distinct().filter { it != filter }) {
+            val group = roms.filter { it.consoleId == other }
+            if (RomCoverMemory.allTried(group)) continue
+            RomCoverMemory.putAll(resolveRomCovers(context, group), group)
+        }
     }
     val shownGames: List<GameEntry> = if (filter.isEmpty()) games else remember(roms, filter, covers) {
         roms.filter { it.consoleId == filter }.map { rom ->

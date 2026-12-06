@@ -744,7 +744,8 @@ class FeedLauncherViewModel(application: Application) : AndroidViewModel(applica
     fun selectTab(tab: MainTab) {
         val current = _uiState.value
         _uiState.update { it.copy(currentTab = tab) }
-        if (tab == MainTab.GAMES) loadGames()
+        // reload at most once a minute when switching tabs; the refresh button forces it
+        if (tab == MainTab.GAMES) loadGames(force = false)
 
         if (tab == MainTab.PODCASTS && current.podcastChannels.isNotEmpty() && current.podcastEpisodes.isEmpty()) {
             refreshPodcasts()
@@ -759,8 +760,13 @@ class FeedLauncherViewModel(application: Application) : AndroidViewModel(applica
     private var gamesJob: Job? = null
 
     /** (Re)loads the Games tab: installed games on Android, the Steam library on desktop. */
-    fun loadGames() {
+    private var gamesLoadedAt = 0L
+
+    fun loadGames(force: Boolean = true) {
         if (gamesJob?.isActive == true) return
+        val state = _uiState.value
+        if (!force && (state.games.isNotEmpty() || state.roms.isNotEmpty()) &&
+            System.currentTimeMillis() - gamesLoadedAt < 60_000L) return
         gamesJob = viewModelScope.launch {
             _uiState.update { it.copy(isLoadingGames = true) }
             val loaded = try {
@@ -777,7 +783,15 @@ class FeedLauncherViewModel(application: Application) : AndroidViewModel(applica
             } catch (_: Exception) {
                 emptyList()
             }
-            _uiState.update { it.copy(games = loaded, roms = roms, isLoadingGames = false) }
+            gamesLoadedAt = System.currentTimeMillis()
+            // keep the old lists when nothing changed so the Games tab does not recompose / reload covers for nothing
+            _uiState.update {
+                it.copy(
+                    games = if (it.games.map { g -> g.id } == loaded.map { g -> g.id }) it.games else loaded,
+                    roms = if (it.roms.map { r -> r.path } == roms.map { r -> r.path }) it.roms else roms,
+                    isLoadingGames = false
+                )
+            }
         }
     }
 
