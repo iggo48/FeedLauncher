@@ -156,6 +156,13 @@ object RomSettings {
         prefs(context).edit().putString("sgdb_key", key.trim()).apply()
     }
 
+    /** TheGamesDB API key (optional): box art / logos for consoles the libretro thumbnails do not cover (Switch). */
+    fun theGamesDbKey(context: Context): String = prefs(context).getString("tgdb_key", null).orEmpty()
+
+    fun setTheGamesDbKey(context: Context, key: String) {
+        prefs(context).edit().putString("tgdb_key", key.trim()).apply()
+    }
+
     fun emulatorFor(context: Context, consoleId: String): String {
         val saved = prefs(context).getString("emu_$consoleId", null)
         return saved?.takeIf { id -> RomEmulators.forConsole(consoleId).any { it.id == id } }

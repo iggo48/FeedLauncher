@@ -523,6 +523,8 @@
     <string name="settings_section_roms">ROM-y</string>
     <string name="roms_folder_title">Folder z ROM-ami</string>
     <string name="roms_folder_hint">Wrzuć ROM-y każdej konsoli do podfolderu o jej nazwie (snes, gba, ps2, switch...) - zakładka Gry pogrupuje je wtedy według konsol. Pliki poza takimi folderami są rozpoznawane po rozszerzeniu, jeśli jest jednoznaczne.</string>
+    <string name="roms_tgdb_title">Klucz API TheGamesDB (opcjonalnie)</string>
+    <string name="roms_tgdb_hint">Okładki i logo dla konsol, których libretro nie ma (Switch, 3DS, Wii...). Wklej klucz API z thegamesdb.net i odśwież zakładkę Gry.</string>
     <string name="roms_sgdb_title">Klucz API SteamGridDB (opcjonalnie)</string>
     <string name="roms_sgdb_hint">Służy do szukania logo gry, gdy w miniaturach libretro go brak. Darmowy klucz weźmiesz na steamgriddb.com (Profil - Preferences - API); wklej go tutaj i odśwież zakładkę Gry.</string>
     <string name="roms_logo_title">Logo: %1$s</string>

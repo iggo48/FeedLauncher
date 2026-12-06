@@ -95,6 +95,25 @@ internal fun RomSettingsCard() {
             )
 
             Spacer(Modifier.height(12.dp))
+            var tgdbKey by remember { mutableStateOf(RomSettings.theGamesDbKey(context)) }
+            Text(stringResource(R.string.roms_tgdb_title), fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            Text(
+                text = stringResource(R.string.roms_tgdb_hint),
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(8.dp))
+            OutlinedTextField(
+                value = tgdbKey,
+                onValueChange = {
+                    tgdbKey = it
+                    RomSettings.setTheGamesDbKey(context, it)
+                },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Spacer(Modifier.height(12.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically

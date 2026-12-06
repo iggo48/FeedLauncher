@@ -128,6 +128,51 @@ private fun httpGet(url: String, bearer: String): String? = try {
     null
 }
 
+
+private val TgdbPlatforms = mapOf(
+    "switch" to 4971, "3ds" to 4912, "wii" to 9, "gc" to 2, "ps2" to 11, "psp" to 13, "nds" to 8, "dreamcast" to 16,
+    "psx" to 10, "n64" to 3
+)
+
+/** Box art and clear logo for [title] from TheGamesDB (free API key from the user): (cover, logo-or-null), or null. */
+private fun theGamesDbArt(console: RomConsole, title: String, key: String): Pair<String, String?>? {
+    val term = title.replace(Regex("\\s*[\\(\\[][^\\)\\]]*[\\)\\]]"), " ").replace(Regex("\\s+"), " ").trim()
+    val platform = TgdbPlatforms[console.id] ?: return null
+    if (term.isEmpty()) return null
+    return try {
+        val body = httpGetPlain(
+            "https://api.thegamesdb.net/v1/Games/ByGameName?apikey=${enc(key)}&name=${enc(term)}&filter%5Bplatform%5D=$platform&include=boxart"
+        ) ?: return null
+        val root = org.json.JSONObject(body)
+        val games = root.optJSONObject("data")?.optJSONArray("games") ?: return null
+        if (games.length() == 0) return null
+        val id = games.getJSONObject(0).optInt("id", 0).toString()
+        val box = root.optJSONObject("include")?.optJSONObject("boxart") ?: return null
+        val base = box.optJSONObject("base_url")?.optString("original").orEmpty().ifEmpty { return null }
+        val arr = box.optJSONObject("data")?.optJSONArray(id) ?: return null
+        var cover: String? = null
+        var logo: String? = null
+        for (i in 0 until arr.length()) {
+            val o = arr.getJSONObject(i)
+            val url = base + o.optString("filename")
+            if (o.optString("type") == "boxart" && o.optString("side") == "front" && cover == null) cover = url
+            if (o.optString("type") == "clearlogo" && logo == null) logo = url
+        }
+        cover?.let { it to logo }
+    } catch (_: Exception) {
+        null
+    }
+}
+
+private fun httpGetPlain(url: String): String? = try {
+    val conn = URL(url).openConnection() as HttpURLConnection
+    conn.connectTimeout = 15000
+    conn.readTimeout = 30000
+    if (conn.responseCode == 200) conn.inputStream.bufferedReader().use { it.readText() } else null
+} catch (_: Exception) {
+    null
+}
+
 /** A logo (transparent PNG) for [title] from SteamGridDB, or null. Needs the user's API key. */
 private fun steamGridDbLogo(title: String, key: String): String? {
     val term = title.replace(Regex("\\s*[\\(\\[][^\\)\\]]*[\\)\\]]"), " ").replace(Regex("\\s+"), " ").trim()
@@ -244,6 +289,13 @@ suspend fun resolveRomCovers(context: Context, roms: List<RomEntry>): Map<String
                 val p = line.split('\t')
                 if (p.size == 2) sgdbCoverKnown[p[0]] = p[1]
             }
+            val tgdbKey = RomSettings.theGamesDbKey(context)
+            val tgdbCache = File(dir, "tgdb_${console.id}.txt")
+            val tgdbKnown = HashMap<String, Pair<String, String>>()
+            if (tgdbCache.isFile) tgdbCache.readLines().forEach { line ->
+                val p = line.split('\t')
+                if (p.size == 3) tgdbKnown[p[0]] = p[1] to p[2]
+            }
             group.chunked(8).forEach { chunk ->
                 chunk.map { rom ->
                     async {
@@ -257,6 +309,23 @@ suspend fun resolveRomCovers(context: Context, roms: List<RomEntry>): Map<String
                                 synchronized(cache) {
                                     try { cache.appendText("${rom.fileName}\t$cover\t${logo ?: "-"}\n") } catch (_: Exception) {}
                                 }
+                            }
+                        }
+                        if (entry == null && tgdbKey.isNotEmpty() && TgdbPlatforms.containsKey(console.id)) {
+                            var t = tgdbKnown[rom.fileName]
+                            if (t == null) {
+                                val r = theGamesDbArt(console, rom.displayName, tgdbKey)
+                                t = (r?.first ?: "-") to (r?.second ?: "-")
+                                // only remember hits and real misses, not a failed request (r == null also covers errors; retried next session)
+                                if (r != null) synchronized(tgdbCache) {
+                                    try { tgdbCache.appendText("${rom.fileName}\t${t.first}\t${t.second}\n") } catch (_: Exception) {}
+                                }
+                            }
+                            if (t.first != "-") {
+                                val logo = RomSettings.logoOverride(context, rom.fileName) ?: t.second.takeIf { it != "-" }
+                                    ?: if (sgdbKey.isNotEmpty()) (sgdbKnown[rom.fileName]?.takeIf { it != "-" } ?: steamGridDbLogo(rom.displayName, sgdbKey)) else null
+                                result[rom.path] = RomArt(t.first, logo)
+                                return@async
                             }
                         }
                         if (entry == null && sgdbKey.isNotEmpty()) {

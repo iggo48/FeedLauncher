@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.19.5
+- Covers: optional TheGamesDB API key (ROM settings) - box art and clear logos for Switch, 3DS, Wii, GC, PS2, PSP, DS, Dreamcast, PS1, N64 when libretro has none. SteamGridDB stays as the next fallback.
+
 ## 1.19.4
 - Games tab: the console chips (and Steam) can be selected with the D-pad / gamepad (A opens, Left/Right scrolls the row).
 
