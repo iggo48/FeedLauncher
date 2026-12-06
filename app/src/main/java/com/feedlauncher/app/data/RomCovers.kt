@@ -140,12 +140,19 @@ private fun theGamesDbArt(console: RomConsole, title: String, key: String): Pair
     val platform = TgdbPlatforms[console.id] ?: return null
     if (term.isEmpty()) return null
     return try {
-        val body = httpGetPlain(
-            "https://api.thegamesdb.net/v1/Games/ByGameName?apikey=${enc(key)}&name=${enc(term)}&filter%5Bplatform%5D=$platform&include=boxart"
-        ) ?: return null
-        val root = org.json.JSONObject(body)
-        val games = root.optJSONObject("data")?.optJSONArray("games") ?: return null
-        if (games.length() == 0) return null
+        // names: the title as is, then without a trailing version / "disc" tag; the platform filter first, then none (picking by platform)
+        val terms = listOf(term, term.replace(Regex("\\s+(v|ver|version)?\\.?\\d+(\\.\\d+)*$", RegexOption.IGNORE_CASE), "").trim()).distinct()
+        var root: org.json.JSONObject? = null
+        var games: org.json.JSONArray? = null
+        for (t in terms) {
+            val body = httpGetPlain(
+                "https://api.thegamesdb.net/v1/Games/ByGameName?apikey=${enc(key)}&name=${enc(t)}&filter%5Bplatform%5D=$platform&include=boxart"
+            ) ?: continue
+            val r = org.json.JSONObject(body)
+            val g = r.optJSONObject("data")?.optJSONArray("games")
+            if (g != null && g.length() > 0) { root = r; games = g; break }
+        }
+        if (root == null || games == null) return null
         val id = games.getJSONObject(0).optInt("id", 0).toString()
         val box = root.optJSONObject("include")?.optJSONObject("boxart") ?: return null
         val base = box.optJSONObject("base_url")?.optString("original").orEmpty().ifEmpty { return null }
@@ -290,7 +297,7 @@ suspend fun resolveRomCovers(context: Context, roms: List<RomEntry>): Map<String
                 if (p.size == 2) sgdbCoverKnown[p[0]] = p[1]
             }
             val tgdbKey = RomSettings.theGamesDbKey(context)
-            val tgdbCache = File(dir, "tgdb_${console.id}.txt")
+            val tgdbCache = File(dir, "tgdb2_${console.id}.txt")
             val tgdbKnown = HashMap<String, Pair<String, String>>()
             if (tgdbCache.isFile) tgdbCache.readLines().forEach { line ->
                 val p = line.split('\t')

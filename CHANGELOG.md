@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.19.6
+- Gamepad: the console chips switch the console as soon as the D-pad selection lands on them (no A needed).
+- TheGamesDB: retries the title without a trailing version number; earlier misses are searched again.
+
 ## 1.19.5
 - Covers: optional TheGamesDB API key (ROM settings) - box art and clear logos for Switch, 3DS, Wii, GC, PS2, PSP, DS, Dreamcast, PS1, N64 when libretro has none. SteamGridDB stays as the next fallback.
 

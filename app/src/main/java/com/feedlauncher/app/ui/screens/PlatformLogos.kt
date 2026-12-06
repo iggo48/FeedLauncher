@@ -77,6 +77,11 @@ internal fun PlatformChip(
     padKey: String = label
 ) {
     val pad = Modifier.gamepadItem(key = "chip_" + padKey, a = GamepadAction(R.string.pad_open, onClick))
+    // Moving the gamepad selection onto a chip switches to its console right away (no A needed).
+    val padOn = com.feedlauncher.app.ui.gamepad.GamepadSelection.itemsMode &&
+        com.feedlauncher.app.ui.gamepad.GamepadSelection.enabled &&
+        com.feedlauncher.app.ui.gamepad.GamepadSelection.selected?.id == "chip_" + padKey
+    androidx.compose.runtime.LaunchedEffect(padOn) { if (padOn && !selected) onClick() }
     if (logo != null) {
         androidx.compose.material3.FilterChip(
             selected = selected,
