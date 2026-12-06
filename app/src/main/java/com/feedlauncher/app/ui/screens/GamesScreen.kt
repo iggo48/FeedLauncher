@@ -289,9 +289,15 @@ private fun GameTile(game: GameEntry, onClick: () -> Unit, onLongClick: (() -> U
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .fillMaxSize()
-                            .blur((14f * reveal).dp, androidx.compose.ui.draw.BlurredEdgeTreatment.Unbounded)
+                            // the blur layer is only created while the effect is visible (a blur layer per tile is costly)
+                            .then(
+                                if (reveal > 0.01f) Modifier.blur((14f * reveal).dp, androidx.compose.ui.draw.BlurredEdgeTreatment.Unbounded)
+                                else Modifier
+                            )
                     )
-                    Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f * reveal)))
+                    if (reveal > 0.01f) {
+                        Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f * reveal)))
+                    }
                     if (game.logoSource != null && !logoFailed) {
                         AsyncImage(
                             model = game.logoSource,

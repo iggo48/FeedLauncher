@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.19.2
+- Desktop: back to the GPU renderer on Windows and X11 (the software renderer introduced in 1.19.1 made the app laggy); only Wayland keeps the software fallback. Games tab: the blur layer / dimming of a tile is only created while its hover effect is visible.
+
 ## 1.19.1
 - Desktop: **podcasts play without installing anything** - a built-in MP3 player is used when mpv is not found (mpv is still used when installed, and needed for other formats, YouTube / video). Episodes are downloaded first, then played; speed changes the pitch with the built-in player.
 - Desktop: software rendering on every platform, fixing partly highlighted tiles / chips on hover (Windows and X11).
