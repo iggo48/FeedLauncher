@@ -120,6 +120,32 @@ suspend fun loadInstalledGames(context: Context): List<GameEntry> = withContext(
     games.values.sortedWith { a, b -> collator.compare(a.name, b.name) }
 }
 
+/** Desktop: a recomp is a program / script / AppImage, chosen with a file dialog. */
+internal const val RecompTargetIsApp = false
+
+internal fun installedAppChoices(context: Context): List<Pair<String, String>> = emptyList()
+
+/** Starts a recomp (path of a program) in its own folder. Returns false when it could not be started. */
+internal fun launchRecomp(context: Context, target: String): Boolean {
+    val file = java.io.File(target)
+    if (!file.isFile) return false
+    val cmds = if (Os.isWindows) {
+        if (file.extension.equals("exe", true)) listOf(listOf(file.absolutePath)) else listOf(listOf("cmd", "/c", "start", "", file.absolutePath))
+    } else {
+        file.setExecutable(true)
+        listOf(listOf(file.absolutePath), listOf("xdg-open", file.absolutePath))
+    }
+    for (cmd in cmds) {
+        try {
+            ProcessBuilder(cmd).directory(file.parentFile).redirectErrorStream(true)
+                .redirectOutput(ProcessBuilder.Redirect.DISCARD).start()
+            return true
+        } catch (_: Exception) {
+        }
+    }
+    return false
+}
+
 fun launchGame(context: Context, game: GameEntry) {
     val url = "steam://rungameid/${game.launchTarget}"
     val commands = if (Os.isWindows) {

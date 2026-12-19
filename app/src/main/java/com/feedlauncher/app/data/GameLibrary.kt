@@ -55,6 +55,37 @@ suspend fun loadInstalledGames(context: Context): List<GameEntry> = withContext(
     games.values.sortedWith { a, b -> collator.compare(a.name, b.name) }
 }
 
+/** Android: a recomp is an installed app, picked from the list below. */
+internal const val RecompTargetIsApp = true
+
+/** Installed launchable apps (label to package name), for choosing a recomp's app. */
+internal fun installedAppChoices(context: Context): List<Pair<String, String>> {
+    val pm = context.packageManager
+    val main = Intent(Intent.ACTION_MAIN, null).apply { addCategory(Intent.CATEGORY_LAUNCHER) }
+    val collator = Collator.getInstance(Locale.getDefault()).apply { strength = Collator.PRIMARY }
+    return try {
+        pm.queryIntentActivities(main, 0)
+            .mapNotNull { ri -> ri.activityInfo?.packageName?.let { (ri.loadLabel(pm)?.toString() ?: it) to it } }
+            .filter { it.second != context.packageName }
+            .distinctBy { it.second }
+            .sortedWith { a, b -> collator.compare(a.first, b.first) }
+    } catch (_: Exception) {
+        emptyList()
+    }
+}
+
+/** Starts a recomp (package name). Returns false when it could not be started. */
+internal fun launchRecomp(context: Context, target: String): Boolean = try {
+    val intent = context.packageManager.getLaunchIntentForPackage(target)
+    if (intent == null) false else {
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(intent)
+        true
+    }
+} catch (_: Exception) {
+    false
+}
+
 fun launchGame(context: Context, game: GameEntry) {
     try {
         val intent = context.packageManager.getLaunchIntentForPackage(game.launchTarget) ?: return

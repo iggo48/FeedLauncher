@@ -59,6 +59,10 @@ internal fun rememberImagePicker(onPicked: (String) -> Unit): () -> Unit {
     return { launcher.launch("image/*") }
 }
 
+/** Android: recomps are picked from the installed apps, so there is no file dialog. */
+@Composable
+internal fun rememberFilePicker(onPicked: (String) -> Unit): () -> Unit = {}
+
 /** Android: a bundled logo from assets/logos (null if the file does not exist), as an image model for coil. */
 @Composable
 internal fun rememberBundledLogo(name: String): Any? {

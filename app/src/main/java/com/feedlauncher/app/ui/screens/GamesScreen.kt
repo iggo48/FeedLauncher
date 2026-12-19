@@ -66,6 +66,11 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.feedlauncher.app.R
 import com.feedlauncher.app.data.GameEntry
+import com.feedlauncher.app.data.RecompEntry
+import com.feedlauncher.app.data.RecompStore
+import com.feedlauncher.app.data.launchRecomp
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Memory
 import com.feedlauncher.app.data.GamesEmptyHintRes
 import com.feedlauncher.app.data.GamesAreSteam
 
@@ -79,6 +84,8 @@ internal object RomCoverMemory {
     fun allTried(roms: List<RomEntry>): Boolean = roms.all { tried.contains(it.path) }
     fun clear(paths: List<String>) { paths.forEach { map.remove(it); tried.remove(it) } }
 }
+
+private const val RECOMPS = "recomps"
 
 /** Games tab: square icons with the game name underneath. */
 @Composable
@@ -97,9 +104,14 @@ fun GamesScreen(
         val present = roms.map { it.consoleId }.toSet()
         RomConsoles.all.filter { it.id in present }
     }
-    val filter = chosen?.takeIf { it.isEmpty() || consoles.any { c -> c.id == it } }
+    val filter = chosen?.takeIf { it.isEmpty() || it == RECOMPS || consoles.any { c -> c.id == it } }
         ?: if (games.isEmpty() && consoles.isNotEmpty()) consoles.first().id else ""
     val context = LocalContext.current
+    // Recomps: ports / recompilations the user added by hand
+    var recompVersion by remember { mutableStateOf(0) }
+    val recomps = remember(recompVersion) { RecompStore.all(context) }
+    var recompDialog by remember { mutableStateOf<RecompEntry?>(null) }
+    var addingRecomp by remember { mutableStateOf(false) }
     // Cover art: matched against the console's official game list, so it appears a moment after the tiles
     var coversVersion by remember { mutableStateOf(0) }
     var logoRom by remember { mutableStateOf<RomEntry?>(null) }
@@ -107,14 +119,14 @@ fun GamesScreen(
     // resolved in the background after the visible one.
     val romPaths = remember(roms) { roms.map { it.path } }
     val covers by produceState(
-        initialValue = if (filter.isEmpty()) emptyMap() else RomCoverMemory.forPaths(roms.filter { it.consoleId == filter }.map { it.path }),
+        initialValue = if (filter.isEmpty() || filter == RECOMPS) emptyMap() else RomCoverMemory.forPaths(roms.filter { it.consoleId == filter }.map { it.path }),
         romPaths, filter, coversVersion
     ) {
         if (coversVersion != RomCoverMemory.handledVersion) {
             RomCoverMemory.handledVersion = coversVersion
             RomCoverMemory.clear(roms.map { it.path })
         }
-        if (filter.isEmpty()) { value = emptyMap(); return@produceState }
+        if (filter.isEmpty() || filter == RECOMPS) { value = emptyMap(); return@produceState }
         val visible = roms.filter { it.consoleId == filter }
         value = RomCoverMemory.forPaths(visible.map { it.path })
         if (!RomCoverMemory.allTried(visible)) {
@@ -127,7 +139,9 @@ fun GamesScreen(
             RomCoverMemory.putAll(resolveRomCovers(context, group), group)
         }
     }
-    val shownGames: List<GameEntry> = if (filter.isEmpty()) games else remember(roms, filter, covers) {
+    val shownGames: List<GameEntry> = if (filter == RECOMPS) recomps.map {
+        GameEntry(id = "recomp_" + it.id, name = it.name, iconSource = it.cover.takeIf { c -> c.isNotBlank() }, badge = "RE", launchTarget = it.id)
+    } else if (filter.isEmpty()) games else remember(roms, filter, covers) {
         roms.filter { it.consoleId == filter }.map { rom ->
             GameEntry(
                 id = rom.path,
@@ -140,11 +154,22 @@ fun GamesScreen(
         }
     }
     val launch: (GameEntry) -> Unit = { entry ->
-        if (filter.isEmpty()) onLaunchGame(entry)
+        if (filter == RECOMPS) {
+            recomps.firstOrNull { it.id == entry.launchTarget }?.let { launchRecomp(context, it.target) }
+        } else if (filter.isEmpty()) onLaunchGame(entry)
         else roms.firstOrNull { it.path == entry.launchTarget }?.let(onLaunchRom)
     }
-    val editLogo: ((GameEntry) -> Unit)? = if (filter.isEmpty()) null else { entry ->
+    val editLogo: ((GameEntry) -> Unit)? = if (filter == RECOMPS) { entry ->
+        recompDialog = recomps.firstOrNull { it.id == entry.launchTarget }
+    } else if (filter.isEmpty()) null else { entry ->
         logoRom = roms.firstOrNull { it.path == entry.launchTarget }
+    }
+    if (addingRecomp || recompDialog != null) {
+        RecompDialog(
+            existing = recompDialog,
+            onDismiss = { addingRecomp = false; recompDialog = null },
+            onChanged = { recompVersion++ }
+        )
     }
     logoRom?.let { rom ->
         RomLogoDialog(rom = rom, onDismiss = { logoRom = null }, onChanged = { coversVersion++ })
@@ -177,6 +202,15 @@ fun GamesScreen(
                 CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
                 Spacer(modifier = Modifier.size(width = 10.dp, height = 0.dp))
             }
+            if (filter == RECOMPS) {
+                IconButton(onClick = { addingRecomp = true }) {
+                    Icon(
+                        imageVector = Icons.Filled.Add,
+                        contentDescription = stringResource(R.string.games_add_recomp_cd),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
             IconButton(onClick = onRefresh) {
                 Icon(
                     imageVector = Icons.Filled.Refresh,
@@ -186,7 +220,7 @@ fun GamesScreen(
             }
         }
 
-        if (consoles.isNotEmpty() || GamesAreSteam) {
+        run {
             val rowState = androidx.compose.foundation.lazy.rememberLazyListState()
             val rowScope = rememberCoroutineScope()
             androidx.compose.runtime.DisposableEffect(rowState) {
@@ -224,6 +258,16 @@ fun GamesScreen(
                         fallbackIcon = { ConsoleLogo(c, Modifier.size(32.dp)) }
                     )
                 }
+                item(key = RECOMPS) {
+                    PlatformChip(
+                        selected = filter == RECOMPS,
+                        onClick = { chosen = RECOMPS },
+                        label = stringResource(R.string.games_recomps),
+                        logo = null,
+                        fallbackIcon = { Icon(Icons.Filled.Memory, contentDescription = null, modifier = Modifier.size(24.dp)) },
+                        padKey = RECOMPS
+                    )
+                }
             }
         }
 
@@ -250,7 +294,7 @@ fun GamesScreen(
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = stringResource(GamesEmptyHintRes),
+                        text = stringResource(if (filter == RECOMPS) R.string.games_recomps_empty else GamesEmptyHintRes),
                         fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center

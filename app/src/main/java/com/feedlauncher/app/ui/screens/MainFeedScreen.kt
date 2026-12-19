@@ -427,6 +427,7 @@ fun MainFeedScreen(
                 selectedIcon = selectedIcon,
                 unselectedIcon = unselectedIcon,
                 contentDescription = stringResource(labelRes),
+                label = if (state.showTabLabels) stringResource(labelRes) else null,
                 wallpaperBlend = barBlend,
                 pill = cleanTheme,
                 scale = barScale,
@@ -464,7 +465,7 @@ fun MainFeedScreen(
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    NavTabItems(Modifier.width(52.dp * barScale).height(46.dp * barScale))
+                    NavTabItems(Modifier.width(56.dp * barScale).height((if (state.showTabLabels) 58.dp else 46.dp) * barScale))
                 }
             } else {
                 Row(
@@ -472,7 +473,7 @@ fun MainFeedScreen(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    NavTabItems(Modifier.weight(1f).height(46.dp * barScale))
+                    NavTabItems(Modifier.weight(1f).height((if (state.showTabLabels) 58.dp else 46.dp) * barScale))
                 }
             }
         }
@@ -507,7 +508,7 @@ fun MainFeedScreen(
                         .onPointerActivity(pingBar)
                         .navigationBarsPadding()
                         .graphicsLayer { alpha = topBarVisibility }
-                        .height((64f * barScale * topBarVisibility).dp + (1f * topBarVisibility).dp)
+                        .height(((if (state.showTabLabels) 80f else 64f) * barScale * topBarVisibility).dp + (1f * topBarVisibility).dp)
                         .clipToBounds()
                 ) {
                     Box(
@@ -660,7 +661,7 @@ fun MainFeedScreen(
                         verticalArrangement = Arrangement.Center,
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        NavTabItems(Modifier.width(56.dp * barScale).height(60.dp * barScale))
+                        NavTabItems(Modifier.width(60.dp * barScale).height((if (state.showTabLabels) 72.dp else 60.dp) * barScale))
                     }
                 }
             }
@@ -1132,6 +1133,7 @@ private fun FbTabItem(
     contentDescription: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    label: String? = null,
     wallpaperBlend: Float = 0f,
     pill: Boolean = false,
     scale: Float = 1f
@@ -1146,15 +1148,21 @@ private fun FbTabItem(
                 modifier = Modifier
                     .clip(CircleShape)
                     .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent)
-                    .padding(horizontal = 18.dp * scale, vertical = 9.dp * scale),
+                    .padding(horizontal = (if (label != null) 10.dp else 18.dp) * scale, vertical = (if (label != null) 4.dp else 9.dp) * scale),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = if (selected) selectedIcon else unselectedIcon,
-                    contentDescription = contentDescription,
-                    tint = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(22.dp * scale)
-                )
+                val tint = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(
+                        imageVector = if (selected) selectedIcon else unselectedIcon,
+                        contentDescription = contentDescription,
+                        tint = tint,
+                        modifier = Modifier.size(22.dp * scale)
+                    )
+                    if (label != null) {
+                        Text(label, color = tint, fontSize = 10.sp * scale, maxLines = 1, softWrap = false)
+                    }
+                }
             }
         }
         return
@@ -1174,7 +1182,10 @@ private fun FbTabItem(
             tint = if (selected) activeColor else inactiveColor,
             modifier = Modifier.size(24.dp * scale)
         )
-        Spacer(modifier = Modifier.height(6.dp))
+        if (label != null) {
+            Text(label, color = if (selected) activeColor else inactiveColor, fontSize = 10.sp * scale, maxLines = 1, softWrap = false)
+        }
+        Spacer(modifier = Modifier.height(if (label != null) 3.dp else 6.dp))
         Box(
             modifier = Modifier
                 .fillMaxWidth()

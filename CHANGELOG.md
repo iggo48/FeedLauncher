@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.20.0
+- Games tab: new **Recomps** chip - add ports / recompiled games by hand (name, program or app, optional cover); + in the header adds, long-press edits or deletes. Desktop starts a program/AppImage/script, Android starts an installed app.
+- Optional **tab labels**: Settings > tab bar > "Tab labels" shows the name under each main tab icon.
+
 ## 1.19.8
 - Gamepad debug log (FEEDLAUNCHER_PAD_DEBUG=1) also prints where the selection moves and which items exist.
 

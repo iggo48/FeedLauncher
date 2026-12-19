@@ -128,6 +128,8 @@ fun ChannelsScreen(
     onSelectThemeMode: (AppThemeMode) -> Unit,
     tabBarPosition: TabBarPosition = TabBarPosition.TOP,
     onSelectTabBarPosition: (TabBarPosition) -> Unit = {},
+    showTabLabels: Boolean = false,
+    onToggleTabLabels: (Boolean) -> Unit = {},
     tabBarVisibility: TabBarVisibility = TabBarVisibility.AUTO,
     onSelectTabBarVisibility: (TabBarVisibility) -> Unit = {},
     youtubeEnabled: Boolean = true,
@@ -547,6 +549,30 @@ fun ChannelsScreen(
                             label = { stringResource(it.labelRes) },
                             onSelect = onSelectTabBarVisibility
                         )
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onToggleTabLabels(!showTabLabels) }
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.settings_tab_labels_title),
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Text(
+                                text = stringResource(R.string.settings_tab_labels_subtitle),
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(checked = showTabLabels, onCheckedChange = onToggleTabLabels)
                     }
                 }
             }

@@ -67,6 +67,7 @@ data class FeedLauncherUiState(
     val config: ServerConfig? = null,
     val themeMode: AppThemeMode = AppThemeMode.CLEAN,
     val tabBarPosition: TabBarPosition = TabBarPosition.TOP,
+    val showTabLabels: Boolean = false,
     val tabBarVisibility: TabBarVisibility = TabBarVisibility.AUTO,
     val youtubeEnabled: Boolean = true,
     /** All tabs in display order, including disabled ones (shown dimmed in Settings -> Layout). */
@@ -183,6 +184,7 @@ class FeedLauncherViewModel(application: Application) : AndroidViewModel(applica
             favoriteApps = prefs.getFavoriteApps(),
             themeMode = prefs.getThemeMode(),
             tabBarPosition = prefs.getTabBarPosition(),
+            showTabLabels = prefs.getTabLabels(),
             tabBarVisibility = prefs.getTabBarVisibility(),
             youtubeEnabled = prefs.isYoutubeEnabled(),
             tabOrder = prefs.getTabOrder(),
@@ -309,6 +311,11 @@ class FeedLauncherViewModel(application: Application) : AndroidViewModel(applica
         order.add(to, tab)
         prefs.setTabOrder(order)
         _uiState.update { it.copy(tabOrder = order) }
+    }
+
+    fun setTabLabels(value: Boolean) {
+        prefs.setTabLabels(value)
+        _uiState.update { it.copy(showTabLabels = value) }
     }
 
     fun setTabBarPosition(value: TabBarPosition) {
@@ -694,6 +701,7 @@ class FeedLauncherViewModel(application: Application) : AndroidViewModel(applica
             FeedLauncherUiState(
                 themeMode = it.themeMode,
                 tabBarPosition = it.tabBarPosition,
+                showTabLabels = it.showTabLabels,
                 tabBarVisibility = it.tabBarVisibility,
                 youtubeEnabled = it.youtubeEnabled,
                 tabOrder = it.tabOrder,

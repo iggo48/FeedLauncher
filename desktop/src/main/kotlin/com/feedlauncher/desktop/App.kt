@@ -232,6 +232,8 @@ fun FeedLauncherDesktopApp() {
                             onSelectThemeMode = { vm.setThemeMode(it) },
                             tabBarPosition = state.tabBarPosition,
                             onSelectTabBarPosition = { vm.setTabBarPosition(it) },
+                            showTabLabels = state.showTabLabels,
+                            onToggleTabLabels = { vm.setTabLabels(it) },
                             tabBarVisibility = state.tabBarVisibility,
                             onSelectTabBarVisibility = { vm.setTabBarVisibility(it) },
                             youtubeEnabled = state.youtubeEnabled,

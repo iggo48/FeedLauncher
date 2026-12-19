@@ -96,6 +96,12 @@ class PreferencesStore(context: Context) {
     fun getTabBarPosition(): TabBarPosition =
         runCatching { TabBarPosition.valueOf(prefs.getString(KEY_TAB_BAR_POSITION, null) ?: "") }.getOrDefault(TabBarPosition.TOP)
 
+    fun getTabLabels(): Boolean = prefs.getBoolean(KEY_TAB_LABELS, false)
+
+    fun setTabLabels(value: Boolean) {
+        prefs.edit().putBoolean(KEY_TAB_LABELS, value).apply()
+    }
+
     fun setTabBarPosition(value: TabBarPosition) {
         prefs.edit().putString(KEY_TAB_BAR_POSITION, value.name).apply()
     }
@@ -393,6 +399,7 @@ class PreferencesStore(context: Context) {
     companion object {
         private const val KEY_SERVER_URL = "server_url"
         private const val KEY_TAB_BAR_POSITION = "tab_bar_position"
+        private const val KEY_TAB_LABELS = "tab_labels"
         private const val KEY_TAB_BAR_VISIBILITY = "tab_bar_visibility"
         private const val KEY_YOUTUBE_ENABLED = "youtube_enabled"
         private const val KEY_WEATHER_NAME = "weather_name"

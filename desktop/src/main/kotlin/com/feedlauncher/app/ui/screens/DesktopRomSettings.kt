@@ -47,6 +47,22 @@ internal fun rememberImagePicker(onPicked: (String) -> Unit): () -> Unit {
     }
 }
 
+/** Desktop: opens a file chooser for any file (a recomp's program) and reports its path. */
+@Composable
+internal fun rememberFilePicker(onPicked: (String) -> Unit): () -> Unit {
+    val callback = rememberUpdatedState(onPicked)
+    return remember {
+        {
+            SwingUtilities.invokeLater {
+                val chooser = JFileChooser(File(System.getProperty("user.home")))
+                if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) {
+                    callback.value(chooser.selectedFile.absolutePath)
+                }
+            }
+        }
+    }
+}
+
 /** Desktop: a bundled logo from the resources' logos folder (null if the file does not exist), as image bytes for coil. */
 @Composable
 internal fun rememberBundledLogo(name: String): Any? = remember(name) {
