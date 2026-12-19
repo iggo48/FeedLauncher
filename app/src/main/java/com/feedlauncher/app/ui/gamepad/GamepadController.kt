@@ -38,7 +38,7 @@ object GamepadActions {
  *  - left stick: move the focus between buttons and controls, A presses the focused one
  *  - right stick: scroll
  *  - LB / RB: previous / next tab    Start: settings    Select: Home
- *  - L3 (left stick click): fullscreen (desktop)    R3 (right stick click): full legend
+ *  - L3 (left stick click): fullscreen (desktop)    R3 (right stick click): hide / show the button hints
  */
 object GamepadController {
     // Digital direction state (-1, 0, 1): d-pad selects items, left stick moves button focus. Set by the platform.
@@ -152,7 +152,7 @@ object GamepadController {
             PadButton.SELECT -> { GamepadSelection.clear(); GamepadActions.goHome() }
             PadButton.START -> GamepadActions.openSettings()
             PadButton.L3 -> GamepadActions.toggleFullscreen()
-            PadButton.R3 -> GamepadSelection.legendPinned = true
+            PadButton.R3 -> GamepadSelection.hintsHidden = !GamepadSelection.hintsHidden
         }
     }
 

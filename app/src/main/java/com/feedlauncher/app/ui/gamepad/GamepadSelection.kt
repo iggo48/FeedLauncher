@@ -43,8 +43,11 @@ object GamepadSelection {
     var inputStamp by mutableStateOf(0L)
         private set
 
-    /** Full controls legend pinned on screen (R3). */
+    /** Full controls legend pinned on screen (no longer opened by the pad). */
     var legendPinned by mutableStateOf(false)
+
+    /** The controls strip is hidden (toggled with R3). */
+    var hintsHidden by mutableStateOf(false)
 
     @Volatile var viewport: IntSize = IntSize.Zero
 

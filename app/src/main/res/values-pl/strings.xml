@@ -478,7 +478,7 @@
     <string name="pad_strip_scroll">Przewijanie</string>
     <string name="pad_strip_buttons">Przyciski</string>
     <string name="pad_strip_back">Wstecz</string>
-    <string name="pad_strip_more">Legenda</string>
+    <string name="pad_strip_more">Ukryj podpowiedzi</string>
 
     <!-- Weather -->
     <string name="weather_title">Pogoda</string>

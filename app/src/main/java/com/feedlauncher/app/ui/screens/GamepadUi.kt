@@ -250,7 +250,7 @@ fun GamepadOverlay(modifier: Modifier = Modifier) {
             val selected = GamepadSelection.selected
             val itemsMode = GamepadSelection.itemsMode && GamepadSelection.enabled
             AnimatedVisibility(
-                visible = showStrip,
+                visible = showStrip && !GamepadSelection.hintsHidden,
                 enter = fadeIn(),
                 exit = fadeOut(),
                 modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 92.dp, start = 16.dp, end = 16.dp)

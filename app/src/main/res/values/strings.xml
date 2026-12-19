@@ -478,7 +478,7 @@
     <string name="pad_strip_scroll">Scroll</string>
     <string name="pad_strip_buttons">Buttons</string>
     <string name="pad_strip_back">Back</string>
-    <string name="pad_strip_more">Legend</string>
+    <string name="pad_strip_more">Hide hints</string>
 
     <!-- Weather -->
     <string name="weather_title">Weather</string>

@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.19.7
+- Gamepad: R3 now hides / shows the button-hints strip (the full legend overlay is no longer opened by R3).
+
 ## 1.19.6
 - Gamepad: the console chips switch the console as soon as the D-pad selection lands on them (no A needed).
 - TheGamesDB: retries the title without a trailing version number; earlier misses are searched again.
