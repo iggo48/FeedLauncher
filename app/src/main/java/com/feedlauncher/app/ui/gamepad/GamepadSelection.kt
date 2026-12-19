@@ -113,6 +113,10 @@ object GamepadSelection {
                 best = cand
             }
         }
+        if (GamepadController.debug) {
+            System.err.println("[pad] move $dir from ${cur.id} @${cur.bounds} -> ${best?.id} @${best?.bounds}; items=" +
+                items.joinToString { "${it.id}@${it.bounds.left.toInt()},${it.bounds.top.toInt()}" } + " viewport=$viewport")
+        }
         if (best != null) {
             selected = best
             ensureVisible(best)

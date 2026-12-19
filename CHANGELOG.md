@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.19.8
+- Gamepad debug log (FEEDLAUNCHER_PAD_DEBUG=1) also prints where the selection moves and which items exist.
+
 ## 1.19.7
 - Gamepad: R3 now hides / shows the button-hints strip (the full legend overlay is no longer opened by R3).
 
