@@ -35,18 +35,35 @@ object DiscLookup {
         return Base64.getEncoder().encodeToString(sha).replace('+', '.').replace('/', '_').replace('=', '-')
     }
 
-    private fun get(url: String): String? = try {
-        val c = URL(url).openConnection() as HttpURLConnection
-        c.connectTimeout = 10000
-        c.readTimeout = 15000
-        c.setRequestProperty("User-Agent", UA)
-        c.setRequestProperty("Accept", "application/json")
-        val code = c.responseCode
-        if (code == 200) c.inputStream.bufferedReader().use { it.readText() }
-        else { DiscLog.log("GET $url -> HTTP $code"); null }
-    } catch (e: Exception) {
-        DiscLog.log("GET $url failed: $e")
-        null
+    private var lastMusicBrainz = 0L
+
+    /** GET with the answer's text, or null. MusicBrainz allows one request a second: spaced out, and retried on 503. */
+    private fun get(url: String, attempts: Int = 4): String? {
+        val mb = "musicbrainz.org" in url
+        repeat(attempts) { n ->
+            if (mb) synchronized(this) {
+                val wait = lastMusicBrainz + 1300 - System.currentTimeMillis()
+                if (wait > 0) Thread.sleep(wait)
+                lastMusicBrainz = System.currentTimeMillis()
+            }
+            try {
+                val c = URL(url).openConnection() as HttpURLConnection
+                c.connectTimeout = 10000
+                c.readTimeout = 15000
+                c.setRequestProperty("User-Agent", UA)
+                c.setRequestProperty("Accept", "application/json")
+                val code = c.responseCode
+                if (code == 200) return c.inputStream.bufferedReader().use { it.readText() }
+                DiscLog.log("GET ${url.take(110)} -> HTTP $code")
+                if (code != 503 && code != 429) return null
+                val retry = c.getHeaderField("Retry-After")?.toLongOrNull()
+                Thread.sleep(((retry ?: (2L * (n + 1))).coerceAtMost(8)) * 1000)
+            } catch (e: Exception) {
+                DiscLog.log("GET ${url.take(110)} failed: $e")
+                return null
+            }
+        }
+        return null
     }
 
     /** MusicBrainz' own TOC form: first track, last track, lead-out and the track offsets. */
@@ -55,7 +72,7 @@ object DiscLookup {
         return "${t.first().number}+${t.last().number}+${toc.leadOutFrame}+" + t.joinToString("+") { it.startFrame.toString() }
     }
 
-    fun lookup(toc: Toc): DiscMeta? {
+    private fun lookupMusicBrainz(toc: Toc): DiscMeta? {
         val id = discId(toc)
         DiscLog.log("disc id $id")
         val inc = "fmt=json&inc=artist-credits+recordings"
@@ -109,5 +126,81 @@ object DiscLookup {
             DiscLog.log("lookup failed: $e")
             null
         }
+    }
+
+    /** MusicBrainz first; GnuDB (CDDB) for the names when it has nothing; iTunes for a cover when there still is none. */
+    fun lookup(toc: Toc): DiscMeta? {
+        var meta = lookupMusicBrainz(toc) ?: lookupCddb(toc)
+        if (meta != null && meta.coverUrl == null) {
+            val cover = itunesCover(meta.artist, meta.title)
+            if (cover != null) meta = DiscMeta(meta.title, meta.artist, meta.trackTitles, cover, meta.printUrl)
+        }
+        return meta
+    }
+
+    private fun cddbId(toc: Toc): String {
+        fun sum(n: Int): Int { var x = n; var r = 0; while (x > 0) { r += x % 10; x /= 10 }; return r }
+        val n = toc.tracks.sumOf { sum(it.startFrame / 75) }
+        val t = toc.leadOutFrame / 75 - toc.tracks.first().startFrame / 75
+        return "%08x".format(((n % 255) shl 24) or (t shl 8) or toc.tracks.size)
+    }
+
+    private fun lookupCddb(toc: Toc): DiscMeta? = try {
+        val id = cddbId(toc)
+        val hello = "hello=user+localhost+FeedLauncher+1.22&proto=6"
+        val query = "http://gnudb.gnudb.org/~cddb/cddb.cgi?cmd=cddb+query+$id+${toc.tracks.size}+" +
+            toc.tracks.joinToString("+") { it.startFrame.toString() } + "+${toc.leadOutFrame / 75}&$hello"
+        val answer = getText(query)?.lines()?.map { it.trim() }?.filter { it.isNotEmpty() && it != "." }
+        // "200 <category> <id> <artist> / <title>", or 210 / 211 followed by such lines without the code
+        val hit = answer?.firstOrNull()?.let { first ->
+            if (first.startsWith("200")) first.removePrefix("200").trim()
+            else if (first.startsWith("210") || first.startsWith("211")) answer.getOrNull(1) else null
+        }
+        if (hit == null) { DiscLog.log("GnuDB: nothing for $id (${answer?.firstOrNull()})"); null } else {
+            val category = hit.substringBefore(' ')
+            val rest = hit.substringAfter(' ')
+            val discId = rest.substringBefore(' ')
+            val read = getText("http://gnudb.gnudb.org/~cddb/cddb.cgi?cmd=cddb+read+$category+$discId&$hello")?.lines().orEmpty()
+            val titles = HashMap<Int, String>()
+            var dtitle = ""
+            for (line in read) {
+                if (line.startsWith("DTITLE=")) dtitle += line.removePrefix("DTITLE=")
+                else if (line.startsWith("TTITLE")) {
+                    val i = line.substring(6, line.indexOf('=')).toIntOrNull() ?: continue
+                    titles[i] = (titles[i] ?: "") + line.substringAfter('=').trim()
+                }
+            }
+            val artist = dtitle.substringBefore(" / ", "").trim()
+            val album = dtitle.substringAfter(" / ", dtitle).trim()
+            DiscLog.log("GnuDB: $album / $artist")
+            if (dtitle.isBlank()) null
+            else DiscMeta(album, artist, (0 until toc.tracks.size).map { titles[it].orEmpty() }, null, null)
+        }
+    } catch (e: Exception) {
+        DiscLog.log("GnuDB lookup failed: $e")
+        null
+    }
+
+    private fun getText(url: String): String? = try {
+        val c = URL(url).openConnection() as HttpURLConnection
+        c.connectTimeout = 10000
+        c.readTimeout = 15000
+        c.setRequestProperty("User-Agent", UA)
+        if (c.responseCode == 200) c.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+        else { DiscLog.log("GET ${url.take(110)} -> HTTP ${c.responseCode}"); null }
+    } catch (e: Exception) {
+        DiscLog.log("GET ${url.take(110)} failed: $e")
+        null
+    }
+
+    /** A bigger album cover from the iTunes search (no key needed), or null. */
+    private fun itunesCover(artist: String, album: String): String? = try {
+        val term = java.net.URLEncoder.encode("$artist $album".trim(), "UTF-8")
+        val body = getText("https://itunes.apple.com/search?term=$term&entity=album&limit=3")
+        val results = body?.let { org.json.JSONObject(it).optJSONArray("results") }
+        val url = results?.let { r -> (0 until r.length()).map { r.getJSONObject(it) }.firstOrNull()?.optString("artworkUrl100") }
+        url?.takeIf { it.startsWith("http") }?.replace("100x100bb", "600x600bb")?.also { DiscLog.log("cover from iTunes") }
+    } catch (_: Exception) {
+        null
     }
 }

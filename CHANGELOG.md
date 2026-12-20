@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.22.3
+- Discs: MusicBrainz answered 503 because the app sent two requests back to back (limit: one a second). Requests are now spaced out and retried; when MusicBrainz still has nothing, names come from GnuDB (CDDB) and the cover from the iTunes search.
+
 ## 1.22.2
 - Discs: MusicBrainz requests identify the app properly (name + project page); when no album is found the reason is shown under the artist line.
 
