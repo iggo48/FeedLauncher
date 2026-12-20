@@ -1,7 +1,10 @@
 package com.feedlauncher.desktop.disc
 
+import com.sun.jna.Memory
 import com.sun.jna.Native
+import com.sun.jna.Pointer
 import com.sun.jna.WString
+import com.sun.jna.ptr.IntByReference
 import com.sun.jna.win32.StdCallLibrary
 import java.io.File
 import javax.swing.filechooser.FileSystemView
@@ -14,13 +17,29 @@ class WindowsDisc : DiscBackend {
     }
     private interface Kernel32 : StdCallLibrary {
         fun GetDriveTypeW(root: WString): Int
+        fun CreateFileW(name: WString, access: Int, share: Int, security: Pointer?, disposition: Int, flags: Int, template: Pointer?): Pointer?
+        fun DeviceIoControl(h: Pointer, code: Int, inBuf: Pointer?, inSize: Int, outBuf: Pointer?, outSize: Int, returned: IntByReference, overlapped: Pointer?): Boolean
+        fun CloseHandle(h: Pointer): Boolean
     }
 
     private val winmm: WinMM? = try { Native.load("winmm", WinMM::class.java) } catch (_: Throwable) { null }
     private val kernel: Kernel32? = try { Native.load("kernel32", Kernel32::class.java) } catch (_: Throwable) { null }
 
+    /**
+     * Every MCI command runs on this one thread. A cdaudio device belongs to the thread that opened it: commands sent from another
+     * thread (the UI poll, a coroutine of the IO pool) answered "device not open" (263), which broke next / previous, the position
+     * and the state of the player.
+     */
+    private val mciThread = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "mci").apply { isDaemon = true } }
+
+    private fun mci(command: String): String? = try {
+        mciThread.submit<String?> { mciNow(command) }.get()
+    } catch (_: Exception) {
+        null
+    }
+
     /** Sends an MCI command; returns the reply text, or null when it failed. */
-    private fun mci(command: String): String? {
+    private fun mciNow(command: String): String? {
         val lib = winmm ?: return null
         val buf = CharArray(256)
         val code = lib.mciSendStringW(WString(command), buf, buf.size, 0)
@@ -65,14 +84,67 @@ class WindowsDisc : DiscBackend {
 
     private fun framesToMsf(f: Int): String = "%d:%02d:%02d".format(f / 75 / 60, f / 75 % 60, f % 75)
 
-    override fun status(drive: String): DriveStatus = session(drive) { a ->
+    // ---- status and table of contents straight from the drive (DeviceIoControl), independent of MCI ----
+    // MCI kept answering "problem with the media device" (262) after a disc was swapped, until the program was restarted.
+
+    private fun <T> withVolume(drive: String, block: (Pointer) -> T): T? {
+        val k = kernel ?: return null
+        val h = try {
+            k.CreateFileW(WString("\\\\.\\" + drive.take(2)), 0x80000000.toInt() /* GENERIC_READ */, 3, null, 3 /* OPEN_EXISTING */, 0, null)
+        } catch (_: Throwable) { null } ?: return null
+        if (Pointer.nativeValue(h) == -1L) return null
+        return try { block(h) } finally { k.CloseHandle(h) }
+    }
+
+    private fun verify(h: Pointer): Boolean = kernel?.DeviceIoControl(h, 0x002D4800 /* IOCTL_STORAGE_CHECK_VERIFY */, null, 0, null, 0, IntByReference(), null) == true
+
+    private fun readTocIoctl(h: Pointer): Toc? {
+        val k = kernel ?: return null
+        val buf = Memory(804)
+        buf.clear()
+        if (!k.DeviceIoControl(h, 0x00024000 /* IOCTL_CDROM_READ_TOC */, null, 0, buf, 804, IntByReference(), null)) return null
+        val first = buf.getByte(2L).toInt() and 0xFF
+        val last = buf.getByte(3L).toInt() and 0xFF
+        if (first == 0 || last < first || last > 99) return null
+        val tracks = ArrayList<TocTrack>()
+        var leadOut = 0
+        for (i in 0..(last - first + 1)) {
+            val off = 4L + 8L * i
+            val control = buf.getByte(off + 1L).toInt() and 0x0F
+            val number = buf.getByte(off + 2L).toInt() and 0xFF
+            val frames = ((buf.getByte(off + 5L).toInt() and 0xFF) * 60 + (buf.getByte(off + 6L).toInt() and 0xFF)) * 75 + (buf.getByte(off + 7L).toInt() and 0xFF)
+            if (number == 0xAA) leadOut = frames else tracks += TocTrack(number, frames, (control and 4) == 0)
+        }
+        if (tracks.isEmpty() || leadOut <= 0) return null
+        DiscLog.trace("TOC (ioctl): " + tracks.joinToString { "${it.number}@${it.startFrame}" } + " leadout=$leadOut")
+        return Toc(tracks.sortedBy { it.number }, leadOut)
+    }
+
+    override fun status(drive: String): DriveStatus {
+        val viaDrive = withVolume(drive) { h ->
+            if (!verify(h)) DriveStatus.NO_DISC
+            else {
+                val toc = readTocIoctl(h)
+                when {
+                    toc == null -> DriveStatus.NO_DISC
+                    toc.tracks.any { it.isAudio } -> DriveStatus.AUDIO
+                    else -> DriveStatus.DATA
+                }
+            }
+        }
+        return viaDrive ?: statusMci(drive)
+    }
+
+    override fun readToc(drive: String): Toc? = withVolume(drive) { h -> if (verify(h)) readTocIoctl(h) else null } ?: readTocMci(drive)
+
+    private fun statusMci(drive: String): DriveStatus = session(drive) { a ->
         if (mci("status $a media present") != "true") return@session DriveStatus.NO_DISC
         val count = mci("status $a number of tracks")?.toIntOrNull() ?: return@session DriveStatus.NO_DISC
         val anyAudio = (1..count).any { mci("status $a type track $it") == "audio" }
         if (anyAudio) DriveStatus.AUDIO else DriveStatus.DATA
     } ?: DriveStatus.NO_DISC
 
-    override fun readToc(drive: String): Toc? = session(drive) { a ->
+    private fun readTocMci(drive: String): Toc? = session(drive) { a ->
         mci("set $a time format msf")
         val count = mci("status $a number of tracks")?.toIntOrNull() ?: return@session null
         val tracks = (1..count).map { n ->
@@ -114,6 +186,11 @@ class WindowsDisc : DiscBackend {
             val cmd = "play $a from ${framesToMsf(from)} to ${framesToMsf(to)}"
             var ok = mci(cmd) != null
             if (!ok) { // the device was dropped (disc change, tray, sleep): open it again and retry once
+                openDevice()
+                ok = mci(cmd) != null
+            }
+            if (!ok) { // still refused: let MCI forget every device of this program and start clean
+                mci("close all")
                 openDevice()
                 ok = mci(cmd) != null
             }

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.23.6
+- Discs (Windows): all MCI commands run on one thread (a cdaudio device answered "not open" to commands from other threads, which broke next/previous, position and state).
+- Discs (Windows): drive status and the table of contents are read straight from the drive (DeviceIoControl) instead of MCI, so a swapped disc is loaded without restarting the program; MCI is the fallback.
+
 ## 1.23.5
 - Discs: a track that ended no longer skips the next one (the "ended" state was acted on every tick).
 - Discs: every player command and drive state change is traced in disc.log; a new button in the Discs header copies the log to the clipboard for a bug report.
