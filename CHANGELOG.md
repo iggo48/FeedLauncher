@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.23.4
+- Discs (Windows): a disc swap is now noticed by a second, independent check (the drive letter stops / starts answering) besides MCI, also while music plays; the playing session reports an open tray by its mode. Drive state changes are written to disc.log.
+
 ## 1.23.3
 - Discs: the drive is watched all the time (also while music plays), so opening the tray with the button on the drive or swapping the disc is noticed and the new disc loads by itself.
 - Discs: albums of another pressing are found again: MusicBrainz and GnuDB near-matches are accepted when the track lengths agree with the disc (unrelated albums are still rejected).

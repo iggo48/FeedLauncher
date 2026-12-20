@@ -45,6 +45,7 @@ object DiscController {
     private var pollJob: Job? = null
     private var loadedKey: String? = null
     private var swapTick = 0
+    private var lastSeen = ""
 
     private fun tocKey(t: Toc) = t.leadOutFrame.toString() + ":" + t.tracks.joinToString(",") { it.startFrame.toString() }
     /** True once the drive was seen empty / busy (or another disc was loaded): a disc found after that starts playing by itself. */
@@ -93,13 +94,20 @@ object DiscController {
             if (sel == null || found.none { it.id == sel }) { sel = found.first().id; selectedDrive = sel; resetDisc() }
             if (phase == DiscPhase.LOADING) return
             val p = player
-            val status = if (p != null) {
-                when (p.mediaPresent()) {
+            val quick = backend.quickMediaPresent(sel)
+            val status = when {
+                // nothing in the drive, whatever the drive's own status says (it can lag behind a swapped disc)
+                quick == false -> DriveStatus.NO_DISC
+                // while music plays do not open another session on the drive: ask the playing one
+                p != null && p.state == PlayerState.PLAYING -> when (p.mediaPresent()) {
                     false -> DriveStatus.NO_DISC
                     true -> return            // still the disc that is playing
                     null -> backend.status(sel)
                 }
-            } else backend.status(sel)
+                else -> backend.status(sel)
+            }
+            val seen = "$status/$quick/$phase"
+            if (seen != lastSeen) { lastSeen = seen; DiscLog.log("drive $sel: status=$status present=$quick phase=$phase") }
             when (status) {
                 DriveStatus.TRAY_OPEN -> { stopPlayback(); resetDisc(); armedForAutoplay = true; phase = DiscPhase.TRAY_OPEN }
                 DriveStatus.NO_DISC -> { stopPlayback(); resetDisc(); armedForAutoplay = true; phase = DiscPhase.NO_DISC }

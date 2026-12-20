@@ -81,6 +81,8 @@ class WindowsDisc : DiscBackend {
         Toc(tracks, tracks.last().startFrame + lastLen)
     }
 
+    override fun quickMediaPresent(drive: String): Boolean? = try { File(drive.take(2) + "\\").exists() } catch (_: Throwable) { null }
+
     override fun eject(drive: String) { session(drive) { a -> mci("set $a door open") } }
     override fun closeTray(drive: String) { session(drive) { a -> mci("set $a door closed") } }
 
@@ -137,7 +139,11 @@ class WindowsDisc : DiscBackend {
                 }
                 st
             }
-        override fun mediaPresent(): Boolean? = synchronized(lock) { mci("status $a media present")?.let { it == "true" } }
+        override fun mediaPresent(): Boolean? = synchronized(lock) {
+            // "open" is the mode of a drive with its tray out, "not ready" one without a readable disc
+            val mode = mci("status $a mode")
+            if (mode == "open" || mode == "not ready") false else mci("status $a media present")?.let { it == "true" }
+        }
         override fun close() = synchronized(lock) { mci("stop $a"); mci("close $a"); st = PlayerState.STOPPED }
     }
 }

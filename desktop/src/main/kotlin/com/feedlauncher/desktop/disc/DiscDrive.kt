@@ -45,6 +45,11 @@ interface DiscBackend {
     fun status(drive: String): DriveStatus
     /** The table of contents of the disc in [drive], or null when it cannot be read. */
     fun readToc(drive: String): Toc?
+    /**
+     * A cheap, independent check whether the drive holds a disc at all (Windows: the drive root can be opened). null when the
+     * backend has no such check. Needed because the drive's own status can lag behind a swapped disc.
+     */
+    fun quickMediaPresent(drive: String): Boolean? = null
     fun eject(drive: String)
     fun closeTray(drive: String)
     fun open(drive: String, toc: Toc): DiscPlayer
