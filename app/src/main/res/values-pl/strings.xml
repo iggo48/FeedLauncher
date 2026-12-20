@@ -438,6 +438,7 @@
     <string name="disc_track">Utwór %1$d</string>
     <string name="disc_looking">Szukanie albumu...</string>
     <string name="disc_hint_perm">Na Linuksie napęd musi być czytelny dla Twojego użytkownika (grupa cdrom).</string>
+    <string name="disc_problem">Problem z odtwarzaniem: %1$s (szczegóły: disc.log w folderze cache)</string>
     <string name="tab_games">Gry</string>
     <string name="games_title">Gry</string>
     <string name="games_steam">Steam</string>

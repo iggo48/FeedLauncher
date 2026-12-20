@@ -325,6 +325,13 @@ private fun DiscInfoPanel(hasDisc: Boolean) {
             Spacer(Modifier.width(8.dp))
             IconButton(onClick = { DiscController.next() }) { Icon(Icons.Filled.SkipNext, contentDescription = stringResource(R.string.disc_next)) }
         }
+        DiscController.problem?.let { msg ->
+            Text(
+                stringResource(R.string.disc_problem, msg),
+                fontSize = 12.sp, color = MaterialTheme.colorScheme.error, maxLines = 3, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(vertical = 4.dp)
+            )
+        }
         LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f)) {
             items(toc.audioTracks, key = { it.number }) { track ->
                 TrackRow(track, toc.lengthMs(track), selected = track == current)

@@ -10,6 +10,7 @@ import javax.swing.filechooser.FileSystemView
 class WindowsDisc : DiscBackend {
     private interface WinMM : StdCallLibrary {
         fun mciSendStringW(command: WString, buffer: CharArray?, length: Int, hwnd: Long): Int
+        fun mciGetErrorStringW(error: Int, buffer: CharArray, length: Int): Boolean
     }
     private interface Kernel32 : StdCallLibrary {
         fun GetDriveTypeW(root: WString): Int
@@ -22,7 +23,16 @@ class WindowsDisc : DiscBackend {
     private fun mci(command: String): String? {
         val lib = winmm ?: return null
         val buf = CharArray(256)
-        return if (lib.mciSendStringW(WString(command), buf, buf.size, 0) == 0) String(buf).trim { it == '\u0000' || it.isWhitespace() } else null
+        val code = lib.mciSendStringW(WString(command), buf, buf.size, 0)
+        if (code != 0) {
+            val msg = CharArray(256)
+            lib.mciGetErrorStringW(code, msg, msg.size)
+            if (!command.startsWith("close") && !command.startsWith("stop")) {
+                DiscLog.log("MCI '$command' failed ($code): " + String(msg).trim { it == '\u0000' || it.isWhitespace() })
+            }
+            return null
+        }
+        return String(buf).trim { it == '\u0000' || it.isWhitespace() }
     }
 
     override fun drives(): List<DriveInfo> {
@@ -36,8 +46,9 @@ class WindowsDisc : DiscBackend {
 
     private fun alias(drive: String) = "fldisc" + drive.take(1).uppercase()
 
+    /** Short-lived access for status / TOC / tray: its own alias, so it never closes the one a playing disc uses. */
     private fun <T> session(drive: String, block: (String) -> T): T? {
-        val a = alias(drive)
+        val a = "flq" + drive.take(1).uppercase()
         mci("close $a")
         if (mci("open $drive type cdaudio alias $a shareable") == null) return null
         return try { block(a) } finally { mci("close $a") }
@@ -66,11 +77,12 @@ class WindowsDisc : DiscBackend {
             TocTrack(n, start, mci("status $a type track $n") == "audio")
         }
         val lastLen = msfToFrames(mci("status $a length track $count")) ?: return@session null
+        DiscLog.log("TOC (MCI): " + tracks.joinToString { "${it.number}@${it.startFrame}" } + " leadout=" + (tracks.last().startFrame + lastLen))
         Toc(tracks, tracks.last().startFrame + lastLen)
     }
 
-    override fun eject(drive: String) { session(drive) { mci("set ${alias(drive)} door open") } }
-    override fun closeTray(drive: String) { session(drive) { mci("set ${alias(drive)} door closed") } }
+    override fun eject(drive: String) { session(drive) { a -> mci("set $a door open") } }
+    override fun closeTray(drive: String) { session(drive) { a -> mci("set $a door closed") } }
 
     override fun open(drive: String, toc: Toc): DiscPlayer = object : DiscPlayer {
         private val a = alias(drive)

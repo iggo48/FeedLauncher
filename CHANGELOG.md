@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.22.1
+- Discs (Windows): the drive-status check used the same MCI alias as the playing disc and closed it every 1.5 s, so playback never lasted - fixed (own alias, and no status polling while a disc plays).
+- Discs: album lookup also tries a fuzzy match by table of contents; everything the disc code does (TOC, disc id, MusicBrainz answers, MCI / SG_IO errors) is written to disc.log in the cache folder and the last problem is shown under the track list.
+
 ## 1.22.0
 - Desktop only: new **Discs** tab (before Podcasts) - an audio CD player. Choose the drive when there is more than one, eject / close the tray, play / pause / seek / skip, track list. The disc spins fast while it is being read and slowly while it plays, with the disc print or the album cover as its face (MusicBrainz + Cover Art Archive, best effort). Linux reads the disc itself (cdrom ioctl + SG_IO, needs read access to /dev/sr*), Windows uses MCI. Not tested with a real drive.
 

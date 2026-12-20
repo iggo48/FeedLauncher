@@ -33,6 +33,9 @@ object DiscController {
     var playing by mutableStateOf(false); private set
     var positionMs by mutableLongStateOf(0L); private set
 
+    /** The last thing that went wrong (shown under the track list; the full story is in disc.log). */
+    var problem by mutableStateOf<String?>(null); private set
+
     @Volatile private var visible = false
     private var player: DiscPlayer? = null
     private var pollJob: Job? = null
@@ -49,7 +52,7 @@ object DiscController {
             var tick = 0
             while (isActive) {
                 if (!visible && !playing) { delay(1000); if (!visible && !playing) break else continue }
-                if (tick % 6 == 0 && phase != DiscPhase.LOADING) refreshDrive()
+                if (tick % 6 == 0 && phase != DiscPhase.LOADING && player == null) refreshDrive()
                 tick++
                 updatePlayback()
                 delay(250)
@@ -95,7 +98,7 @@ object DiscController {
         phase = DiscPhase.LOADING
         val started = System.currentTimeMillis()
         val t = backend.readToc(drive)
-        if (t == null || t.audioTracks.isEmpty()) { phase = DiscPhase.ERROR; return }
+        if (t == null || t.audioTracks.isEmpty()) { DiscLog.log("could not read the table of contents of $drive"); phase = DiscPhase.ERROR; return }
         // let the "reading disc" animation be seen for a moment even when the drive answers at once
         val rest = 1500 - (System.currentTimeMillis() - started)
         if (rest > 0) Thread.sleep(rest)
@@ -122,7 +125,7 @@ object DiscController {
             PlayerState.PLAYING -> { playing = true; positionMs = p.positionMs }
             PlayerState.PAUSED -> { playing = false; positionMs = p.positionMs }
             PlayerState.ENDED -> next(auto = true)
-            PlayerState.STOPPED -> { playing = false }
+            PlayerState.STOPPED -> { if (playing) problem = DiscLog.last; playing = false }
         }
     }
 
@@ -138,6 +141,7 @@ object DiscController {
             val p = ensurePlayer() ?: return@launch
             currentTrack = track
             positionMs = offsetMs
+            problem = null
             p.play(track, offsetMs)
             playing = true
             ensurePolling()

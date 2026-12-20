@@ -41,17 +41,31 @@ object DiscLookup {
         c.readTimeout = 15000
         c.setRequestProperty("User-Agent", UA)
         c.setRequestProperty("Accept", "application/json")
-        if (c.responseCode == 200) c.inputStream.bufferedReader().use { it.readText() } else null
-    } catch (_: Exception) {
+        val code = c.responseCode
+        if (code == 200) c.inputStream.bufferedReader().use { it.readText() }
+        else { DiscLog.log("GET $url -> HTTP $code"); null }
+    } catch (e: Exception) {
+        DiscLog.log("GET $url failed: $e")
         null
+    }
+
+    /** MusicBrainz' own TOC form: first track, last track, lead-out and the track offsets. */
+    private fun tocParam(toc: Toc): String {
+        val t = toc.tracks
+        return "${t.first().number}+${t.last().number}+${toc.leadOutFrame}+" + t.joinToString("+") { it.startFrame.toString() }
     }
 
     fun lookup(toc: Toc): DiscMeta? {
         val id = discId(toc)
-        val body = get("https://musicbrainz.org/ws/2/discid/$id?fmt=json&inc=artist-credits+recordings") ?: return null
+        DiscLog.log("disc id $id")
+        val inc = "fmt=json&inc=artist-credits+recordings"
+        // exact disc id first, then a fuzzy match on the table of contents
+        val body = get("https://musicbrainz.org/ws/2/discid/$id?$inc")
+            ?: get("https://musicbrainz.org/ws/2/discid/-?$inc&toc=${tocParam(toc)}&cdstubs=no")
+            ?: return null
         return try {
             val releases = org.json.JSONObject(body).optJSONArray("releases") ?: return null
-            if (releases.length() == 0) return null
+            if (releases.length() == 0) { DiscLog.log("no release for this disc"); return null }
             // prefer a release with a cover; the first one otherwise
             val list = (0 until releases.length()).map { releases.getJSONObject(it) }
             val release = list.firstOrNull { it.optJSONObject("cover-art-archive")?.optBoolean("front") == true } ?: list.first()
@@ -89,8 +103,10 @@ object DiscLookup {
                     }
                 }
             }
+            DiscLog.log("album: ${release.optString("title")} / $artist, cover=${cover != null}, print=${print != null}")
             DiscMeta(release.optString("title"), artist, titles, cover, print)
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            DiscLog.log("lookup failed: $e")
             null
         }
     }

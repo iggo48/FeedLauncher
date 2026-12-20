@@ -55,7 +55,7 @@ class LinuxDisc : DiscBackend {
     private fun <T> withFd(dev: String, block: (Int) -> T): T? {
         val lib = libc ?: return null
         val fd = lib.open(dev, O_RDONLY or O_NONBLOCK)
-        if (fd < 0) return null
+        if (fd < 0) { DiscLog.log("cannot open $dev (errno ${Native.getLastError()}) - is your user in the 'cdrom' group?"); return null }
         return try { block(fd) } finally { lib.close(fd) }
     }
 
@@ -91,6 +91,7 @@ class LinuxDisc : DiscBackend {
         }
         val tracks = (first..last).map { n -> val (frame, audio) = entry(n) ?: return@withFd null; TocTrack(n, frame, audio) }
         val leadOut = entry(CDROM_LEADOUT)?.first ?: return@withFd null
+        DiscLog.log("TOC (ioctl): " + tracks.joinToString { "${it.number}@${it.startFrame}" } + " leadout=$leadOut")
         Toc(tracks, leadOut)
     }
 
@@ -123,7 +124,7 @@ class LinuxDisc : DiscBackend {
         private fun run(gen: Int, track: TocTrack, offset: Long) {
             val lib = libc ?: run { st = PlayerState.STOPPED; return }
             val fd = lib.open(dev, O_RDONLY or O_NONBLOCK)
-            if (fd < 0) { st = PlayerState.STOPPED; return }
+            if (fd < 0) { DiscLog.log("cannot open $dev for playback"); st = PlayerState.STOPPED; return }
             var out: SourceDataLine? = null
             try {
                 out = AudioSystem.getSourceDataLine(format)
@@ -142,6 +143,7 @@ class LinuxDisc : DiscBackend {
                         val bytes = data.getByteArray(0, n * SECTOR)
                         out.write(bytes, 0, bytes.size)
                     } else if (++failures > 5) {
+                        DiscLog.log("giving up on track ${track.number}")
                         break // unreadable (scratched / drive busy): give up on this track
                     } else {
                         Thread.sleep(50); continue
@@ -149,7 +151,8 @@ class LinuxDisc : DiscBackend {
                     lba += n
                 }
                 if (gen == generation) { out.drain(); st = if (lba >= end) PlayerState.ENDED else PlayerState.STOPPED }
-            } catch (_: Throwable) {
+            } catch (e: Throwable) {
+                DiscLog.log("playback failed: $e")
                 if (gen == generation) st = PlayerState.STOPPED
             } finally {
                 try { out?.stop(); out?.close() } catch (_: Throwable) {}
@@ -175,8 +178,13 @@ class LinuxDisc : DiscBackend {
             hdr.setPointer(24, cdb)                  // cmdp
             hdr.setPointer(32, sense)                // sbp
             hdr.setInt(40, 20000)                    // timeout (ms)
-            if (libc!!.ioctl(fd, NativeLong(SG_IO), hdr) != 0) return false
-            return hdr.getByte(64).toInt() == 0 && hdr.getShort(68).toInt() == 0 // SCSI status good, host status ok
+            if (libc!!.ioctl(fd, NativeLong(SG_IO), hdr) != 0) {
+                DiscLog.log("SG_IO ioctl failed at lba $lba (errno ${Native.getLastError()})")
+                return false
+            }
+            val ok = hdr.getByte(64).toInt() == 0 && hdr.getShort(68).toInt() == 0 // SCSI status good, host status ok
+            if (!ok) DiscLog.log("READ CD failed at lba $lba: scsi status ${hdr.getByte(64)}, host ${hdr.getShort(68)}, driver ${hdr.getShort(70)}, sense key ${sense.getByte(2).toInt() and 0xF}")
+            return ok
         }
 
         override fun pause() { if (st == PlayerState.PLAYING) { paused = true; st = PlayerState.PAUSED } }

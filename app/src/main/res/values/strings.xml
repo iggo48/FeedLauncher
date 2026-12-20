@@ -438,6 +438,7 @@
     <string name="disc_track">Track %1$d</string>
     <string name="disc_looking">Looking up the album...</string>
     <string name="disc_hint_perm">On Linux the drive must be readable by your user (group cdrom).</string>
+    <string name="disc_problem">Playback problem: %1$s (details: disc.log in the cache folder)</string>
     <string name="tab_games">Games</string>
     <string name="games_title">Games</string>
     <string name="games_steam">Steam</string>
