@@ -44,7 +44,7 @@ import com.feedlauncher.desktop.platform.StringTable
 // Desktop port of MainActivity's content: same screens and wiring, minus Android system-bar / intent handling
 // and the app drawer.
 
-@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun FeedLauncherDesktopApp() {
     val vm: FeedLauncherViewModel = viewModel()
@@ -98,6 +98,8 @@ fun FeedLauncherDesktopApp() {
         copyToClipboard(text)
     }
 
+        // No ripple / hover state layers on desktop: they were repainted only partly (half-lit chips on Windows)
+        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalRippleConfiguration provides null) {
         FeedLauncherTheme(themeMode = state.themeMode) {
             val openArticle = state.openArticle
             val openRecipe = state.openRecipe
@@ -378,5 +380,6 @@ fun FeedLauncherDesktopApp() {
                     GamepadOverlay()
                 }
             }
+        }
         }
 }

@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.21.1
+- Desktop: Material ripple / hover state layers are switched off everywhere (they were repainted only partly on Windows - half-lit chips in Settings and elsewhere).
+
 ## 1.21.0
 - Every game (Steam, ROM, recomp, installed app) can get its own **cover and logo**: long-press a tile > pick from the repositories (libretro, Steam, SteamGridDB, TheGamesDB), paste a URL / path or choose a file. Replaces the ROM-only logo dialog.
 - Games tab: the **Recomps** chip now sits right after Steam.
