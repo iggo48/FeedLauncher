@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.22.4
+- Discs: exact MusicBrainz disc-ID match only (no more wrong albums from fuzzy matches); GnuDB entries are checked against the disc track offsets.
+- Discs: next/previous and seeking no longer fail with MCI 263 (device is re-opened and the play retried; play is serialized); seeking keeps pause state; slider no longer jumps back.
+- Discs: a disc inserted after the drive was empty or the tray open starts playing by itself.
+
 ## 1.22.3
 - Discs: MusicBrainz answered 503 because the app sent two requests back to back (limit: one a second). Requests are now spaced out and retried; when MusicBrainz still has nothing, names come from GnuDB (CDDB) and the cover from the iTunes search.
 

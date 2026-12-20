@@ -42,6 +42,8 @@ object DiscController {
     private var player: DiscPlayer? = null
     private var pollJob: Job? = null
     private var loadedKey: String? = null
+    /** True once the drive was seen empty / busy (or another disc was loaded): a disc found after that starts playing by itself. */
+    private var armedForAutoplay = false
 
     fun setVisible(value: Boolean) {
         visible = value
@@ -85,9 +87,9 @@ object DiscController {
             if (sel == null || found.none { it.id == sel }) { sel = found.first().id; selectedDrive = sel; resetDisc() }
             if (phase == DiscPhase.LOADING) return
             when (backend.status(sel)) {
-                DriveStatus.TRAY_OPEN -> { stopPlayback(); resetDisc(); phase = DiscPhase.TRAY_OPEN }
-                DriveStatus.NO_DISC -> { stopPlayback(); resetDisc(); phase = DiscPhase.NO_DISC }
-                DriveStatus.NOT_READY -> if (phase != DiscPhase.READY) phase = DiscPhase.LOADING
+                DriveStatus.TRAY_OPEN -> { stopPlayback(); resetDisc(); armedForAutoplay = true; phase = DiscPhase.TRAY_OPEN }
+                DriveStatus.NO_DISC -> { stopPlayback(); resetDisc(); armedForAutoplay = true; phase = DiscPhase.NO_DISC }
+                DriveStatus.NOT_READY -> if (phase != DiscPhase.READY) { armedForAutoplay = true; phase = DiscPhase.LOADING }
                 DriveStatus.DATA -> { stopPlayback(); resetDisc(); phase = DiscPhase.DATA_DISC }
                 DriveStatus.AUDIO -> if (force || phase != DiscPhase.READY || toc == null) loadDisc(sel)
             }
@@ -105,13 +107,17 @@ object DiscController {
         val rest = 1500 - (System.currentTimeMillis() - started)
         if (rest > 0) Thread.sleep(rest)
         val key = t.leadOutFrame.toString() + ":" + t.tracks.joinToString(",") { it.startFrame.toString() }
+        val loadedKeyBefore = loadedKey
+        var autoplay = false
         if (key != loadedKey) {
             stopPlayback()
+            autoplay = armedForAutoplay || loadedKey != null
             loadedKey = key
             toc = t
             meta = null
             currentTrack = t.audioTracks.first()
             positionMs = 0
+            if (loadedKeyBefore != null) armedForAutoplay = true
             metaLoading = true
             lookupNote = null
             scope.launch {
@@ -120,6 +126,7 @@ object DiscController {
             }
         }
         phase = DiscPhase.READY
+        if (autoplay) { armedForAutoplay = false; currentTrack?.let { playTrack(it) } }
     }
 
     private fun updatePlayback() {
@@ -139,14 +146,21 @@ object DiscController {
         return backend.open(drive, t).also { player = it }
     }
 
-    fun playTrack(track: TocTrack, offsetMs: Long = 0) {
+    fun playTrack(track: TocTrack, offsetMs: Long = 0, startPaused: Boolean = false) {
+        currentTrack = track
+        positionMs = offsetMs
         scope.launch {
             val p = ensurePlayer() ?: return@launch
-            currentTrack = track
-            positionMs = offsetMs
             problem = null
             p.play(track, offsetMs)
-            playing = true
+            if (p.state == PlayerState.STOPPED) {
+                // could not start (disc swapped behind our back?): drop the player and look at the drive again
+                problem = DiscLog.last
+                stopPlayback()
+                refreshDrive(force = true)
+                return@launch
+            }
+            if (startPaused) { p.pause(); playing = false } else playing = true
             ensurePolling()
         }
     }
@@ -178,7 +192,8 @@ object DiscController {
 
     fun seekTo(ms: Long) {
         val track = currentTrack ?: return
-        if (player?.state == PlayerState.PLAYING || player?.state == PlayerState.PAUSED) playTrack(track, ms) else positionMs = ms
+        val st = player?.state
+        if (st == PlayerState.PLAYING || st == PlayerState.PAUSED) playTrack(track, ms, startPaused = st == PlayerState.PAUSED) else positionMs = ms
     }
 
     fun stopPlayback() {

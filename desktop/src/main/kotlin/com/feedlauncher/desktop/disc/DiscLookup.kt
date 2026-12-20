@@ -76,10 +76,8 @@ object DiscLookup {
         val id = discId(toc)
         DiscLog.log("disc id $id")
         val inc = "fmt=json&inc=artist-credits+recordings"
-        // exact disc id first, then a fuzzy match on the table of contents
-        val body = get("https://musicbrainz.org/ws/2/discid/$id?$inc")
-            ?: get("https://musicbrainz.org/ws/2/discid/-?$inc&toc=${tocParam(toc)}&cdstubs=no")
-            ?: return null
+        // exact disc id only: a fuzzy match on the table of contents returns other albums of similar length
+        val body = get("https://musicbrainz.org/ws/2/discid/$id?$inc") ?: return null
         return try {
             val releases = org.json.JSONObject(body).optJSONArray("releases") ?: return null
             if (releases.length() == 0) { DiscLog.log("no release for this disc"); return null }
@@ -153,14 +151,20 @@ object DiscLookup {
         val answer = getText(query)?.lines()?.map { it.trim() }?.filter { it.isNotEmpty() && it != "." }
         // "200 <category> <id> <artist> / <title>", or 210 / 211 followed by such lines without the code
         val hit = answer?.firstOrNull()?.let { first ->
+            // 200 = one exact match, 210 = several exact matches; 211 (inexact matches) is not trusted
             if (first.startsWith("200")) first.removePrefix("200").trim()
-            else if (first.startsWith("210") || first.startsWith("211")) answer.getOrNull(1) else null
+            else if (first.startsWith("210")) answer.getOrNull(1) else null
         }
         if (hit == null) { DiscLog.log("GnuDB: nothing for $id (${answer?.firstOrNull()})"); null } else {
             val category = hit.substringBefore(' ')
             val rest = hit.substringAfter(' ')
             val discId = rest.substringBefore(' ')
             val read = getText("http://gnudb.gnudb.org/~cddb/cddb.cgi?cmd=cddb+read+$category+$discId&$hello")?.lines().orEmpty()
+            // the entry must describe this disc: its stored track offsets have to match ours (within two seconds)
+            val offsets = read.mapNotNull { Regex("^#\\s*(\\d+)\\s*$").find(it)?.groupValues?.get(1)?.toIntOrNull() }
+            val mismatch = offsets.size >= toc.tracks.size &&
+                toc.tracks.indices.any { kotlin.math.abs(offsets[it] - toc.tracks[it].startFrame) > 150 }
+            if (mismatch) DiscLog.log("GnuDB: entry does not match the track offsets, ignored")
             val titles = HashMap<Int, String>()
             var dtitle = ""
             for (line in read) {
@@ -173,7 +177,7 @@ object DiscLookup {
             val artist = dtitle.substringBefore(" / ", "").trim()
             val album = dtitle.substringAfter(" / ", dtitle).trim()
             DiscLog.log("GnuDB: $album / $artist")
-            if (dtitle.isBlank()) null
+            if (mismatch || dtitle.isBlank()) null
             else DiscMeta(album, artist, (0 until toc.tracks.size).map { titles[it].orEmpty() }, null, null)
         }
     } catch (e: Exception) {

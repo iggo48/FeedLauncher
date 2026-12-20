@@ -86,36 +86,57 @@ class WindowsDisc : DiscBackend {
 
     override fun open(drive: String, toc: Toc): DiscPlayer = object : DiscPlayer {
         private val a = alias(drive)
+        private val lock = Any()
         private var track: TocTrack? = null
         private var offsetMs = 0L
         private var st = PlayerState.STOPPED
+        private var lastPlayAt = 0L
+        private var lastPos = 0L
 
-        init {
+        private fun openDevice() {
             mci("close $a")
             mci("open $drive type cdaudio alias $a shareable")
             mci("set $a time format msf")
         }
 
-        override fun play(track: TocTrack, offsetMs: Long) {
-            this.track = track; this.offsetMs = offsetMs
+        init { openDevice() }
+
+        override fun play(track: TocTrack, offsetMs: Long) = synchronized(lock) {
+            this.track = track; this.offsetMs = offsetMs; lastPos = offsetMs
             val from = track.startFrame + (offsetMs * 75 / 1000).toInt()
             val to = track.startFrame + toc.lengthFrames(track)
-            st = if (mci("play $a from ${framesToMsf(from)} to ${framesToMsf(to)}") != null) PlayerState.PLAYING else PlayerState.STOPPED
+            if (st == PlayerState.PLAYING || st == PlayerState.PAUSED) mci("stop $a")
+            val cmd = "play $a from ${framesToMsf(from)} to ${framesToMsf(to)}"
+            var ok = mci(cmd) != null
+            if (!ok) { // the device was dropped (disc change, tray, sleep): open it again and retry once
+                openDevice()
+                ok = mci(cmd) != null
+            }
+            lastPlayAt = System.currentTimeMillis()
+            st = if (ok) PlayerState.PLAYING else PlayerState.STOPPED
         }
-        override fun pause() { if (st == PlayerState.PLAYING && mci("pause $a") != null) st = PlayerState.PAUSED }
-        override fun resume() { if (st == PlayerState.PAUSED && mci("resume $a") != null) st = PlayerState.PLAYING }
-        override fun stop() { mci("stop $a"); st = PlayerState.STOPPED }
-        override val positionMs: Long
-            get() {
-                val t = track ?: return 0
-                val pos = msfToFrames(mci("status $a position")) ?: return offsetMs
-                return ((pos - t.startFrame) * 1000L / 75).coerceAtLeast(0)
-            }
+        override fun pause() = synchronized(lock) { if (st == PlayerState.PLAYING && mci("pause $a") != null) { lastPos = positionNow(); st = PlayerState.PAUSED } }
+        override fun resume() = synchronized(lock) { if (st == PlayerState.PAUSED && mci("resume $a") != null) st = PlayerState.PLAYING }
+        override fun stop() = synchronized(lock) { mci("stop $a"); st = PlayerState.STOPPED }
+
+        private fun positionNow(): Long {
+            val t = track ?: return 0
+            val pos = msfToFrames(mci("status $a position")) ?: return lastPos
+            return ((pos - t.startFrame) * 1000L / 75).coerceAtLeast(0).also { lastPos = it }
+        }
+
+        override val positionMs: Long get() = synchronized(lock) { if (st == PlayerState.PAUSED) lastPos else positionNow() }
+
         override val state: PlayerState
-            get() {
-                if (st == PlayerState.PLAYING && mci("status $a mode") == "stopped") st = PlayerState.ENDED
-                return st
+            get() = synchronized(lock) {
+                val t = track
+                val sinceStart = System.currentTimeMillis() - lastPlayAt
+                // right after "play" the mode can still read "stopped": only believe it later, and only near the track end
+                if (st == PlayerState.PLAYING && t != null && sinceStart > 2500 && mci("status $a mode") == "stopped") {
+                    st = if (lastPos >= toc.lengthMs(t) - 3000) PlayerState.ENDED else if (sinceStart > 6000) PlayerState.STOPPED else st
+                }
+                st
             }
-        override fun close() { mci("stop $a"); mci("close $a"); st = PlayerState.STOPPED }
+        override fun close() = synchronized(lock) { mci("stop $a"); mci("close $a"); st = PlayerState.STOPPED }
     }
 }
