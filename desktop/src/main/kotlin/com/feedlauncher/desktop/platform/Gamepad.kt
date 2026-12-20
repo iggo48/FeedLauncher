@@ -33,6 +33,8 @@ object GamepadInput {
         if (started) return
         started = true
         GamepadController.debug = debug
+        // only while one of our windows is the active one (not when minimized or a game is in front)
+        GamepadController.inputAllowed = { java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager().activeWindow != null }
         GamepadController.postToUi = { block -> SwingUtilities.invokeLater(block) }
         // Compose's programmatic focus search proved unreliable here, so the pad presses the real keys
         GamepadController.focusStep = { dir ->

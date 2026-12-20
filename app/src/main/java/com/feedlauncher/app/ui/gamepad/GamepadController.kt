@@ -59,6 +59,9 @@ object GamepadController {
 
     @Volatile var debug = false
 
+    /** Desktop: false while the window is not the active one (minimized / another app in front), so a game keeps its pad. */
+    @Volatile var inputAllowed: () -> Boolean = { true }
+
     private const val SCROLL_PX_PER_TICK = 36f
     @Volatile private var started = false
 
@@ -110,12 +113,13 @@ object GamepadController {
             }
 
             val scroll = scrollAxis
-            if (scroll != 0f) postToUi { GamepadSelection.touch(); KeyScroll.scrollNow(scroll * SCROLL_PX_PER_TICK) }
+            if (scroll != 0f) postToUi { if (!inputAllowed()) return@postToUi; GamepadSelection.touch(); KeyScroll.scrollNow(scroll * SCROLL_PX_PER_TICK) }
         }
     }
 
     /** D-pad: moves the item selection; on screens without selectable items it moves the button focus instead. */
     fun onDpad(dir: PadDirection) {
+        if (!inputAllowed()) return
         GamepadSelection.touch()
         if (GamepadSelection.legendPinned) return
         if (debug) System.err.println("[pad] dpad $dir")
@@ -124,6 +128,7 @@ object GamepadController {
 
     /** Left stick: moves the focus between buttons and controls (the item ring is hidden meanwhile). */
     fun onStick(dir: PadDirection) {
+        if (!inputAllowed()) return
         GamepadSelection.touch()
         if (GamepadSelection.legendPinned) return
         if (debug) System.err.println("[pad] stick $dir")
@@ -133,6 +138,7 @@ object GamepadController {
 
     /** A button press (a [PadButton] id). Call on the UI thread. */
     fun onButton(button: Int) {
+        if (!inputAllowed()) return
         if (debug) System.err.println("[pad] button $button")
         GamepadSelection.touch()
         if (GamepadSelection.legendPinned) {

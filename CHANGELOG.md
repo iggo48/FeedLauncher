@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.21.2
+- Desktop: the pad is ignored while FeedLauncher is minimized or not the active window, so a game started from it keeps full control of the controller.
+
 ## 1.21.1
 - Desktop: Material ripple / hover state layers are switched off everywhere (they were repainted only partly on Windows - half-lit chips in Settings and elsewhere).
 
