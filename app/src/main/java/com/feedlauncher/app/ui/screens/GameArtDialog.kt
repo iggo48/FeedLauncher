@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -41,26 +42,41 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.feedlauncher.app.R
+import com.feedlauncher.app.data.GameArt
 import com.feedlauncher.app.data.LogoOption
 import com.feedlauncher.app.data.RomEntry
 import com.feedlauncher.app.data.RomSettings
-import com.feedlauncher.app.data.findLogoOptions
+import com.feedlauncher.app.data.findCoverOptions
+import com.feedlauncher.app.data.findGameLogoOptions
 import com.feedlauncher.app.ui.theme.RoundedCornerShape
 
 /**
- * Lets the user choose the logo shown over a ROM's cover: one offered by the repositories (libretro thumbnails,
- * SteamGridDB), an image URL / file path, or a file from the device. [onChanged] is called after every change.
+ * Lets the user choose the cover and the logo of any game: one found in the repositories (libretro thumbnails, Steam,
+ * SteamGridDB, TheGamesDB), an image URL / file path, or a file from the device. [onChanged] is called after every change.
  */
 @Composable
-internal fun RomLogoDialog(rom: RomEntry, onDismiss: () -> Unit, onChanged: () -> Unit) {
+internal fun GameArtDialog(
+    artKey: String,
+    title: String,
+    rom: RomEntry?,
+    steamAppId: String?,
+    onDismiss: () -> Unit,
+    onChanged: () -> Unit
+) {
     val context = LocalContext.current
-    var options by remember(rom.path) { mutableStateOf<List<LogoOption>?>(null) }
-    var manual by remember(rom.path) { mutableStateOf(RomSettings.logoOverride(context, rom.fileName).orEmpty()) }
-    val hasKey = remember { RomSettings.steamGridDbKey(context).isNotEmpty() }
-    LaunchedEffect(rom.path) { options = findLogoOptions(context, rom) }
+    var coverTab by remember { mutableStateOf(true) }
+    var coverOptions by remember(artKey) { mutableStateOf<List<LogoOption>?>(null) }
+    var logoOptions by remember(artKey) { mutableStateOf<List<LogoOption>?>(null) }
+    var coverManual by remember(artKey) { mutableStateOf(GameArt.cover(context, artKey).orEmpty()) }
+    var logoManual by remember(artKey) { mutableStateOf(GameArt.logo(context, artKey).orEmpty()) }
+    val hasKeys = remember {
+        RomSettings.steamGridDbKey(context).isNotEmpty() || RomSettings.theGamesDbKey(context).isNotEmpty()
+    }
+    LaunchedEffect(artKey) { coverOptions = findCoverOptions(context, title, rom, steamAppId) }
+    LaunchedEffect(artKey) { logoOptions = findGameLogoOptions(context, title, rom, steamAppId) }
 
-    fun choose(logo: String?) {
-        RomSettings.setLogoOverride(context, rom.fileName, logo)
+    fun choose(value: String?) {
+        if (coverTab) GameArt.setCover(context, artKey, value) else GameArt.setLogo(context, artKey, value)
         onChanged()
         onDismiss()
     }
@@ -68,10 +84,15 @@ internal fun RomLogoDialog(rom: RomEntry, onDismiss: () -> Unit, onChanged: () -
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.roms_logo_title, rom.displayName), maxLines = 2, overflow = TextOverflow.Ellipsis) },
+        title = { Text(stringResource(R.string.art_title, title), maxLines = 2, overflow = TextOverflow.Ellipsis) },
         text = {
             Column {
-                val list = options
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = coverTab, onClick = { coverTab = true }, label = { Text(stringResource(R.string.art_cover)) })
+                    FilterChip(selected = !coverTab, onClick = { coverTab = false }, label = { Text(stringResource(R.string.art_logo)) })
+                }
+                Spacer(Modifier.height(10.dp))
+                val list = if (coverTab) coverOptions else logoOptions
                 if (list == null) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
@@ -80,7 +101,7 @@ internal fun RomLogoDialog(rom: RomEntry, onDismiss: () -> Unit, onChanged: () -
                     }
                 } else if (list.isEmpty()) {
                     Text(
-                        stringResource(if (hasKey) R.string.roms_logo_none else R.string.roms_logo_none_no_key),
+                        stringResource(if (hasKeys) R.string.art_none else R.string.art_none_no_key),
                         fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -96,7 +117,7 @@ internal fun RomLogoDialog(rom: RomEntry, onDismiss: () -> Unit, onChanged: () -
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .aspectRatio(1.6f)
+                                        .aspectRatio(if (coverTab) 0.75f else 1.6f)
                                         .clip(RoundedCornerShape(10.dp))
                                         .background(Color(0xFF3A3A3F))
                                         .clickable { choose(option.url) },
@@ -105,8 +126,8 @@ internal fun RomLogoDialog(rom: RomEntry, onDismiss: () -> Unit, onChanged: () -
                                     AsyncImage(
                                         model = option.url,
                                         contentDescription = option.source,
-                                        contentScale = ContentScale.Fit,
-                                        modifier = Modifier.fillMaxWidth().padding(6.dp)
+                                        contentScale = if (coverTab) ContentScale.Crop else ContentScale.Fit,
+                                        modifier = Modifier.fillMaxWidth().then(if (coverTab) Modifier else Modifier.padding(6.dp))
                                     )
                                 }
                                 Text(option.source, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -115,10 +136,11 @@ internal fun RomLogoDialog(rom: RomEntry, onDismiss: () -> Unit, onChanged: () -
                     }
                 }
                 Spacer(Modifier.height(12.dp))
+                val manual = if (coverTab) coverManual else logoManual
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = manual,
-                        onValueChange = { manual = it },
+                        onValueChange = { if (coverTab) coverManual = it else logoManual = it },
                         singleLine = true,
                         label = { Text(stringResource(R.string.roms_logo_manual), fontSize = 12.sp) },
                         modifier = Modifier.weight(1f)

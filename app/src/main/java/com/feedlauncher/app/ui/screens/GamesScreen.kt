@@ -66,6 +66,7 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.feedlauncher.app.R
 import com.feedlauncher.app.data.GameEntry
+import com.feedlauncher.app.data.GameArt
 import com.feedlauncher.app.data.RecompEntry
 import com.feedlauncher.app.data.RecompStore
 import com.feedlauncher.app.data.launchRecomp
@@ -114,7 +115,6 @@ fun GamesScreen(
     var addingRecomp by remember { mutableStateOf(false) }
     // Cover art: matched against the console's official game list, so it appears a moment after the tiles
     var coversVersion by remember { mutableStateOf(0) }
-    var logoRom by remember { mutableStateOf<RomEntry?>(null) }
     // Covers are kept in memory for the whole session: switching consoles shows them at once, and the other consoles are
     // resolved in the background after the visible one.
     val romPaths = remember(roms) { roms.map { it.path } }
@@ -139,7 +139,7 @@ fun GamesScreen(
             RomCoverMemory.putAll(resolveRomCovers(context, group), group)
         }
     }
-    val shownGames: List<GameEntry> = if (filter == RECOMPS) recomps.map {
+    val baseGames: List<GameEntry> = if (filter == RECOMPS) recomps.map {
         GameEntry(id = "recomp_" + it.id, name = it.name, iconSource = it.cover.takeIf { c -> c.isNotBlank() }, badge = "RE", launchTarget = it.id)
     } else if (filter.isEmpty()) games else remember(roms, filter, covers) {
         roms.filter { it.consoleId == filter }.map { rom ->
@@ -153,6 +153,28 @@ fun GamesScreen(
             )
         }
     }
+    // Which game an entry is, for the per-game cover / logo the user chose
+    val artKeyOf: (GameEntry) -> String = { entry ->
+        when {
+            filter == RECOMPS -> "recomp_" + entry.launchTarget
+            filter.isEmpty() -> (if (GamesAreSteam) "steam_" else "app_") + entry.launchTarget
+            else -> roms.firstOrNull { it.path == entry.launchTarget }?.fileName ?: entry.launchTarget
+        }
+    }
+    var artVersion by remember { mutableStateOf(0) }
+    var artEntry by remember { mutableStateOf<GameEntry?>(null) }
+    val shownGames: List<GameEntry> = remember(baseGames, artVersion, filter) {
+        baseGames.map { g ->
+            val key = artKeyOf(g)
+            val cover = GameArt.cover(context, key)
+            val logo = GameArt.logo(context, key)
+            if (cover == null && logo == null) g else g.copy(
+                icon = if (cover != null) null else g.icon,
+                iconSource = cover ?: g.iconSource,
+                logoSource = logo ?: g.logoSource
+            )
+        }
+    }
     val launch: (GameEntry) -> Unit = { entry ->
         if (filter == RECOMPS) {
             recomps.firstOrNull { it.id == entry.launchTarget }?.let { launchRecomp(context, it.target) }
@@ -161,18 +183,24 @@ fun GamesScreen(
     }
     val editLogo: ((GameEntry) -> Unit)? = if (filter == RECOMPS) { entry ->
         recompDialog = recomps.firstOrNull { it.id == entry.launchTarget }
-    } else if (filter.isEmpty()) null else { entry ->
-        logoRom = roms.firstOrNull { it.path == entry.launchTarget }
-    }
+    } else { entry -> artEntry = entry }
     if (addingRecomp || recompDialog != null) {
         RecompDialog(
             existing = recompDialog,
             onDismiss = { addingRecomp = false; recompDialog = null },
-            onChanged = { recompVersion++ }
+            onChanged = { recompVersion++ },
+            onArt = recompDialog?.let { r -> { artEntry = baseGames.firstOrNull { it.launchTarget == r.id } } }
         )
     }
-    logoRom?.let { rom ->
-        RomLogoDialog(rom = rom, onDismiss = { logoRom = null }, onChanged = { coversVersion++ })
+    artEntry?.let { entry ->
+        GameArtDialog(
+            artKey = artKeyOf(entry),
+            title = entry.name,
+            rom = if (filter.isEmpty() || filter == RECOMPS) null else roms.firstOrNull { it.path == entry.launchTarget },
+            steamAppId = if (filter.isEmpty() && GamesAreSteam) entry.launchTarget else null,
+            onDismiss = { artEntry = null },
+            onChanged = { artVersion++ }
+        )
     }
 
     Column(
@@ -246,6 +274,16 @@ fun GamesScreen(
                         fallbackIcon = if (GamesAreSteam) ({ SteamLogo(Modifier.size(28.dp)) }) else null
                     )
                 }
+                item(key = RECOMPS) {
+                    PlatformChip(
+                        selected = filter == RECOMPS,
+                        onClick = { chosen = RECOMPS },
+                        label = stringResource(R.string.games_recomps),
+                        logo = null,
+                        fallbackIcon = { Icon(Icons.Filled.Memory, contentDescription = null, modifier = Modifier.size(24.dp)) },
+                        padKey = RECOMPS
+                    )
+                }
                 items(consoles.size, key = { consoles[it].id }) { i ->
                     val c = consoles[i]
                     val logo = rememberBundledLogo(c.id + ".png")
@@ -256,16 +294,6 @@ fun GamesScreen(
                         label = c.label,
                         logo = logo,
                         fallbackIcon = { ConsoleLogo(c, Modifier.size(32.dp)) }
-                    )
-                }
-                item(key = RECOMPS) {
-                    PlatformChip(
-                        selected = filter == RECOMPS,
-                        onClick = { chosen = RECOMPS },
-                        label = stringResource(R.string.games_recomps),
-                        logo = null,
-                        fallbackIcon = { Icon(Icons.Filled.Memory, contentDescription = null, modifier = Modifier.size(24.dp)) },
-                        padKey = RECOMPS
                     )
                 }
             }

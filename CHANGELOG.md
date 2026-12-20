@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.21.0
+- Every game (Steam, ROM, recomp, installed app) can get its own **cover and logo**: long-press a tile > pick from the repositories (libretro, Steam, SteamGridDB, TheGamesDB), paste a URL / path or choose a file. Replaces the ROM-only logo dialog.
+- Games tab: the **Recomps** chip now sits right after Steam.
+- Console chips are drawn without Material hover / press layers, which should end the partly highlighted chips on Windows.
+
 ## 1.20.1
 - Desktop (Windows): settings saved to disk only the first time - every later save was silently dropped (File.renameTo does not overwrite on Windows). Fixes Recomps / other preferences not persisting after a restart.
 

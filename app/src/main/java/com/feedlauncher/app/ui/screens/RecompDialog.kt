@@ -34,7 +34,7 @@ import com.feedlauncher.app.data.RecompStore
 
 /** Add (existing == null) or edit / delete a recomp. [onChanged] is called after a save or delete. */
 @Composable
-internal fun RecompDialog(existing: RecompEntry?, onDismiss: () -> Unit, onChanged: () -> Unit) {
+internal fun RecompDialog(existing: RecompEntry?, onDismiss: () -> Unit, onChanged: () -> Unit, onArt: (() -> Unit)? = null) {
     val context = LocalContext.current
     var name by remember { mutableStateOf(existing?.name.orEmpty()) }
     var target by remember { mutableStateOf(existing?.target.orEmpty()) }
@@ -134,6 +134,9 @@ internal fun RecompDialog(existing: RecompEntry?, onDismiss: () -> Unit, onChang
         },
         dismissButton = {
             Row {
+                if (existing != null && onArt != null) {
+                    TextButton(onClick = { onDismiss(); onArt() }) { Text(stringResource(R.string.recomp_art)) }
+                }
                 if (existing != null) {
                     TextButton(onClick = {
                         RecompStore.remove(context, existing.id)

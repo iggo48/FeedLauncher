@@ -1,6 +1,10 @@
 package com.feedlauncher.app.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -82,33 +86,40 @@ internal fun PlatformChip(
         com.feedlauncher.app.ui.gamepad.GamepadSelection.enabled &&
         com.feedlauncher.app.ui.gamepad.GamepadSelection.selected?.id == "chip_" + padKey
     androidx.compose.runtime.LaunchedEffect(padOn) { if (padOn && !selected) onClick() }
-    if (logo != null) {
-        androidx.compose.material3.FilterChip(
-            selected = selected,
-            onClick = onClick,
-            modifier = pad.height(56.dp),
-            label = {
-                AsyncImage(
-                    model = logo,
-                    contentDescription = label,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.height(36.dp).widthIn(min = 40.dp, max = 150.dp)
-                )
-            }
-        )
-    } else {
-        androidx.compose.material3.FilterChip(
-            selected = selected,
-            onClick = onClick,
-            modifier = pad.height(48.dp),
-            label = {
-                androidx.compose.material3.Text(
-                    label,
-                    fontSize = androidx.compose.ui.unit.TextUnit(16f, androidx.compose.ui.unit.TextUnitType.Sp),
-                    fontWeight = androidx.compose.ui.text.font.FontWeight.Medium
-                )
-            },
-            leadingIcon = fallbackIcon
-        )
+    // Drawn by hand instead of a Material chip: no animated state layer, so nothing is repainted partially on hover (Windows).
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
+    val bg = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface
+    Row(
+        modifier = pad
+            .height(if (logo != null) 56.dp else 48.dp)
+            .clip(shape)
+            .background(bg)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
+            .clickable(
+                interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                indication = null,
+                role = androidx.compose.ui.semantics.Role.Button,
+                onClick = onClick
+            )
+            .padding(horizontal = if (logo != null) 14.dp else 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)
+    ) {
+        if (logo != null) {
+            AsyncImage(
+                model = logo,
+                contentDescription = label,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.height(36.dp).widthIn(min = 40.dp, max = 150.dp)
+            )
+        } else {
+            fallbackIcon?.invoke()
+            androidx.compose.material3.Text(
+                label,
+                fontSize = androidx.compose.ui.unit.TextUnit(16f, androidx.compose.ui.unit.TextUnitType.Sp),
+                fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
     }
 }

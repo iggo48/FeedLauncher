@@ -371,3 +371,97 @@ suspend fun resolveRomCovers(context: Context, roms: List<RomEntry>): Map<String
         }
         result.toMap()
     }
+
+
+private fun cleanTitle(title: String) =
+    title.replace(Regex("\\s*[\\(\\[][^\\)\\]]*[\\)\\]]"), " ").replace(Regex("\\s+"), " ").trim()
+
+/** Grid covers from SteamGridDB for [title]: up to [limit] image URLs over the first few matching games. */
+private fun steamGridDbGrids(title: String, key: String, limit: Int = 15): List<String> {
+    val term = cleanTitle(title)
+    if (term.isEmpty()) return emptyList()
+    return try {
+        val games = org.json.JSONObject(httpGet("https://www.steamgriddb.com/api/v2/search/autocomplete/${enc(term)}", key) ?: return emptyList())
+            .optJSONArray("data") ?: return emptyList()
+        val out = LinkedHashSet<String>()
+        for (i in 0 until minOf(games.length(), 3)) {
+            val id = games.getJSONObject(i).optInt("id", 0).takeIf { it != 0 } ?: continue
+            val grids = org.json.JSONObject(
+                httpGet("https://www.steamgriddb.com/api/v2/grids/game/$id?dimensions=600x900,342x482,660x930&types=static", key) ?: continue
+            ).optJSONArray("data") ?: continue
+            for (j in 0 until grids.length()) {
+                grids.getJSONObject(j).optString("url").takeIf { it.startsWith("http") }?.let { out.add(it) }
+                if (out.size >= limit) return out.toList()
+            }
+        }
+        out.toList()
+    } catch (_: Exception) {
+        emptyList()
+    }
+}
+
+/** Front box art from TheGamesDB for [title] (on [platform] when given). */
+private fun theGamesDbBoxarts(title: String, key: String, platform: Int?): List<String> {
+    val term = cleanTitle(title)
+    if (term.isEmpty()) return emptyList()
+    return try {
+        val filter = if (platform != null) "&filter%5Bplatform%5D=$platform" else ""
+        val body = httpGetPlain("https://api.thegamesdb.net/v1/Games/ByGameName?apikey=${enc(key)}&name=${enc(term)}$filter&include=boxart")
+            ?: return emptyList()
+        val root = org.json.JSONObject(body)
+        val games = root.optJSONObject("data")?.optJSONArray("games") ?: return emptyList()
+        val box = root.optJSONObject("include")?.optJSONObject("boxart") ?: return emptyList()
+        val base = box.optJSONObject("base_url")?.optString("original").orEmpty().ifEmpty { return emptyList() }
+        val out = LinkedHashSet<String>()
+        for (i in 0 until minOf(games.length(), 4)) {
+            val arr = box.optJSONObject("data")?.optJSONArray(games.getJSONObject(i).optInt("id").toString()) ?: continue
+            for (j in 0 until arr.length()) {
+                val o = arr.getJSONObject(j)
+                if (o.optString("type") == "boxart" && o.optString("side") == "front") out.add(base + o.optString("filename"))
+            }
+        }
+        out.toList()
+    } catch (_: Exception) {
+        emptyList()
+    }
+}
+
+/** Every cover the repositories offer for a game: libretro (ROMs), Steam's CDN (Steam), SteamGridDB, TheGamesDB (with keys). */
+suspend fun findCoverOptions(context: Context, title: String, rom: RomEntry?, steamAppId: String?): List<LogoOption> =
+    withContext(Dispatchers.IO) {
+        val out = ArrayList<LogoOption>()
+        if (steamAppId != null) {
+            for (f in listOf("library_600x900.jpg", "library_600x900_2x.jpg", "header.jpg", "capsule_616x353.jpg")) {
+                out.add(LogoOption("https://cdn.cloudflare.steamstatic.com/steam/apps/$steamAppId/$f", "Steam"))
+            }
+        }
+        val console = rom?.let { RomConsoles.byId[it.consoleId] }
+        if (rom != null && console != null) {
+            val index = loadIndex(context, console)
+            val candidates = if (index != null) candidateOfficialNames(rom.fileName, index, 10) else listOf(rom.fileName)
+            for (folder in listOf("Named_Boxarts", "Named_Snaps", "Named_Titles")) {
+                for (c in candidates) {
+                    val real = probeCover(console, c, folder) ?: continue
+                    val url = thumbUrl(console, real, folder)
+                    if (out.none { it.url == url }) out.add(LogoOption(url, "libretro " + folder.removePrefix("Named_").lowercase()))
+                }
+            }
+        }
+        val sgdb = RomSettings.steamGridDbKey(context)
+        if (sgdb.isNotEmpty()) steamGridDbGrids(title, sgdb).forEach { out.add(LogoOption(it, "SteamGridDB")) }
+        val tgdb = RomSettings.theGamesDbKey(context)
+        if (tgdb.isNotEmpty()) theGamesDbBoxarts(title, tgdb, console?.let { TgdbPlatforms[it.id] }).forEach { out.add(LogoOption(it, "TheGamesDB")) }
+        out
+    }
+
+/** Every logo offered for a game: the ROM finders for ROMs, otherwise Steam's CDN and SteamGridDB. */
+suspend fun findGameLogoOptions(context: Context, title: String, rom: RomEntry?, steamAppId: String?): List<LogoOption> {
+    if (rom != null) return findLogoOptions(context, rom)
+    return withContext(Dispatchers.IO) {
+        val out = ArrayList<LogoOption>()
+        if (steamAppId != null) out.add(LogoOption("https://cdn.cloudflare.steamstatic.com/steam/apps/$steamAppId/logo.png", "Steam"))
+        val key = RomSettings.steamGridDbKey(context)
+        if (key.isNotEmpty()) steamGridDbLogos(title, key).forEach { out.add(LogoOption(it, "SteamGridDB")) }
+        out
+    }
+}

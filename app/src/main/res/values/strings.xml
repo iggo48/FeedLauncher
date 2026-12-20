@@ -437,6 +437,12 @@
     <string name="games_recomps">Recomps</string>
     <string name="games_recomps_empty">No recomps yet. Tap + to add a port or recompiled game.</string>
     <string name="games_add_recomp_cd">Add recomp</string>
+    <string name="art_title">Cover and logo: %1$s</string>
+    <string name="art_cover">Cover</string>
+    <string name="art_logo">Logo</string>
+    <string name="art_none">Nothing found in the repositories. Paste an image address or pick a file below.</string>
+    <string name="art_none_no_key">Nothing found. Add a SteamGridDB or TheGamesDB key in Settings -> ROMs to search there too, or paste an image address / pick a file below.</string>
+    <string name="recomp_art">Cover and logo...</string>
     <string name="games_refresh_cd">Refresh games</string>
     <string name="games_empty_title">No games found</string>
     <string name="games_empty_android">No installed games were found. Games that Android classifies as games appear here.</string>
