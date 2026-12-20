@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.20.1
+- Desktop (Windows): settings saved to disk only the first time - every later save was silently dropped (File.renameTo does not overwrite on Windows). Fixes Recomps / other preferences not persisting after a restart.
+
 ## 1.20.0
 - Games tab: new **Recomps** chip - add ports / recompiled games by hand (name, program or app, optional cover); + in the header adds, long-press edits or deletes. Desktop starts a program/AppImage/script, Android starts an installed app.
 - Optional **tab labels**: Settings > tab bar > "Tab labels" shows the name under each main tab icon.

@@ -64,7 +64,15 @@ class FileSharedPreferences(private val file: File) : SharedPreferences {
             }
             val tmp = File(file.path + ".tmp")
             tmp.writeText(obj.toString())
-            tmp.renameTo(file)
+            // File.renameTo does not replace an existing file on Windows, so only the first save ever landed there
+            try {
+                java.nio.file.Files.move(
+                    tmp.toPath(), file.toPath(),
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE
+                )
+            } catch (_: Exception) {
+                java.nio.file.Files.move(tmp.toPath(), file.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+            }
         } catch (_: Exception) {
         }
     }
