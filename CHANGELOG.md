@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.23.1
+- Discs: the disc is now shown in a slim top-loading player: the lid opens, the disc is lowered onto the spindle, the lid closes and the disc spins under smoked glass (fast while reading, slow while playing). Ejecting reverses it. The front display shows the track and time.
+
 ## 1.23.0
 - Discs: search MusicBrainz, Deezer and iTunes for the right album (pencil next to the title) and pick it; the choice is saved under the disc signature and loaded automatically next time. Manual editing of title, artist, cover and track names; "Forget saved" returns to the automatic lookup.
 

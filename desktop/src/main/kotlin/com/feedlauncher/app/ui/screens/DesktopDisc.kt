@@ -103,12 +103,25 @@ internal fun DiscTabScreen(containerColor: Color) {
             val wide = maxWidth > 760.dp
             val discSize = min(if (wide) maxWidth.value * 0.42f else maxWidth.value - 48f, if (wide) maxHeight.value - 24f else 300f).coerceAtLeast(160f).dp
             val disc: @Composable () -> Unit = {
-                SpinningDisc(
+                DiscPlayerScene(
                     face = face,
+                    discInside = phase == DiscPhase.LOADING || phase == DiscPhase.READY || phase == DiscPhase.DATA_DISC,
+                    trayOpen = phase == DiscPhase.TRAY_OPEN,
+                    ghost = phase == DiscPhase.NO_DRIVE || phase == DiscPhase.ERROR,
                     speed = speed,
-                    ghost = phase != DiscPhase.LOADING && phase != DiscPhase.READY,
-                    background = containerColor,
-                    modifier = Modifier.size(discSize)
+                    readout = {
+                        val cur = DiscController.currentTrack
+                        when (DiscController.phase) {
+                            DiscPhase.READY -> if (cur != null) "CD %d  %02d:%02d".format(cur.number, DiscController.positionMs / 60000, DiscController.positionMs / 1000 % 60) else "CD"
+                            DiscPhase.LOADING -> "READING"
+                            DiscPhase.TRAY_OPEN -> "OPEN"
+                            DiscPhase.DATA_DISC -> "DATA"
+                            DiscPhase.ERROR -> "ERROR"
+                            DiscPhase.NO_DRIVE -> "- - -"
+                            else -> "NO DISC"
+                        }
+                    },
+                    modifier = if (wide) Modifier.fillMaxSize() else Modifier.fillMaxWidth().height(260.dp)
                 )
             }
             if (wide) {
@@ -172,67 +185,6 @@ private fun DiscHeader() {
         }
         IconButton(onClick = { DiscController.refresh() }) {
             Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.disc_refresh_cd), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-}
-
-/** The disc: [face] is the print of the disc or the album cover; spins at [speed] degrees per second (eased when it changes). */
-@Composable
-private fun SpinningDisc(face: String?, speed: Float, ghost: Boolean, background: Color, modifier: Modifier = Modifier) {
-    val easedSpeed by animateFloatAsState(speed, animationSpec = tween(1600, easing = FastOutSlowInEasing), label = "discSpeed")
-    val speedNow by rememberUpdatedState(easedSpeed)
-    val angle = remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(Unit) {
-        var last = 0L
-        while (true) {
-            androidx.compose.runtime.withFrameNanos { t ->
-                if (last != 0L) angle.floatValue = (angle.floatValue + speedNow * (t - last) / 1_000_000_000f) % 360f
-                last = t
-            }
-        }
-    }
-    val alpha by animateFloatAsState(if (ghost) 0.35f else 1f, animationSpec = tween(500), label = "discAlpha")
-    Box(modifier = modifier.aspectRatio(1f).alpha(alpha), contentAlignment = Alignment.Center) {
-        Box(modifier = Modifier.fillMaxSize().graphicsLayer { rotationZ = angle.floatValue }.clip(CircleShape)) {
-            if (face != null) {
-                AsyncImage(model = discImageModel(face), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-            } else {
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    val c = center
-                    val r = size.minDimension / 2
-                    drawCircle(Brush.sweepGradient(
-                        listOf(
-                            Color(0xFFE7E9EE), Color(0xFFBFE6F2), Color(0xFFF3C8E4), Color(0xFFE7E9EE),
-                            Color(0xFFF6EBB5), Color(0xFFC6F0D3), Color(0xFFE7E9EE), Color(0xFFBFE6F2), Color(0xFFE7E9EE)
-                        ), c
-                    ), radius = r, center = c)
-                    // tracks of a record, only seen through the rotation of the shine
-                    var rr = r * 0.34f
-                    while (rr < r * 0.98f) {
-                        drawCircle(Color.Black.copy(alpha = 0.05f), radius = rr, center = c, style = Stroke(1.2f))
-                        rr += r * 0.045f
-                    }
-                }
-            }
-        }
-        // fixed light on top: a shine that does not turn with the disc, so the rotation looks real
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val c = center
-            val r = size.minDimension / 2
-            drawCircle(
-                Brush.sweepGradient(
-                    listOf(
-                        Color.White.copy(alpha = 0f), Color.White.copy(alpha = 0.28f), Color.White.copy(alpha = 0f),
-                        Color.White.copy(alpha = 0f), Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0f)
-                    ), c
-                ),
-                radius = r, center = c
-            )
-            drawCircle(Color.Black.copy(alpha = 0.22f), radius = r - 1f, center = c, style = Stroke(2f))
-            drawCircle(Color.White.copy(alpha = 0.55f), radius = r * 0.24f, center = c)          // hub
-            drawCircle(Color.Black.copy(alpha = 0.18f), radius = r * 0.24f, center = c, style = Stroke(1.5f))
-            drawCircle(background, radius = r * 0.085f, center = c)                               // hole
-            drawCircle(Color.Black.copy(alpha = 0.25f), radius = r * 0.085f, center = c, style = Stroke(1.5f))
         }
     }
 }
