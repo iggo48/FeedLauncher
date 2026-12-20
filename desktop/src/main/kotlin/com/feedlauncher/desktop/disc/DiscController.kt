@@ -44,6 +44,9 @@ object DiscController {
     private var player: DiscPlayer? = null
     private var pollJob: Job? = null
     private var loadedKey: String? = null
+    private var swapTick = 0
+
+    private fun tocKey(t: Toc) = t.leadOutFrame.toString() + ":" + t.tracks.joinToString(",") { it.startFrame.toString() }
     /** True once the drive was seen empty / busy (or another disc was loaded): a disc found after that starts playing by itself. */
     private var armedForAutoplay = false
 
@@ -58,7 +61,8 @@ object DiscController {
             var tick = 0
             while (isActive) {
                 if (!visible && !playing) { delay(1000); if (!visible && !playing) break else continue }
-                if (tick % 6 == 0 && phase != DiscPhase.LOADING && player == null) refreshDrive()
+                // keep watching the drive while music plays too: the tray may be opened with the button on the drive
+                if (tick % 6 == 0 && phase != DiscPhase.LOADING) refreshDrive()
                 tick++
                 updatePlayback()
                 delay(250)
@@ -88,14 +92,27 @@ object DiscController {
             var sel = selectedDrive
             if (sel == null || found.none { it.id == sel }) { sel = found.first().id; selectedDrive = sel; resetDisc() }
             if (phase == DiscPhase.LOADING) return
-            when (backend.status(sel)) {
+            val p = player
+            val status = if (p != null) {
+                when (p.mediaPresent()) {
+                    false -> DriveStatus.NO_DISC
+                    true -> return            // still the disc that is playing
+                    null -> backend.status(sel)
+                }
+            } else backend.status(sel)
+            when (status) {
                 DriveStatus.TRAY_OPEN -> { stopPlayback(); resetDisc(); armedForAutoplay = true; phase = DiscPhase.TRAY_OPEN }
                 DriveStatus.NO_DISC -> { stopPlayback(); resetDisc(); armedForAutoplay = true; phase = DiscPhase.NO_DISC }
                 DriveStatus.NOT_READY -> if (phase != DiscPhase.READY) { armedForAutoplay = true; phase = DiscPhase.LOADING }
                 DriveStatus.DATA -> { stopPlayback(); resetDisc(); phase = DiscPhase.DATA_DISC }
-                DriveStatus.AUDIO -> if (force || phase != DiscPhase.READY || toc == null) loadDisc(sel)
+                DriveStatus.AUDIO -> if (force || phase != DiscPhase.READY || toc == null) loadDisc(sel) else if (player == null && ++swapTick % 3 == 0) {
+                    // a disc put in while the drive still reported "audio" (quick swap): look at the table of contents
+                    val t = backend.readToc(sel)
+                    if (t != null && t.audioTracks.isNotEmpty() && tocKey(t) != loadedKey) loadDisc(sel)
+                }
             }
-        } catch (_: Throwable) {
+        } catch (e: Throwable) {
+            DiscLog.log("drive check failed: $e")
             phase = DiscPhase.ERROR
         }
     }
@@ -108,7 +125,7 @@ object DiscController {
         // let the "reading disc" animation be seen for a moment even when the drive answers at once
         val rest = 1500 - (System.currentTimeMillis() - started)
         if (rest > 0) Thread.sleep(rest)
-        val key = t.leadOutFrame.toString() + ":" + t.tracks.joinToString(",") { it.startFrame.toString() }
+        val key = tocKey(t)
         val loadedKeyBefore = loadedKey
         var autoplay = false
         if (key != loadedKey) {

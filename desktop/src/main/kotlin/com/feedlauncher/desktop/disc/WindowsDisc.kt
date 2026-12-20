@@ -137,6 +137,7 @@ class WindowsDisc : DiscBackend {
                 }
                 st
             }
+        override fun mediaPresent(): Boolean? = synchronized(lock) { mci("status $a media present")?.let { it == "true" } }
         override fun close() = synchronized(lock) { mci("stop $a"); mci("close $a"); st = PlayerState.STOPPED }
     }
 }

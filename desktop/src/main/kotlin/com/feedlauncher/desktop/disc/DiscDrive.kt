@@ -34,6 +34,8 @@ interface DiscPlayer {
     fun stop()
     val positionMs: Long
     val state: PlayerState
+    /** Whether the drive still holds a disc, asked through the playing session; null when this player cannot tell. */
+    fun mediaPresent(): Boolean? = null
     fun close()
 }
 

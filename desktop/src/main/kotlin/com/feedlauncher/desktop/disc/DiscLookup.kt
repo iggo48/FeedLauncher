@@ -83,17 +83,40 @@ object DiscLookup {
         return "${t.first().number}+${t.last().number}+${toc.leadOutFrame}+" + t.joinToString("+") { it.startFrame.toString() }
     }
 
+    private fun mediumsOf(release: org.json.JSONObject): List<org.json.JSONObject> =
+        release.optJSONArray("media")?.let { m -> (0 until m.length()).map { m.getJSONObject(it) } }.orEmpty()
+
+    /** True when the medium has as many tracks as this disc and every track is about as long (within 3.5 s). */
+    private fun mediumFits(medium: org.json.JSONObject, toc: Toc): Boolean {
+        val tracks = medium.optJSONArray("tracks") ?: return false
+        val ours = toc.audioTracks
+        if (tracks.length() != ours.size) return false
+        return ours.indices.all { i ->
+            val len = tracks.getJSONObject(i).optLong("length", -1)
+            len > 0 && kotlin.math.abs(len - toc.lengthMs(ours[i])) <= 3500
+        }
+    }
+
     private fun lookupMusicBrainz(toc: Toc): DiscMeta? {
         val id = discId(toc)
         DiscLog.log("disc id $id")
         val inc = "fmt=json&inc=artist-credits+recordings"
-        // exact disc id only: a fuzzy match on the table of contents returns other albums of similar length
-        val body = get("https://musicbrainz.org/ws/2/discid/$id?$inc") ?: return null
+        var exact = true
+        var body = get("https://musicbrainz.org/ws/2/discid/$id?$inc")
+        if (body == null) {
+            // another pressing of the same album has another disc id: ask for similar tables of contents, but only accept a
+            // release whose track lengths agree with this disc (a plain fuzzy match returns unrelated albums of similar length)
+            exact = false
+            body = get("https://musicbrainz.org/ws/2/discid/-?toc=${tocParam(toc)}&cdstubs=no&$inc") ?: return null
+        }
         return try {
             val releases = org.json.JSONObject(body).optJSONArray("releases") ?: return null
             if (releases.length() == 0) { DiscLog.log("no release for this disc"); return null }
+            val all = (0 until releases.length()).map { releases.getJSONObject(it) }
+            val list = if (exact) all else all.filter { r -> mediumsOf(r).any { m -> mediumFits(m, toc) } }
+            if (list.isEmpty()) { DiscLog.log("MusicBrainz: ${all.size} similar release(s), none with matching track lengths"); return null }
+            if (!exact) DiscLog.log("MusicBrainz: matched by track lengths (another pressing)")
             // prefer a release with a cover; the first one otherwise
-            val list = (0 until releases.length()).map { releases.getJSONObject(it) }
             val release = list.firstOrNull { it.optJSONObject("cover-art-archive")?.optBoolean("front") == true } ?: list.first()
             val artist = release.optJSONArray("artist-credit")?.let { ac ->
                 (0 until ac.length()).joinToString("") { i ->
@@ -108,7 +131,7 @@ object DiscLookup {
                 val medium = mediums.firstOrNull { m ->
                     val discs = m.optJSONArray("discs")
                     discs != null && (0 until discs.length()).any { discs.getJSONObject(it).optString("id") == id }
-                } ?: mediums.firstOrNull()
+                } ?: mediums.firstOrNull { mediumFits(it, toc) } ?: mediums.firstOrNull()
                 titles = medium?.optJSONArray("tracks")?.let { t -> (0 until t.length()).map { t.getJSONObject(it).optString("title") } }.orEmpty()
             }
             val mbid = release.optString("id")
@@ -329,46 +352,59 @@ object DiscLookup {
         return "%08x".format(((n % 255) shl 24) or (t shl 8) or toc.tracks.size)
     }
 
-    private fun lookupCddb(toc: Toc): DiscMeta? = try {
-        val id = cddbId(toc)
-        val hello = "hello=user+localhost+FeedLauncher+1.22&proto=6"
-        val query = "http://gnudb.gnudb.org/~cddb/cddb.cgi?cmd=cddb+query+$id+${toc.tracks.size}+" +
-            toc.tracks.joinToString("+") { it.startFrame.toString() } + "+${toc.leadOutFrame / 75}&$hello"
-        val answer = getText(query)?.lines()?.map { it.trim() }?.filter { it.isNotEmpty() && it != "." }
-        // "200 <category> <id> <artist> / <title>", or 210 / 211 followed by such lines without the code
-        val hit = answer?.firstOrNull()?.let { first ->
-            // 200 = one exact match, 210 = several exact matches; 211 (inexact matches) is not trusted
-            if (first.startsWith("200")) first.removePrefix("200").trim()
-            else if (first.startsWith("210")) answer.getOrNull(1) else null
-        }
-        if (hit == null) { DiscLog.log("GnuDB: nothing for $id (${answer?.firstOrNull()})"); null } else {
-            val category = hit.substringBefore(' ')
-            val rest = hit.substringAfter(' ')
-            val discId = rest.substringBefore(' ')
-            val read = getText("http://gnudb.gnudb.org/~cddb/cddb.cgi?cmd=cddb+read+$category+$discId&$hello")?.lines().orEmpty()
-            // the entry must describe this disc: its stored track offsets have to match ours (within two seconds)
-            val offsets = read.mapNotNull { Regex("^#\\s*(\\d+)\\s*$").find(it)?.groupValues?.get(1)?.toIntOrNull() }
-            val mismatch = offsets.size >= toc.tracks.size &&
-                toc.tracks.indices.any { kotlin.math.abs(offsets[it] - toc.tracks[it].startFrame) > 150 }
-            if (mismatch) DiscLog.log("GnuDB: entry does not match the track offsets, ignored")
-            val titles = HashMap<Int, String>()
-            var dtitle = ""
-            for (line in read) {
-                if (line.startsWith("DTITLE=")) dtitle += line.removePrefix("DTITLE=")
-                else if (line.startsWith("TTITLE")) {
-                    val i = line.substring(6, line.indexOf('=')).toIntOrNull() ?: continue
-                    titles[i] = (titles[i] ?: "") + line.substringAfter('=').trim()
-                }
+    private fun lookupCddb(toc: Toc): DiscMeta? {
+        try {
+            val id = cddbId(toc)
+            val hello = "hello=user+localhost+FeedLauncher+1.22&proto=6"
+            val query = "http://gnudb.gnudb.org/~cddb/cddb.cgi?cmd=cddb+query+$id+${toc.tracks.size}+" +
+                toc.tracks.joinToString("+") { it.startFrame.toString() } + "+${toc.leadOutFrame / 75}&$hello"
+            val answer = getText(query)?.lines()?.map { it.trim() }?.filter { it.isNotEmpty() && it != "." }.orEmpty()
+            val first = answer.firstOrNull().orEmpty()
+            // 200: one exact match; 210 / 211: a list of exact / inexact matches. Inexact ones are fine: they are checked below.
+            val candidates = when {
+                first.startsWith("200") -> listOf(first.removePrefix("200").trim())
+                first.startsWith("210") || first.startsWith("211") -> answer.drop(1).take(6)
+                else -> emptyList()
             }
-            val artist = dtitle.substringBefore(" / ", "").trim()
-            val album = dtitle.substringAfter(" / ", dtitle).trim()
-            DiscLog.log("GnuDB: $album / $artist")
-            if (mismatch || dtitle.isBlank()) null
-            else DiscMeta(album, artist, (0 until toc.tracks.size).map { titles[it].orEmpty() }, null, null)
+            if (candidates.isEmpty()) { DiscLog.log("GnuDB: nothing for $id ($first)"); return null }
+            for (hit in candidates) {
+                val category = hit.substringBefore(' ')
+                val discId = hit.substringAfter(' ').substringBefore(' ')
+                val read = getText("http://gnudb.gnudb.org/~cddb/cddb.cgi?cmd=cddb+read+$category+$discId&$hello")?.lines().orEmpty()
+                if (!cddbFits(read, toc)) { DiscLog.log("GnuDB: entry $category/$discId does not match the track lengths"); continue }
+                val titles = HashMap<Int, String>()
+                var dtitle = ""
+                for (line in read) {
+                    if (line.startsWith("DTITLE=")) dtitle += line.removePrefix("DTITLE=")
+                    else if (line.startsWith("TTITLE")) {
+                        val i = line.substring(6, line.indexOf('=')).toIntOrNull() ?: continue
+                        titles[i] = (titles[i] ?: "") + line.substringAfter('=').trim()
+                    }
+                }
+                if (dtitle.isBlank()) continue
+                val artist = dtitle.substringBefore(" / ", "").trim()
+                val album = dtitle.substringAfter(" / ", dtitle).trim()
+                DiscLog.log("GnuDB: $album / $artist")
+                return DiscMeta(album, artist, (0 until toc.tracks.size).map { titles[it].orEmpty() }, null, null)
+            }
+            return null
+        } catch (e: Exception) {
+            DiscLog.log("GnuDB lookup failed: $e")
+            return null
         }
-    } catch (e: Exception) {
-        DiscLog.log("GnuDB lookup failed: $e")
-        null
+    }
+
+    /** A CDDB entry lists the track offsets and the disc length of the disc it was made from: its track lengths have to match ours. */
+    private fun cddbFits(read: List<String>, toc: Toc): Boolean {
+        val offsets = read.mapNotNull { Regex("^#\\s*(\\d+)\\s*$").find(it)?.groupValues?.get(1)?.toIntOrNull() }
+        val seconds = read.firstNotNullOfOrNull { Regex("^#\\s*Disc length:\\s*(\\d+)", RegexOption.IGNORE_CASE).find(it)?.groupValues?.get(1)?.toIntOrNull() }
+        val n = toc.tracks.size
+        if (offsets.size != n || seconds == null) return false
+        return (0 until n).all { i ->
+            val theirs = (if (i + 1 < n) offsets[i + 1] else seconds * 75) - offsets[i]
+            val ours = (if (i + 1 < n) toc.tracks[i + 1].startFrame else toc.leadOutFrame) - toc.tracks[i].startFrame
+            kotlin.math.abs(theirs - ours) <= 262   // 3.5 s
+        }
     }
 
     private fun getText(url: String): String? = try {

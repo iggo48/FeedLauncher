@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.23.3
+- Discs: the drive is watched all the time (also while music plays), so opening the tray with the button on the drive or swapping the disc is noticed and the new disc loads by itself.
+- Discs: albums of another pressing are found again: MusicBrainz and GnuDB near-matches are accepted when the track lengths agree with the disc (unrelated albums are still rejected).
+
 ## 1.23.2
 - Discs: sharper covers - 1200 px from Cover Art Archive, up to 1200 px from iTunes; covers saved earlier from 500/600 px thumbnails are upgraded automatically when a bigger one exists.
 
