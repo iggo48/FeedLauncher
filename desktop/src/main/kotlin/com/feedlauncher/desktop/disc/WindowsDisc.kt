@@ -32,7 +32,10 @@ class WindowsDisc : DiscBackend {
             }
             return null
         }
-        return String(buf).trim { it == '\u0000' || it.isWhitespace() }
+        val reply = String(buf).trim { it == '\u0000' || it.isWhitespace() }
+        // the commands that change something are traced (status questions are far too frequent)
+        if (!command.startsWith("status")) DiscLog.trace("MCI '$command' ok" + if (reply.isNotEmpty()) " -> $reply" else "")
+        return reply
     }
 
     override fun drives(): List<DriveInfo> {

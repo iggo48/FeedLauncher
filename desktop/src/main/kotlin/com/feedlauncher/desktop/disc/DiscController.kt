@@ -193,12 +193,21 @@ object DiscController {
         }
     }
 
+    private var lastPlayerState: PlayerState? = null
+    private var lastAdvance = 0L
+
     private fun updatePlayback() {
         val p = player ?: return
-        when (p.state) {
+        val st = p.state
+        if (st != lastPlayerState) { lastPlayerState = st; DiscLog.trace("player state -> $st") }
+        when (st) {
             PlayerState.PLAYING -> { playing = true; positionMs = p.positionMs }
             PlayerState.PAUSED -> { playing = false; positionMs = p.positionMs }
-            PlayerState.ENDED -> next(auto = true)
+            PlayerState.ENDED -> {
+                // the state stays "ended" until the next track really started: advance once, not on every tick
+                val now = System.currentTimeMillis()
+                if (now - lastAdvance > 2500) { lastAdvance = now; next(auto = true) }
+            }
             PlayerState.STOPPED -> { if (playing) problem = DiscLog.last; playing = false }
         }
     }
@@ -211,6 +220,7 @@ object DiscController {
     }
 
     fun playTrack(track: TocTrack, offsetMs: Long = 0, startPaused: Boolean = false) {
+        DiscLog.trace("UI: play track ${track.number} from ${offsetMs} ms (paused=$startPaused)")
         currentTrack = track
         positionMs = offsetMs
         scope.launch {
@@ -231,6 +241,7 @@ object DiscController {
 
     fun togglePlay() {
         val p = player
+        DiscLog.trace("UI: toggle play (player state ${p?.state})")
         val track = currentTrack ?: toc?.audioTracks?.firstOrNull() ?: return
         if (p == null || p.state == PlayerState.STOPPED || p.state == PlayerState.ENDED) { playTrack(track); return }
         scope.launch {
@@ -239,6 +250,7 @@ object DiscController {
     }
 
     fun next(auto: Boolean = false) {
+        DiscLog.trace("UI: next (auto=$auto, current ${currentTrack?.number})")
         val t = toc ?: return
         val audio = t.audioTracks
         val i = audio.indexOf(currentTrack)
@@ -248,6 +260,7 @@ object DiscController {
     }
 
     fun previous() {
+        DiscLog.trace("UI: previous (current ${currentTrack?.number}, ${positionMs} ms)")
         val t = toc ?: return
         val audio = t.audioTracks
         val i = audio.indexOf(currentTrack)
@@ -255,6 +268,7 @@ object DiscController {
     }
 
     fun seekTo(ms: Long) {
+        DiscLog.trace("UI: seek to $ms ms")
         val track = currentTrack ?: return
         val st = player?.state
         if (st == PlayerState.PLAYING || st == PlayerState.PAUSED) playTrack(track, ms, startPaused = st == PlayerState.PAUSED) else positionMs = ms

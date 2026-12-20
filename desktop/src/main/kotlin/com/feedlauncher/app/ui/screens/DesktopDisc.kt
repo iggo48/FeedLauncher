@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Eject
 import androidx.compose.material.icons.filled.Pause
@@ -182,6 +183,17 @@ private fun DiscHeader() {
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+        }
+        var copied by remember { mutableStateOf(false) }
+        LaunchedEffect(copied) { if (copied) { kotlinx.coroutines.delay(2500); copied = false } }
+        if (copied) Text(stringResource(R.string.disc_copied), fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
+        IconButton(onClick = {
+            try {
+                java.awt.Toolkit.getDefaultToolkit().systemClipboard.setContents(java.awt.datatransfer.StringSelection(com.feedlauncher.desktop.disc.DiscLog.diagnostics()), null)
+                copied = true
+            } catch (_: Throwable) {}
+        }) {
+            Icon(Icons.Filled.BugReport, contentDescription = stringResource(R.string.disc_copy_log), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         IconButton(onClick = { DiscController.refresh() }) {
             Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.disc_refresh_cd), tint = MaterialTheme.colorScheme.onSurfaceVariant)

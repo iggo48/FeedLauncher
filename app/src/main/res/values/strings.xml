@@ -616,4 +616,6 @@
     <string name="disc_hit_tracks_mismatch">%1$d tracks (the disc has %2$d)</string>
     <string name="disc_saved_for_disc">Saved for this disc</string>
     <string name="disc_find_album">Find the album</string>
+    <string name="disc_copy_log">Copy diagnostics (for a bug report)</string>
+    <string name="disc_copied">Copied</string>
 </resources>

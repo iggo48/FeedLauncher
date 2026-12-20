@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.23.5
+- Discs: a track that ended no longer skips the next one (the "ended" state was acted on every tick).
+- Discs: every player command and drive state change is traced in disc.log; a new button in the Discs header copies the log to the clipboard for a bug report.
+
 ## 1.23.4
 - Discs (Windows): a disc swap is now noticed by a second, independent check (the drive letter stops / starts answering) besides MCI, also while music plays; the playing session reports an open tray by its mode. Drive state changes are written to disc.log.
 
