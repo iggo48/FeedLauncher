@@ -29,6 +29,8 @@ object DiscController {
     var toc by mutableStateOf<Toc?>(null); private set
     var meta by mutableStateOf<DiscMeta?>(null); private set
     var metaLoading by mutableStateOf(false); private set
+    /** Why the album was not found (last line of the lookup log), for the screen. */
+    var lookupNote by mutableStateOf<String?>(null); private set
     var currentTrack by mutableStateOf<TocTrack?>(null); private set
     var playing by mutableStateOf(false); private set
     var positionMs by mutableLongStateOf(0L); private set
@@ -111,9 +113,10 @@ object DiscController {
             currentTrack = t.audioTracks.first()
             positionMs = 0
             metaLoading = true
+            lookupNote = null
             scope.launch {
                 val m = try { (backend as? FakeDisc)?.meta() ?: DiscLookup.lookup(t) } catch (_: Throwable) { null }
-                if (loadedKey == key) { meta = m; metaLoading = false }
+                if (loadedKey == key) { meta = m; metaLoading = false; lookupNote = if (m == null) DiscLog.last else null }
             }
         }
         phase = DiscPhase.READY

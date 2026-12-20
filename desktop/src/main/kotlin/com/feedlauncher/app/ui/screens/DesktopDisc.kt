@@ -290,6 +290,11 @@ private fun DiscInfoPanel(hasDisc: Boolean) {
             },
             fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis
         )
+        if (meta == null && !DiscController.metaLoading) {
+            DiscController.lookupNote?.let {
+                Text(it, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            }
+        }
         Spacer(Modifier.height(12.dp))
         if (current != null) {
             val length = toc.lengthMs(current).coerceAtLeast(1)

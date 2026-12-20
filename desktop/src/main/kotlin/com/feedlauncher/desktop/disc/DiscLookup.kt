@@ -18,7 +18,7 @@ class DiscMeta(
 
 /** MusicBrainz disc id lookup and Cover Art Archive pictures. Everything here is best effort; null when nothing is found. */
 object DiscLookup {
-    private const val UA = "FeedLauncher/1.0"
+    private const val UA = "FeedLauncher/1.22 ( https://github.com/iggo48/FeedLauncher )"
 
     /** The MusicBrainz disc id of [toc] (SHA-1 over the first / last track and 100 offsets, in MusicBrainz' base 64). */
     fun discId(toc: Toc): String {
