@@ -65,7 +65,9 @@ import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.outlined.SportsEsports
+import androidx.compose.material.icons.outlined.Album
 import androidx.compose.material.icons.filled.SportsEsports
+import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.RssFeed
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Search
@@ -417,6 +419,7 @@ fun MainFeedScreen(
         tabs.forEach { tab ->
             val (selectedIcon, unselectedIcon, labelRes) = when (tab) {
                 MainTab.FEED -> Triple(Icons.Filled.RssFeed, Icons.Filled.RssFeed, R.string.tab_rss)
+                MainTab.DISC -> Triple(Icons.Filled.Album, Icons.Outlined.Album, R.string.tab_disc)
                 MainTab.PODCASTS -> Triple(Icons.Filled.Headphones, Icons.Outlined.Headphones, R.string.tab_podcasts)
                 MainTab.HOME -> Triple(Icons.Filled.Home, Icons.Outlined.Home, R.string.tab_home)
                 MainTab.SAVED -> Triple(Icons.Filled.Bookmark, Icons.Filled.BookmarkBorder, R.string.tab_saved)
@@ -844,6 +847,12 @@ fun MainFeedScreen(
                                         onDeleteRecipe = onDeleteRecipe,
                                         containerColor = pageColor
                                     )
+                                }
+                            }
+
+                            MainTab.DISC -> {
+                                GlowPage(pageIndex) { pageColor ->
+                                    DiscTabScreen(containerColor = pageColor)
                                 }
                             }
 

@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.22.0
+- Desktop only: new **Discs** tab (before Podcasts) - an audio CD player. Choose the drive when there is more than one, eject / close the tray, play / pause / seek / skip, track list. The disc spins fast while it is being read and slowly while it plays, with the disc print or the album cover as its face (MusicBrainz + Cover Art Archive, best effort). Linux reads the disc itself (cdrom ioctl + SG_IO, needs read access to /dev/sr*), Windows uses MCI. Not tested with a real drive.
+
 ## 1.21.2
 - Desktop: the pad is ignored while FeedLauncher is minimized or not the active window, so a game started from it keeps full control of the controller.
 

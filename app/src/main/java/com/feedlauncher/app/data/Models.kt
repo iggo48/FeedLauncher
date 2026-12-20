@@ -67,6 +67,8 @@ enum class TabBarVisibility(@StringRes val labelRes: Int) {
 
 enum class MainTab {
     FEED,
+    /** Desktop only: audio CD player. */
+    DISC,
     PODCASTS,
     HOME,
     SAVED,

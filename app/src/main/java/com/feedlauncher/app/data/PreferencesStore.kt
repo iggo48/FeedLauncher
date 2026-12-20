@@ -119,7 +119,14 @@ class PreferencesStore(context: Context) {
             .split(",")
             .mapNotNull { name -> runCatching { MainTab.valueOf(name.trim()) }.getOrNull() }
             .distinct()
-        return stored + MainTab.entries.filterNot { it in stored }
+        val missing = MainTab.entries.filterNot { it in stored }
+        // a tab added later (the disc player) goes at the start of the music tabs, before Podcasts
+        val base = stored.toMutableList()
+        for (tab in missing) {
+            val at = if (tab == MainTab.DISC) base.indexOf(MainTab.PODCASTS) else -1
+            if (at >= 0) base.add(at, tab) else base.add(tab)
+        }
+        return base
     }
 
     fun setTabOrder(order: List<MainTab>) {

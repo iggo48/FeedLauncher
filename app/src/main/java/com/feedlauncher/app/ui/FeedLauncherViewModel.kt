@@ -150,7 +150,7 @@ data class FeedLauncherUiState(
 ) {
     /** Tabs actually shown, in order. Home is always shown. */
     val visibleTabs: List<MainTab>
-        get() = tabOrder.filter { it == MainTab.HOME || it !in disabledTabs }
+        get() = tabOrder.filter { (it != MainTab.DISC || com.feedlauncher.app.ui.screens.DiscTabSupported) && (it == MainTab.HOME || it !in disabledTabs) }
 }
 
 private const val DEFAULT_RECIPE_BOARD_ID = "recipes-default"

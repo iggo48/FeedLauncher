@@ -42,6 +42,7 @@ import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.LightMode
@@ -643,12 +644,13 @@ fun ChannelsScreen(
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                     val tabInfo = mapOf(
                         MainTab.FEED to (Icons.Filled.RssFeed to R.string.tab_rss),
+                        MainTab.DISC to (Icons.Filled.Album to R.string.tab_disc),
                         MainTab.PODCASTS to (Icons.Filled.Headphones to R.string.tab_podcasts),
                         MainTab.HOME to (Icons.Filled.Home to R.string.tab_home),
                         MainTab.SAVED to (Icons.Filled.Bookmark to R.string.tab_saved),
                         MainTab.GAMES to (Icons.Filled.SportsEsports to R.string.tab_games)
                     )
-                    tabOrder.forEachIndexed { index, tab ->
+                    tabOrder.filter { it != MainTab.DISC || DiscTabSupported }.forEachIndexed { index, tab ->
                         val info = tabInfo[tab] ?: return@forEachIndexed
                         val enabled = tab == MainTab.HOME || tab !in disabledTabs
                         if (index > 0) {
