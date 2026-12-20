@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.23.2
+- Discs: sharper covers - 1200 px from Cover Art Archive, up to 1200 px from iTunes; covers saved earlier from 500/600 px thumbnails are upgraded automatically when a bigger one exists.
+
 ## 1.23.1
 - Discs: the disc is now shown in a slim top-loading player: the lid opens, the disc is lowered onto the spindle, the lid closes and the disc spins under smoked glass (fast while reading, slow while playing). Ejecting reverses it. The front display shows the track and time.
 

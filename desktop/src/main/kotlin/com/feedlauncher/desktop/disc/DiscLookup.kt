@@ -131,8 +131,11 @@ object DiscLookup {
             if (images != null) for (i in 0 until images.length()) {
                 val img = images.getJSONObject(i)
                 val types = img.optJSONArray("types")?.let { t -> (0 until t.length()).map { t.getString(it) } }.orEmpty()
-                val thumb = img.optJSONObject("thumbnails")?.optString("500")?.takeIf { it.isNotEmpty() }
-                    ?: img.optJSONObject("thumbnails")?.optString("large")?.takeIf { it.isNotEmpty() }
+                // the biggest ready-made size: a 500 px picture turns blurry once it fills the big spinning disc
+                val th = img.optJSONObject("thumbnails")
+                val thumb = th?.optString("1200")?.takeIf { it.isNotEmpty() }
+                    ?: th?.optString("500")?.takeIf { it.isNotEmpty() }
+                    ?: th?.optString("large")?.takeIf { it.isNotEmpty() }
                     ?: img.optString("image")
                 if (print == null && "Medium" in types) print = thumb
                 if (cover == null && (img.optBoolean("front") || "Front" in types)) cover = thumb
@@ -149,6 +152,37 @@ object DiscLookup {
             c.optString("name") + c.optString("joinphrase")
         }
     }.orEmpty()
+
+    private fun probe(url: String): Boolean = try {
+        val c = URL(url).openConnection() as HttpURLConnection
+        c.requestMethod = "HEAD"
+        c.connectTimeout = 8000
+        c.readTimeout = 8000
+        c.setRequestProperty("User-Agent", UA)
+        c.responseCode == 200
+    } catch (_: Exception) {
+        false
+    }
+
+    /** The biggest iTunes artwork that exists for an artworkUrl100 (they serve any size up to the original, often 1200 or more). */
+    private fun bigItunes(url100: String): String {
+        for (size in listOf("1200x1200bb", "1000x1000bb")) {
+            val big = url100.replace("100x100bb", size)
+            if (probe(big)) return big
+        }
+        return url100.replace("100x100bb", "600x600bb")
+    }
+
+    /** A saved cover that came from a small thumbnail (500 px / 600 px) swapped for a bigger one when the server has it. */
+    fun upgradeCover(url: String?): String? {
+        if (url == null) return null
+        val big = when {
+            url.contains("coverartarchive.org") && url.endsWith("-500.jpg") -> url.removeSuffix("-500.jpg") + "-1200.jpg"
+            url.contains("600x600bb") -> url.replace("600x600bb", "1200x1200bb")
+            else -> return url
+        }
+        return if (probe(big)) big else url
+    }
 
     private fun enc(s: String) = java.net.URLEncoder.encode(s, "UTF-8")
 
@@ -274,7 +308,7 @@ object DiscLookup {
         val songs = (0 until r.length()).map { r.getJSONObject(it) }.filter { it.optString("wrapperType") == "track" }
             .sortedWith(compareBy({ it.optInt("discNumber", 1) }, { it.optInt("trackNumber") }))
         val cover = (0 until r.length()).map { r.getJSONObject(it) }.firstOrNull { it.optString("wrapperType") == "collection" }
-            ?.optString("artworkUrl100")?.takeIf { it.startsWith("http") }?.replace("100x100bb", "600x600bb")
+            ?.optString("artworkUrl100")?.takeIf { it.startsWith("http") }?.let { bigItunes(it) }
         return DiscMeta(hit.title, hit.artist, songs.map { it.optString("trackName") }, cover ?: hit.coverUrl, null)
     }
 
@@ -355,7 +389,7 @@ object DiscLookup {
         val body = getText("https://itunes.apple.com/search?term=$term&entity=album&limit=3")
         val results = body?.let { org.json.JSONObject(it).optJSONArray("results") }
         val url = results?.let { r -> (0 until r.length()).map { r.getJSONObject(it) }.firstOrNull()?.optString("artworkUrl100") }
-        url?.takeIf { it.startsWith("http") }?.replace("100x100bb", "600x600bb")?.also { DiscLog.log("cover from iTunes") }
+        url?.takeIf { it.startsWith("http") }?.let { bigItunes(it) }?.also { DiscLog.log("cover from iTunes") }
     } catch (_: Exception) {
         null
     }

@@ -127,6 +127,16 @@ object DiscController {
                 // what the user assigned to this disc before wins over any online guess
                 meta = saved; metaSaved = true; metaLoading = false
                 DiscLog.log("using the saved album: ${saved.title} / ${saved.artist}")
+                // covers saved from a small thumbnail are replaced by a sharper one when there is one
+                scope.launch {
+                    val cover = try { DiscLookup.upgradeCover(saved.coverUrl) } catch (_: Throwable) { saved.coverUrl }
+                    val print = try { DiscLookup.upgradeCover(saved.printUrl) } catch (_: Throwable) { saved.printUrl }
+                    if (cover != saved.coverUrl || print != saved.printUrl) {
+                        val better = DiscMeta(saved.title, saved.artist, saved.trackTitles, cover, print)
+                        DiscMetaStore.put(t, better)
+                        if (loadedKey == key) meta = better
+                    }
+                }
             } else {
                 metaLoading = true
                 scope.launch {
