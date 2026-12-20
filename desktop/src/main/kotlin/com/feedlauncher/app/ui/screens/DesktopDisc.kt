@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Eject
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -194,7 +195,7 @@ private fun SpinningDisc(face: String?, speed: Float, ghost: Boolean, background
     Box(modifier = modifier.aspectRatio(1f).alpha(alpha), contentAlignment = Alignment.Center) {
         Box(modifier = Modifier.fillMaxSize().graphicsLayer { rotationZ = angle.floatValue }.clip(CircleShape)) {
             if (face != null) {
-                AsyncImage(model = face, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                AsyncImage(model = discImageModel(face), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             } else {
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     val c = center
@@ -278,10 +279,23 @@ private fun DiscInfoPanel(hasDisc: Boolean) {
     val meta = DiscController.meta
     val current = DiscController.currentTrack
     Column(modifier = Modifier.fillMaxSize()) {
-        Text(
-            meta?.title?.takeIf { it.isNotBlank() } ?: stringResource(R.string.disc_unknown_album),
-            fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis
-        )
+        var searching by remember { mutableStateOf(false) }
+        var manual by remember { mutableStateOf(false) }
+        if (searching) DiscSearchDialog(onDismiss = { searching = false }, onManual = { manual = true })
+        if (manual) DiscManualDialog(onDismiss = { manual = false })
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                meta?.title?.takeIf { it.isNotBlank() } ?: stringResource(R.string.disc_unknown_album),
+                fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false)
+            )
+            IconButton(
+                onClick = { searching = true },
+                modifier = Modifier.gamepadItem(key = "disc_edit", a = GamepadAction(R.string.disc_edit) { searching = true })
+            ) {
+                Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.disc_edit), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
         Text(
             when {
                 meta != null -> meta.artist.ifBlank { stringResource(R.string.disc_unknown_artist) }
@@ -294,6 +308,9 @@ private fun DiscInfoPanel(hasDisc: Boolean) {
             DiscController.lookupNote?.let {
                 Text(it, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
             }
+            TextButton(onClick = { searching = true }) { Text(stringResource(R.string.disc_find_album)) }
+        } else if (DiscController.metaSaved) {
+            Text(stringResource(R.string.disc_saved_for_disc), fontSize = 10.sp, color = MaterialTheme.colorScheme.primary)
         }
         Spacer(Modifier.height(12.dp))
         if (current != null) {

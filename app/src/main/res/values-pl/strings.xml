@@ -595,4 +595,25 @@
     <string name="roms_err_core_missing">Nie znaleziono rdzenia RetroArch \'%1$s\'. Pobierz go w RetroArch (Aktualizator online - Pobieranie rdzeni).</string>
     <string name="roms_err_launch">Nie udało się uruchomić: %1$s.</string>
     <string name="roms_err_no_command">Ustaw własne polecenie dla tej konsoli w ustawieniach.</string>
+    <string name="disc_edit">Znajdź lub edytuj album</string>
+    <string name="disc_find_title">Znajdź album</string>
+    <string name="disc_find_hint">Wykonawca i tytuł albumu</string>
+    <string name="disc_find_go">Szukaj</string>
+    <string name="disc_find_remember">Wybrany album zostanie zapamiętany dla tej płyty i następnym razem wczyta się sam.</string>
+    <string name="disc_find_searching">Szukam w MusicBrainz, Deezer i iTunes...</string>
+    <string name="disc_find_applying">Pobieram listę utworów...</string>
+    <string name="disc_find_none">Nic nie znaleziono. Spróbuj z mniejszą liczbą słów albo edytuj ręcznie.</string>
+    <string name="disc_find_failed">Nie udało się pobrać tego albumu. Wybierz inny.</string>
+    <string name="disc_manual">Edytuj ręcznie</string>
+    <string name="disc_forget">Zapomnij zapisane</string>
+    <string name="disc_close">Zamknij</string>
+    <string name="disc_save">Zapisz</string>
+    <string name="disc_manual_title">Album tej płyty</string>
+    <string name="disc_field_title">Tytuł albumu</string>
+    <string name="disc_field_artist">Wykonawca</string>
+    <string name="disc_field_cover">Okładka (adres lub plik)</string>
+    <string name="disc_hit_tracks">%1$d utworów</string>
+    <string name="disc_hit_tracks_mismatch">%1$d utworów (płyta ma %2$d)</string>
+    <string name="disc_saved_for_disc">Zapisane dla tej płyty</string>
+    <string name="disc_find_album">Znajdź album</string>
 </resources>

@@ -595,4 +595,25 @@
     <string name="roms_err_core_missing">RetroArch core \'%1$s\' was not found. Download it in RetroArch (Online Updater - Core Downloader).</string>
     <string name="roms_err_launch">Could not start %1$s.</string>
     <string name="roms_err_no_command">Set a custom command for this console in Settings.</string>
+    <string name="disc_edit">Find or edit the album</string>
+    <string name="disc_find_title">Find the album</string>
+    <string name="disc_find_hint">Artist and album title</string>
+    <string name="disc_find_go">Search</string>
+    <string name="disc_find_remember">The album you pick is remembered for this disc, so it loads by itself next time.</string>
+    <string name="disc_find_searching">Searching MusicBrainz, Deezer and iTunes...</string>
+    <string name="disc_find_applying">Getting the track list...</string>
+    <string name="disc_find_none">Nothing found. Try fewer words, or edit by hand.</string>
+    <string name="disc_find_failed">Could not get that album. Pick another one.</string>
+    <string name="disc_manual">Edit by hand</string>
+    <string name="disc_forget">Forget saved</string>
+    <string name="disc_close">Close</string>
+    <string name="disc_save">Save</string>
+    <string name="disc_manual_title">Album of this disc</string>
+    <string name="disc_field_title">Album title</string>
+    <string name="disc_field_artist">Artist</string>
+    <string name="disc_field_cover">Cover (address or file)</string>
+    <string name="disc_hit_tracks">%1$d tracks</string>
+    <string name="disc_hit_tracks_mismatch">%1$d tracks (the disc has %2$d)</string>
+    <string name="disc_saved_for_disc">Saved for this disc</string>
+    <string name="disc_find_album">Find the album</string>
 </resources>

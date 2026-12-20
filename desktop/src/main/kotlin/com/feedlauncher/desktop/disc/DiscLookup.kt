@@ -16,6 +16,17 @@ class DiscMeta(
     val printUrl: String?
 )
 
+/** One album found by a text search in an online database; [DiscLookup.resolve] turns it into full metadata. */
+class DiscHit(
+    val source: String,
+    val id: String,
+    val title: String,
+    val artist: String,
+    val year: String,
+    val trackCount: Int,
+    val coverUrl: String?
+)
+
 /** MusicBrainz disc id lookup and Cover Art Archive pictures. Everything here is best effort; null when nothing is found. */
 object DiscLookup {
     private const val UA = "FeedLauncher/1.22 ( https://github.com/iggo48/FeedLauncher )"
@@ -101,29 +112,170 @@ object DiscLookup {
                 titles = medium?.optJSONArray("tracks")?.let { t -> (0 until t.length()).map { t.getJSONObject(it).optString("title") } }.orEmpty()
             }
             val mbid = release.optString("id")
-            var cover: String? = null
-            var print: String? = null
-            if (mbid.isNotEmpty()) {
-                val art = get("https://coverartarchive.org/release/$mbid")
-                if (art != null) {
-                    val images = org.json.JSONObject(art).optJSONArray("images")
-                    if (images != null) for (i in 0 until images.length()) {
-                        val img = images.getJSONObject(i)
-                        val types = img.optJSONArray("types")?.let { t -> (0 until t.length()).map { t.getString(it) } }.orEmpty()
-                        val thumb = img.optJSONObject("thumbnails")?.optString("500")?.takeIf { it.isNotEmpty() }
-                            ?: img.optJSONObject("thumbnails")?.optString("large")?.takeIf { it.isNotEmpty() }
-                            ?: img.optString("image")
-                        if (print == null && "Medium" in types) print = thumb
-                        if (cover == null && (img.optBoolean("front") || "Front" in types)) cover = thumb
-                    }
-                }
-            }
+            val (cover, print) = if (mbid.isNotEmpty()) coverArt(mbid) else Pair(null, null)
             DiscLog.log("album: ${release.optString("title")} / $artist, cover=${cover != null}, print=${print != null}")
             DiscMeta(release.optString("title"), artist, titles, cover, print)
         } catch (e: Exception) {
             DiscLog.log("lookup failed: $e")
             null
         }
+    }
+
+    /** Front cover and disc print ("Medium") pictures of a MusicBrainz release from the Cover Art Archive. */
+    private fun coverArt(mbid: String): Pair<String?, String?> {
+        var cover: String? = null
+        var print: String? = null
+        val art = get("https://coverartarchive.org/release/$mbid") ?: return Pair(null, null)
+        try {
+            val images = org.json.JSONObject(art).optJSONArray("images")
+            if (images != null) for (i in 0 until images.length()) {
+                val img = images.getJSONObject(i)
+                val types = img.optJSONArray("types")?.let { t -> (0 until t.length()).map { t.getString(it) } }.orEmpty()
+                val thumb = img.optJSONObject("thumbnails")?.optString("500")?.takeIf { it.isNotEmpty() }
+                    ?: img.optJSONObject("thumbnails")?.optString("large")?.takeIf { it.isNotEmpty() }
+                    ?: img.optString("image")
+                if (print == null && "Medium" in types) print = thumb
+                if (cover == null && (img.optBoolean("front") || "Front" in types)) cover = thumb
+            }
+        } catch (e: Exception) {
+            DiscLog.log("cover art parse failed: $e")
+        }
+        return Pair(cover, print)
+    }
+
+    private fun artistOf(o: org.json.JSONObject): String = o.optJSONArray("artist-credit")?.let { ac ->
+        (0 until ac.length()).joinToString("") { i ->
+            val c = ac.getJSONObject(i)
+            c.optString("name") + c.optString("joinphrase")
+        }
+    }.orEmpty()
+
+    private fun enc(s: String) = java.net.URLEncoder.encode(s, "UTF-8")
+
+    // ---------- text search, for picking the right album by hand ----------
+
+    /** Searches MusicBrainz, Deezer and iTunes for albums matching [query]; the results of the three are interleaved. */
+    fun searchAlbums(query: String): List<DiscHit> {
+        val q = query.trim()
+        if (q.isEmpty()) return emptyList()
+        var mb = emptyList<DiscHit>()
+        var dz = emptyList<DiscHit>()
+        var it = emptyList<DiscHit>()
+        val threads = listOf(
+            Thread { mb = searchMusicBrainz(q) },
+            Thread { dz = searchDeezer(q) },
+            Thread { it = searchItunes(q) }
+        )
+        threads.forEach { t -> t.isDaemon = true; t.start() }
+        threads.forEach { t -> t.join(40000) }
+        val out = ArrayList<DiscHit>()
+        for (i in 0 until maxOf(mb.size, dz.size, it.size)) {
+            mb.getOrNull(i)?.let { h -> out += h }
+            dz.getOrNull(i)?.let { h -> out += h }
+            it.getOrNull(i)?.let { h -> out += h }
+        }
+        return out
+    }
+
+    private fun searchMusicBrainz(q: String): List<DiscHit> = try {
+        val words = q.split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }.take(8)
+        val lucene = words.joinToString(" AND ") { "(release:$it OR artist:$it)" }
+        val body = if (words.isEmpty()) null else get("https://musicbrainz.org/ws/2/release/?query=${enc(lucene)}&fmt=json&limit=12")
+        val arr = body?.let { org.json.JSONObject(it).optJSONArray("releases") }
+        val seen = HashSet<String>()
+        (0 until (arr?.length() ?: 0)).mapNotNull { i ->
+            val r = arr!!.getJSONObject(i)
+            val id = r.optString("id")
+            val hit = DiscHit(
+                "MusicBrainz", id, r.optString("title"), artistOf(r), r.optString("date").take(4),
+                r.optInt("track-count"), "https://coverartarchive.org/release/$id/front-250"
+            )
+            // the same album is often listed once per edition: keep the first of each title / artist / length
+            if (id.isEmpty() || !seen.add("${hit.title.lowercase()}|${hit.artist.lowercase()}|${hit.trackCount}")) null else hit
+        }.also { DiscLog.log("MusicBrainz search '$q': ${it.size}") }
+    } catch (e: Exception) {
+        DiscLog.log("MusicBrainz search failed: $e")
+        emptyList()
+    }
+
+    private fun searchDeezer(q: String): List<DiscHit> = try {
+        val arr = get("https://api.deezer.com/search/album?q=${enc(q)}&limit=12")?.let { org.json.JSONObject(it).optJSONArray("data") }
+        (0 until (arr?.length() ?: 0)).map { i ->
+            val a = arr!!.getJSONObject(i)
+            DiscHit(
+                "Deezer", a.optLong("id").toString(), a.optString("title"), a.optJSONObject("artist")?.optString("name").orEmpty(), "",
+                a.optInt("nb_tracks"), a.optString("cover_medium").takeIf { it.startsWith("http") }
+            )
+        }.also { DiscLog.log("Deezer search '$q': ${it.size}") }
+    } catch (e: Exception) {
+        DiscLog.log("Deezer search failed: $e")
+        emptyList()
+    }
+
+    private fun searchItunes(q: String): List<DiscHit> = try {
+        val seen = HashSet<Long>()
+        val out = ArrayList<DiscHit>()
+        for (country in listOf("", "&country=pl")) {
+            val arr = get("https://itunes.apple.com/search?term=${enc(q)}&entity=album&limit=10$country")
+                ?.let { org.json.JSONObject(it).optJSONArray("results") } ?: continue
+            for (i in 0 until arr.length()) {
+                val a = arr.getJSONObject(i)
+                val id = a.optLong("collectionId")
+                if (id == 0L || !seen.add(id)) continue
+                out += DiscHit(
+                    "iTunes", id.toString(), a.optString("collectionName"), a.optString("artistName"),
+                    a.optString("releaseDate").take(4), a.optInt("trackCount"), a.optString("artworkUrl100").takeIf { it.startsWith("http") }
+                )
+            }
+        }
+        out.also { DiscLog.log("iTunes search '$q': ${it.size}") }
+    } catch (e: Exception) {
+        DiscLog.log("iTunes search failed: $e")
+        emptyList()
+    }
+
+    /** The full data of a search result: track titles and the cover (for MusicBrainz also the disc print), or null. */
+    fun resolve(hit: DiscHit, discTracks: Int): DiscMeta? = try {
+        when (hit.source) {
+            "MusicBrainz" -> resolveMusicBrainz(hit, discTracks)
+            "Deezer" -> resolveDeezer(hit)
+            else -> resolveItunes(hit)
+        }
+    } catch (e: Exception) {
+        DiscLog.log("resolve ${hit.source} failed: $e")
+        null
+    }
+
+    private fun resolveMusicBrainz(hit: DiscHit, discTracks: Int): DiscMeta? {
+        val body = get("https://musicbrainz.org/ws/2/release/${hit.id}?inc=recordings&fmt=json") ?: return null
+        val media = org.json.JSONObject(body).optJSONArray("media")
+        val mediums = (0 until (media?.length() ?: 0)).map { media!!.getJSONObject(it) }
+        fun titles(m: org.json.JSONObject) = m.optJSONArray("tracks")?.let { t -> (0 until t.length()).map { t.getJSONObject(it).optString("title") } }.orEmpty()
+        val medium = mediums.firstOrNull { titles(it).size == discTracks } ?: mediums.firstOrNull()
+        val (cover, print) = coverArt(hit.id)
+        return DiscMeta(hit.title, hit.artist, medium?.let { titles(it) }.orEmpty(), cover ?: hit.coverUrl, print)
+    }
+
+    private fun resolveDeezer(hit: DiscHit): DiscMeta? {
+        val tracks = get("https://api.deezer.com/album/${hit.id}/tracks?limit=200")?.let { org.json.JSONObject(it).optJSONArray("data") } ?: return null
+        val titles = (0 until tracks.length()).map { tracks.getJSONObject(it).optString("title") }
+        val cover = get("https://api.deezer.com/album/${hit.id}")?.let { org.json.JSONObject(it).optString("cover_xl") }?.takeIf { it.startsWith("http") }
+        return DiscMeta(hit.title, hit.artist, titles, cover ?: hit.coverUrl, null)
+    }
+
+    private fun resolveItunes(hit: DiscHit): DiscMeta? {
+        var results: org.json.JSONArray? = null
+        for (country in listOf("", "&country=pl")) {
+            results = get("https://itunes.apple.com/lookup?id=${hit.id}&entity=song&limit=200$country")
+                ?.let { org.json.JSONObject(it).optJSONArray("results") }
+            if (results != null && results.length() > 1) break
+        }
+        val r = results ?: return null
+        val songs = (0 until r.length()).map { r.getJSONObject(it) }.filter { it.optString("wrapperType") == "track" }
+            .sortedWith(compareBy({ it.optInt("discNumber", 1) }, { it.optInt("trackNumber") }))
+        val cover = (0 until r.length()).map { r.getJSONObject(it) }.firstOrNull { it.optString("wrapperType") == "collection" }
+            ?.optString("artworkUrl100")?.takeIf { it.startsWith("http") }?.replace("100x100bb", "600x600bb")
+        return DiscMeta(hit.title, hit.artist, songs.map { it.optString("trackName") }, cover ?: hit.coverUrl, null)
     }
 
     /** MusicBrainz first; GnuDB (CDDB) for the names when it has nothing; iTunes for a cover when there still is none. */

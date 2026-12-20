@@ -29,6 +29,8 @@ object DiscController {
     var toc by mutableStateOf<Toc?>(null); private set
     var meta by mutableStateOf<DiscMeta?>(null); private set
     var metaLoading by mutableStateOf(false); private set
+    /** True when [meta] is what the user picked or typed for this disc (saved under its signature). */
+    var metaSaved by mutableStateOf(false); private set
     /** Why the album was not found (last line of the lookup log), for the screen. */
     var lookupNote by mutableStateOf<String?>(null); private set
     var currentTrack by mutableStateOf<TocTrack?>(null); private set
@@ -75,7 +77,7 @@ object DiscController {
     }
 
     private fun resetDisc() {
-        toc = null; meta = null; metaLoading = false; currentTrack = null; loadedKey = null; positionMs = 0
+        toc = null; meta = null; metaLoading = false; metaSaved = false; currentTrack = null; loadedKey = null; positionMs = 0
     }
 
     private fun refreshDrive(force: Boolean = false) {
@@ -115,18 +117,45 @@ object DiscController {
             loadedKey = key
             toc = t
             meta = null
+            metaSaved = false
             currentTrack = t.audioTracks.first()
             positionMs = 0
             if (loadedKeyBefore != null) armedForAutoplay = true
-            metaLoading = true
             lookupNote = null
-            scope.launch {
-                val m = try { (backend as? FakeDisc)?.meta() ?: DiscLookup.lookup(t) } catch (_: Throwable) { null }
-                if (loadedKey == key) { meta = m; metaLoading = false; lookupNote = if (m == null) DiscLog.last else null }
+            val saved = try { DiscMetaStore.get(t) } catch (_: Throwable) { null }
+            if (saved != null) {
+                // what the user assigned to this disc before wins over any online guess
+                meta = saved; metaSaved = true; metaLoading = false
+                DiscLog.log("using the saved album: ${saved.title} / ${saved.artist}")
+            } else {
+                metaLoading = true
+                scope.launch {
+                    val m = try { (backend as? FakeDisc)?.meta() ?: DiscLookup.lookup(t) } catch (_: Throwable) { null }
+                    if (loadedKey == key) { meta = m; metaLoading = false; lookupNote = if (m == null) DiscLog.last else null }
+                }
             }
         }
         phase = DiscPhase.READY
         if (autoplay) { armedForAutoplay = false; currentTrack?.let { playTrack(it) } }
+    }
+
+    /** Remembers [value] as the album of the disc in the drive (until the user changes it). */
+    fun assignMeta(value: DiscMeta) {
+        val t = toc ?: return
+        DiscMetaStore.put(t, value)
+        meta = value; metaSaved = true; metaLoading = false; lookupNote = null
+    }
+
+    /** Drops the saved album of this disc and asks the online databases again. */
+    fun forgetMeta() {
+        val t = toc ?: return
+        val key = loadedKey
+        DiscMetaStore.remove(t)
+        meta = null; metaSaved = false; metaLoading = true; lookupNote = null
+        scope.launch {
+            val m = try { DiscLookup.lookup(t) } catch (_: Throwable) { null }
+            if (loadedKey == key) { meta = m; metaLoading = false; lookupNote = if (m == null) DiscLog.last else null }
+        }
     }
 
     private fun updatePlayback() {
