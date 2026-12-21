@@ -21,6 +21,24 @@ class FakeDisc : DiscBackend {
     override fun eject(drive: String) { trayOpen = true }
     override fun closeTray(drive: String) { trayOpen = false }
 
+    /** Sectors of a test tone (a different pitch per track): lets ripping be tried without a drive. */
+    override fun openReader(drive: String): SectorReader? = if (drive != "fake0") null else object : SectorReader {
+        override fun read(lba: Int, count: Int): ByteArray? {
+            val out = ByteArray(count * 2352)
+            val track = toc.tracks.lastOrNull { it.startFrame - 150 <= lba } ?: toc.tracks.first()
+            val hz = 220.0 * (1 + track.number * 0.25)
+            for (i in 0 until count * 588) {
+                val t = (lba.toLong() * 588 + i) / 44100.0
+                val l = (9000 * Math.sin(2 * Math.PI * hz * t)).toInt()
+                val r = (7000 * Math.sin(2 * Math.PI * hz * 1.5 * t)).toInt()
+                out[i * 4] = l.toByte(); out[i * 4 + 1] = (l shr 8).toByte()
+                out[i * 4 + 2] = r.toByte(); out[i * 4 + 3] = (r shr 8).toByte()
+            }
+            return out
+        }
+        override fun close() {}
+    }
+
     override fun open(drive: String, toc: Toc): DiscPlayer = object : DiscPlayer {
         private var track: TocTrack? = null
         private var base = 0L

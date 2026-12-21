@@ -100,6 +100,38 @@ class LinuxDisc : DiscBackend {
 
     override fun open(drive: String, toc: Toc): DiscPlayer = SgPlayer(drive, toc)
 
+    override fun openReader(drive: String): SectorReader? {
+        val lib = libc ?: return null
+        val fd = lib.open(drive, O_RDONLY or O_NONBLOCK)
+        if (fd < 0) { DiscLog.log("cannot open $drive for ripping (errno ${Native.getLastError()})"); return null }
+        return object : SectorReader {
+            private val hdr = Memory(88); private val cdb = Memory(12); private val sense = Memory(32)
+            private val data = Memory((SECTOR * CHUNK).toLong())
+
+            override fun read(lba: Int, count: Int): ByteArray? {
+                if (count < 1 || count > CHUNK) return null
+                cdb.clear(); hdr.clear(); sense.clear()
+                cdb.setByte(0, 0xBE.toByte())
+                cdb.setByte(1, 0x04)   // CD-DA sectors
+                cdb.setByte(2, (lba ushr 24).toByte()); cdb.setByte(3, (lba ushr 16).toByte())
+                cdb.setByte(4, (lba ushr 8).toByte()); cdb.setByte(5, lba.toByte())
+                cdb.setByte(6, (count ushr 16).toByte()); cdb.setByte(7, (count ushr 8).toByte()); cdb.setByte(8, count.toByte())
+                cdb.setByte(9, 0x10)   // user data only
+                hdr.setInt(0, 'S'.code)
+                hdr.setInt(4, SG_DXFER_FROM_DEV)
+                hdr.setByte(8, 12); hdr.setByte(9, 32)
+                hdr.setInt(12, count * SECTOR)
+                hdr.setPointer(16, data); hdr.setPointer(24, cdb); hdr.setPointer(32, sense)
+                hdr.setInt(40, 20000)
+                if (lib.ioctl(fd, NativeLong(SG_IO), hdr) != 0) return null
+                if (hdr.getByte(64).toInt() != 0 || hdr.getShort(68).toInt() != 0) return null
+                return data.getByteArray(0, count * SECTOR)
+            }
+
+            override fun close() { lib.close(fd) }
+        }
+    }
+
     private inner class SgPlayer(private val dev: String, private val toc: Toc) : DiscPlayer {
         @Volatile private var generation = 0
         @Volatile private var st = PlayerState.STOPPED

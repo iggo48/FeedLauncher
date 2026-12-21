@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.24.0
+- Discs (desktop): "Rip to FLAC" copies an audio CD to lossless FLAC files (one per track, tagged, with the cover embedded and saved as cover.jpg). Bad sectors are retried, then reported and replaced with silence; a CRC32 of every track is stored in album.json.
+- Discs (desktop): a virtual shelf with the ripped albums (Player / Shelf toggle). Open an album to play it in the player scene, with seek, previous/next and a track list; albums can be deleted; the library folder (default ~/Music/FeedLauncher) can be changed.
+
 ## 1.23.6
 - Discs (Windows): all MCI commands run on one thread (a cdaudio device answered "not open" to commands from other threads, which broke next/previous, position and state).
 - Discs (Windows): drive status and the table of contents are read straight from the drive (DeviceIoControl) instead of MCI, so a swapped disc is loaded without restarting the program; MCI is the fallback.

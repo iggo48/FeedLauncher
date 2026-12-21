@@ -220,6 +220,8 @@ object DiscController {
     }
 
     fun playTrack(track: TocTrack, offsetMs: Long = 0, startPaused: Boolean = false) {
+        if (RipController.phase == RipController.Phase.RIPPING) return   // the drive is busy reading the disc to files
+        ShelfController.stopForDisc()
         DiscLog.trace("UI: play track ${track.number} from ${offsetMs} ms (paused=$startPaused)")
         currentTrack = track
         positionMs = offsetMs
@@ -279,8 +281,18 @@ object DiscController {
         playing = false
     }
 
+    /** Rips the disc in the drive to FLAC files on the shelf. */
+    fun startRip() {
+        val drive = selectedDrive ?: return
+        val t = toc ?: return
+        stopPlayback()
+        ShelfController.stopForDisc()
+        RipController.start(backend, drive, t, meta)
+    }
+
     fun eject() {
         val drive = selectedDrive ?: return
+        RipController.cancel()
         scope.launch {
             stopPlayback()
             try {

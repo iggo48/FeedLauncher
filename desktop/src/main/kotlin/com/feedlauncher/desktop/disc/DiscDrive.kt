@@ -39,6 +39,12 @@ interface DiscPlayer {
     fun close()
 }
 
+/** Raw audio sectors of a CD (2352 bytes of 16 bit stereo PCM each), for ripping. */
+interface SectorReader : AutoCloseable {
+    /** [count] sectors from logical block address [lba], or null when the drive could not read them. */
+    fun read(lba: Int, count: Int): ByteArray?
+}
+
 /** Platform access to optical drives (Linux: ioctl / SG_IO, Windows: MCI). */
 interface DiscBackend {
     fun drives(): List<DriveInfo>
@@ -53,6 +59,8 @@ interface DiscBackend {
     fun eject(drive: String)
     fun closeTray(drive: String)
     fun open(drive: String, toc: Toc): DiscPlayer
+    /** A reader of raw audio sectors, or null when this platform / drive cannot do that. */
+    fun openReader(drive: String): SectorReader? = null
 }
 
 fun createDiscBackend(): DiscBackend = when {

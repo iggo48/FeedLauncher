@@ -158,6 +158,33 @@ class WindowsDisc : DiscBackend {
 
     override fun quickMediaPresent(drive: String): Boolean? = try { File(drive.take(2) + "\\").exists() } catch (_: Throwable) { null }
 
+    /** Raw CD-DA sectors with IOCTL_CDROM_RAW_READ: works for a normal user, no SCSI pass-through needed. */
+    override fun openReader(drive: String): SectorReader? {
+        val k = kernel ?: return null
+        val h = try {
+            k.CreateFileW(WString("\\\\.\\" + drive.take(2)), 0x80000000.toInt(), 3, null, 3, 0, null)
+        } catch (_: Throwable) { null } ?: return null
+        if (Pointer.nativeValue(h) == -1L) { DiscLog.log("cannot open $drive for ripping"); return null }
+        return object : SectorReader {
+            private val info = Memory(16)
+            private val buf = Memory(2352L * 27)
+
+            override fun read(lba: Int, count: Int): ByteArray? {
+                if (count < 1 || count > 27) return null
+                info.clear()
+                info.setLong(0, lba.toLong() * 2048L)   // DiskOffset: in 2048 byte units, also for audio
+                info.setInt(8, count)                   // SectorCount
+                info.setInt(12, 2)                      // TrackMode = CDDA
+                val got = IntByReference()
+                val ok = k.DeviceIoControl(h, 0x0002403E /* IOCTL_CDROM_RAW_READ */, info, 16, buf, count * 2352, got, null)
+                if (!ok || got.value < count * 2352) return null
+                return buf.getByteArray(0, count * 2352)
+            }
+
+            override fun close() { k.CloseHandle(h) }
+        }
+    }
+
     override fun eject(drive: String) { session(drive) { a -> mci("set $a door open") } }
     override fun closeTray(drive: String) { session(drive) { a -> mci("set $a door closed") } }
 

@@ -32,12 +32,15 @@ import androidx.compose.material.icons.filled.Eject
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.SaveAlt
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -72,13 +75,15 @@ import coil3.compose.AsyncImage
 import com.feedlauncher.app.R
 import com.feedlauncher.desktop.disc.DiscController
 import com.feedlauncher.desktop.disc.DiscPhase
+import com.feedlauncher.desktop.disc.RipController
+import com.feedlauncher.desktop.disc.ShelfController
 import com.feedlauncher.desktop.disc.TocTrack
 import kotlin.math.min
 
 internal const val DiscTabSupported = true
 
-private const val SPEED_LOADING = 620f   // degrees per second while the disc is being read: fast
-private const val SPEED_PLAYING = 32f    // slow while music plays
+internal const val SPEED_LOADING = 620f   // degrees per second while the disc is being read: fast
+internal const val SPEED_PLAYING = 32f    // slow while music plays
 
 @Composable
 internal fun DiscTabScreen(containerColor: Color) {
@@ -87,6 +92,7 @@ internal fun DiscTabScreen(containerColor: Color) {
         DiscController.setVisible(active)
         onDispose { DiscController.setVisible(false) }
     }
+    if (ShelfController.showShelf) { ShelfScreen(containerColor); return }
     val phase = DiscController.phase
     val meta = DiscController.meta
     val tocNow = DiscController.toc
@@ -174,6 +180,8 @@ private fun DiscHeader() {
                 }
             }
         }
+        ModeToggle()
+        Spacer(Modifier.width(4.dp))
         if (selected != null) {
             val tray = DiscController.phase == DiscPhase.TRAY_OPEN
             IconButton(onClick = { DiscController.eject() }) {
@@ -311,6 +319,7 @@ private fun DiscInfoPanel(hasDisc: Boolean) {
             Spacer(Modifier.width(8.dp))
             IconButton(onClick = { DiscController.next() }) { Icon(Icons.Filled.SkipNext, contentDescription = stringResource(R.string.disc_next)) }
         }
+        RipSection(hasAlbum = meta != null)
         DiscController.problem?.let { msg ->
             Text(
                 stringResource(R.string.disc_problem, msg),
@@ -357,4 +366,50 @@ private fun TrackRow(track: TocTrack, lengthMs: Long, selected: Boolean) {
 private fun formatTime(ms: Long): String {
     val s = ms / 1000
     return "%d:%02d".format(s / 60, s % 60)
+}
+
+/** Rip button, progress and result of ripping the disc to FLAC. */
+@Composable
+private fun RipSection(hasAlbum: Boolean) {
+    val phase = RipController.phase
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+        when (phase) {
+            RipController.Phase.IDLE -> {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedButton(onClick = { DiscController.startRip() }) {
+                        Icon(Icons.Filled.SaveAlt, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.disc_rip), fontSize = 13.sp)
+                    }
+                    if (!hasAlbum) {
+                        Spacer(Modifier.width(10.dp))
+                        Text(stringResource(R.string.disc_rip_hint), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                    }
+                }
+            }
+            RipController.Phase.RIPPING -> {
+                val overall = ((RipController.track - 1).coerceAtLeast(0) + RipController.fraction) / RipController.trackCount.coerceAtLeast(1)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.disc_rip_progress, RipController.track, RipController.trackCount), fontSize = 12.sp, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { RipController.cancel() }) { Text(stringResource(R.string.disc_rip_cancel)) }
+                }
+                LinearProgressIndicator(progress = { overall.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
+            }
+            RipController.Phase.DONE -> {
+                Text(
+                    if (RipController.resultUnreadable > 0) stringResource(R.string.disc_rip_done_issues, RipController.resultTracks, RipController.resultUnreadable)
+                    else stringResource(R.string.disc_rip_done, RipController.resultTracks),
+                    fontSize = 12.sp, color = if (RipController.resultUnreadable > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                )
+                Row {
+                    TextButton(onClick = { RipController.dismiss(); ShelfController.showShelf = true }) { Text(stringResource(R.string.disc_rip_show)) }
+                    TextButton(onClick = { RipController.dismiss() }) { Text(stringResource(R.string.disc_rip_ok)) }
+                }
+            }
+            RipController.Phase.ERROR -> {
+                Text(stringResource(R.string.disc_rip_error, RipController.error.orEmpty()), fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
+                TextButton(onClick = { RipController.dismiss() }) { Text(stringResource(R.string.disc_rip_ok)) }
+            }
+        }
+    }
 }
