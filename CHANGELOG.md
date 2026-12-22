@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.25.6
+- Discs (desktop): the lid has only the colour PlayStation logo (clean transparent picture), no text; the left side block is fixed around the round cut-out (wall and edge).
+- Discs: when the disc print of a game is not in the collection for its region, the print of the same game and disc from another region is used (USA, Europe, Japan...), and the log says so.
+
 ## 1.25.5
 - Discs (desktop): the PlayStation lid is much bigger, reaches into the two side blocks (they are cut away round it, as on the real console) and sits nearer the front; the lid carries the original SONY text and the colour PlayStation logo again.
 

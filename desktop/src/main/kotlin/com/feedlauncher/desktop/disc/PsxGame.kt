@@ -130,14 +130,23 @@ object PsxDb {
     }
 
     /** The scan of the printed disc: the "PSX1G1B1C1D" collection has one for nearly every game, named like the Redump entry. */
+    private val REGIONS = listOf("USA", "Europe", "Japan", "Australia", "Germany", "France", "Spain", "Italy")
+
     fun discFor(name: String): String? {
-        val names = linkedSetOf(
-            name,
-            name.replace(Regex("\\s*\\((Rev \\w+|Greatest Hits|Platinum|Long Box|Demo)\\)"), "").trim()
-        )
-        for (n in names) {
-            val url = "https://raw.githubusercontent.com/UnluckyForSome/PSX1G1B1C1D/main/library/disc/" + enc(n) + ".png"
-            if (exists(url)) return url
+        val base = "https://raw.githubusercontent.com/UnluckyForSome/PSX1G1B1C1D/main/library/disc/"
+        // the exact entry first, then without the revision tags, then the same game and disc as sold in other regions
+        val tags = Regex("\\(([^)]*)\\)").findAll(name).map { it.groupValues[1] }.toList()
+        val title = name.substringBefore("(").trim()
+        val disc = tags.firstOrNull { it.startsWith("Disc ") }
+        val own = tags.firstOrNull { it in REGIONS || it.startsWith("Europe") }
+        val names = linkedSetOf(name, name.replace(Regex("\\s*\\((Rev \\w+|Greatest Hits|Platinum|Long Box|Demo)\\)"), "").trim())
+        for (r in listOfNotNull(own) + REGIONS) names += title + " (" + r + ")" + (disc?.let { " ($it)" } ?: "")
+        for ((i, n) in names.withIndex()) {
+            val url = base + enc(n) + ".png"
+            if (exists(url)) {
+                if (i >= 2) DiscLog.log("psx: no print of \"$name\" in the collection, using \"$n\"")
+                return url
+            }
         }
         DiscLog.log("psx: no disc print for \"$name\"")
         return null

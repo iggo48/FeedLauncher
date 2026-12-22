@@ -230,7 +230,14 @@ internal fun DiscPlayerScene(
             }
             // the inner wall of the left block (faces right), down to the floor and along the sloping panel
             plane(Vec(wingW, 0f, 0f), uy, uz) {
-                drawRect(Brush.verticalGradient(sideColors, 0f, -stepZ), Offset.Zero, Size(D, -stepZ))
+                val cut = lidR + 6f
+                val half = if (cut > pcx - wingW) kotlin.math.sqrt(cut * cut - (pcx - wingW) * (pcx - wingW)) else 0f
+                val brush = Brush.verticalGradient(sideColors, 0f, -stepZ)
+                if (half <= 0f) drawRect(brush, Offset.Zero, Size(D, -stepZ))
+                else {
+                    drawRect(brush, Offset.Zero, Size(pcy - half, -stepZ))
+                    drawRect(brush, Offset(pcy + half, 0f), Size(D - pcy - half, -stepZ))
+                }
                 drawLine(Color.White.copy(alpha = 0.3f), Offset(0f, 0.8f), Offset(D, 0.8f), 1.2f)
             }
             // the round recess of the lid: it reaches under the two side blocks, which are cut away around it
@@ -242,6 +249,10 @@ internal fun DiscPlayerScene(
                 drawCircle(Color.White.copy(alpha = 0.12f), lidR - 4f, c, style = Stroke(1.2f))
                 drawCircle(Color(0xFF55555B), 20f, c)
                 drawCircle(Color(0xFF16161A), 14f, c)
+            }
+            // the wall of the round cut-out in the side blocks: rings from the top edge down to the floor (the near half is covered by the block tops)
+            for (k in 0..14) plane(Vec(0f, 0f, -k.toFloat()), ux, uy) {
+                drawCircle(Color(0xFF7E7E7C).copy(alpha = 1f), lidR + 6f, Offset(pcx, pcy), style = Stroke(2.2f))
             }
             // the front: one flat panel; the middle part carries the memory card slots (top row) and the controller ports (below)
             plane(Vec(0f, D, 0f), ux, uz) {
@@ -312,16 +323,12 @@ internal fun DiscPlayerScene(
                 drawCircle(Color.White.copy(alpha = 0.45f), lidR - 0.7f, c, style = Stroke(1.4f))
                 if (up) {
                     drawCircle(Color.Black.copy(alpha = 0.06f), lidR * 0.78f, c, style = Stroke(1f))
-                    // the original lid: SONY above, the PlayStation logo with its wordmark below
-                    val sony = measurer.measure("SONY", TextStyle(fontSize = (12f / density).sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, letterSpacing = 3.sp, color = Color(0xFF3A3A40)))
-                    drawText(sony, topLeft = Offset(c.x - sony.size.width / 2f, c.y - lidR * 0.62f))
+                    // the original colour logo in the middle of the lid
                     psLogo?.let { img ->
-                        val lw = lidR * 0.40f
+                        val lw = lidR * 0.46f
                         val lh = lw * img.height / img.width
-                        drawImage(img, dstOffset = androidx.compose.ui.unit.IntOffset((c.x - lw / 2f).toInt(), (c.y + lidR * 0.30f - lh).toInt()), dstSize = androidx.compose.ui.unit.IntSize(lw.toInt(), lh.toInt()), filterQuality = FilterQuality.High)
+                        drawImage(img, dstOffset = androidx.compose.ui.unit.IntOffset((c.x - lw / 2f).toInt(), (c.y - lh / 2f).toInt()), dstSize = androidx.compose.ui.unit.IntSize(lw.toInt(), lh.toInt()), filterQuality = FilterQuality.High)
                     }
-                    val word = measurer.measure("PlayStation", TextStyle(fontSize = (9f / density).sp, fontWeight = FontWeight.Bold, color = Color(0xFF2B2B30)))
-                    drawText(word, topLeft = Offset(c.x - word.size.width / 2f, c.y + lidR * 0.36f))
                 }
             }
         }
