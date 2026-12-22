@@ -671,4 +671,6 @@
     <string name="settings_autostart_subtitle">Włącza FeedLauncher po zalogowaniu do komputera</string>
     <string name="settings_autostart_unsupported">Dostępne w zainstalowanej aplikacji (nie w uruchomieniu deweloperskim)</string>
     <string name="settings_accent_title">Kolor akcentu</string>
+    <string name="settings_accent_custom">Własny kolor</string>
+    <string name="settings_accent_apply">Zastosuj</string>
 </resources>

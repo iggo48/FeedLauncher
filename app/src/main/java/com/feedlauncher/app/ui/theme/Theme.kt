@@ -161,9 +161,22 @@ val ThemeAccents = listOf(
 
 /** The colour an accent is shown with on the given mode (on dark backgrounds the colours are lifted; graphite turns near-white). */
 fun accentColorFor(id: String, mode: AppThemeMode): Color {
-    val base = (ThemeAccents.firstOrNull { it.id == id } ?: ThemeAccents.first())
+    val custom = parseCustomAccent(id)
+    val base = custom?.let { ThemeAccent(id, it) } ?: (ThemeAccents.firstOrNull { it.id == id } ?: ThemeAccents.first())
     if (mode == AppThemeMode.CLEAN) return base.color
     return if (base.id == "graphite") Color(0xFFE6E8EC) else androidx.compose.ui.graphics.lerp(base.color, Color.White, 0.22f)
+}
+
+/** A custom accent is stored as "#RRGGBB"; null for anything else. */
+fun parseCustomAccent(id: String): Color? {
+    if (id.length != 7 || id[0] != '#') return null
+    val rgb = id.substring(1).toLongOrNull(16) ?: return null
+    return Color(0xFF000000L or rgb)
+}
+
+fun customAccentId(color: Color): String {
+    fun ch(v: Float) = (v * 255f + 0.5f).toInt().coerceIn(0, 255)
+    return "#%02X%02X%02X".format(ch(color.red), ch(color.green), ch(color.blue))
 }
 
 /** The clean white / dark / black colour scheme of [mode] with [accentId] as its accent. */

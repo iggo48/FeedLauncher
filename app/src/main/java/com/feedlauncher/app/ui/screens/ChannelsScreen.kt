@@ -9,6 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.filled.Check
+import com.feedlauncher.app.ui.theme.ThemeAccent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import com.feedlauncher.app.ui.theme.ThemeAccents
@@ -160,10 +161,20 @@ fun ChannelsScreen(
     onBack: (() -> Unit)? = null
 ) {
     val isAmoled = themeMode == AppThemeMode.AMOLED
+    val isCustomAccent = com.feedlauncher.app.ui.theme.parseCustomAccent(themeAccent) != null
+    var showCustomAccentDialog by remember { mutableStateOf(false) }
     val cardBorder = if (isAmoled) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null
     var showCreateCategoryDialog by remember { mutableStateOf(false) }
     var showWebDavDialog by remember { mutableStateOf(false) }
     var isEditingCategories by remember { mutableStateOf(false) }
+    if (showCustomAccentDialog) {
+        CustomAccentDialog(
+            initial = com.feedlauncher.app.ui.theme.parseCustomAccent(themeAccent)
+                ?: com.feedlauncher.app.ui.theme.accentColorFor(themeAccent, AppThemeMode.CLEAN),
+            onApply = { onSelectThemeAccent(com.feedlauncher.app.ui.theme.customAccentId(it)); showCustomAccentDialog = false },
+            onDismiss = { showCustomAccentDialog = false }
+        )
+    }
     var isEditingSubscriptions by remember { mutableStateOf(false) }
     var renamingCategory by remember { mutableStateOf<FeedCategory?>(null) }
     var deletingCategory by remember { mutableStateOf<FeedCategory?>(null) }
@@ -503,24 +514,41 @@ fun ChannelsScreen(
                         Spacer(modifier = Modifier.height(8.dp))
                         // The accent palette: tap a colour to use it everywhere (selected tab, switches, buttons).
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                          ThemeAccents.chunked(6).forEach { accentRow ->
+                          (ThemeAccents.map<ThemeAccent, ThemeAccent?> { it } + null).chunked(6).forEach { accentRow ->
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            accentRow.forEach { accent ->
-                                val shown = com.feedlauncher.app.ui.theme.accentColorFor(accent.id, themeMode)
+                            accentRow.forEach { entry ->
+                                // null = the "custom colour" swatch; a saved custom colour is shown on it
+                                val accent = entry ?: ThemeAccent(
+                                    if (isCustomAccent) themeAccent else "custom",
+                                    com.feedlauncher.app.ui.theme.parseCustomAccent(themeAccent) ?: Color.Transparent
+                                )
+                                val shown = if (entry == null && !isCustomAccent) Color.Transparent
+                                    else com.feedlauncher.app.ui.theme.accentColorFor(accent.id, themeMode)
                                 val chosen = accent.id == themeAccent
                                 Box(
                                     modifier = Modifier
                                         .size(36.dp)
                                         .clip(CircleShape)
-                                        .background(shown)
+                                        .then(
+                                            if (entry == null && !isCustomAccent) Modifier.background(
+                                                androidx.compose.ui.graphics.Brush.sweepGradient(
+                                                    listOf(Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta, Color.Red)
+                                                )
+                                            ) else Modifier.background(shown)
+                                        )
                                         .border(
                                             width = if (chosen) 3.dp else 1.dp,
                                             color = if (chosen) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline,
                                             shape = CircleShape
                                         )
-                                        .clickable(role = androidx.compose.ui.semantics.Role.RadioButton) { onSelectThemeAccent(accent.id) },
+                                        .clickable(role = androidx.compose.ui.semantics.Role.RadioButton) {
+                                            if (entry == null) showCustomAccentDialog = true else onSelectThemeAccent(accent.id)
+                                        },
                                     contentAlignment = Alignment.Center
                                 ) {
+                                    if (entry == null && !chosen) {
+                                        Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.settings_accent_custom), tint = Color.White, modifier = Modifier.size(18.dp))
+                                    }
                                     if (chosen) {
                                         Icon(
                                             Icons.Filled.Check,

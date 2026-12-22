@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.29.0
+- Accent colour: a "custom colour" swatch at the end of the palette opens a picker (hue / saturation / brightness sliders or a #RRGGBB code) for any colour.
+
 ## 1.28.0
 - Themes rebuilt: "Clean white" is the base look, with three modes - White, Dark and Black (AMOLED) - all sharing the same clean layout, and an accent colour picked from a palette of 12 colours (Settings > Appearance). The old Light and Material You themes are gone; a saved one becomes White. The accent applies to the selected tab, switches, buttons and chips; the default is the monochrome graphite (near-white on dark modes).
 
