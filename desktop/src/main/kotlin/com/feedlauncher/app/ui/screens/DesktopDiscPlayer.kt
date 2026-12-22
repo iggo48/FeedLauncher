@@ -141,12 +141,12 @@ internal fun DiscPlayerScene(
     LaunchedEffect(console) { if (fade.value < 1f || console) { fade.snapTo(0f); fade.animateTo(1f, tween(450)) } }
     val W = if (console) 356f else W_CD
     val D = if (console) 253f else D_CD
-    val H = if (console) 82f else H_CD
-    val zc = 0f                                  // the level of the platter's surround
-    val lidR = 87f                               // the PlayStation's round lid
+    val H = if (console) 94f else H_CD
+    val zc = if (console) -14f else 0f           // the level of the platter's surround (the PlayStation's middle part is lower than its sides)
+    val lidR = if (console) 74f else 87f                               // the PlayStation's round lid
     val lidD = if (console) 2 * lidR else D_CD   // how deep the lid is (hinge to far edge)
-    val hingeY = if (console) 106f - lidR else 0f
-    val lidBaseZ = if (console) 7f else 0f       // the PlayStation's lid stands a little above the top
+    val hingeY = if (console) 100f - lidR else 0f
+    val lidBaseZ = if (console) -6f else 0f      // the PlayStation's lid: its top, a little above the floor it sits on
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current.density
     val view = remember { View(32f, 40f) }
@@ -191,7 +191,7 @@ internal fun DiscPlayerScene(
         val uy = Vec(0f, 1f, 0f)
         val uz = Vec(0f, 0f, -1f)
         val pcx = W * 0.5f
-        val pcy = if (console) 106f else D * 0.5f
+        val pcy = if (console) 100f else D * 0.5f
 
         // soft shadow under the box
         for (i in 0 until 9) {
@@ -205,100 +205,96 @@ internal fun DiscPlayerScene(
         }
 
 
-        // ---- the PlayStation 1 (SCPH-1001): one flat grey top with the round lid in it, POWER / RESET on the left, OPEN on the right,
-        // a lower field in front with the two memory card slots, the controller ports below it, vents on the right side ----
-        val wingW = 72f
-        val notchY = 200f          // the front field (memory cards) starts here
-        val notchZ = -22f
+        // ---- the PlayStation 1 (SCPH-1001): two tall side blocks (POWER / RESET and OPEN near their fronts), a lower middle with the round lid,
+        // and in front of the lid a sloping panel with the two memory card slots that face up; the controller ports are below it ----
+        val wingW = 84f
+        val stepZ = -14f            // the level of the middle floor (the lid sits on it); the front is one flat vertical panel
         fun drawPsxBody() {
-            val topColors = listOf(Color(0xFFB5B5B3), Color(0xFFA4A4A2))
+            val topColors = listOf(Color(0xFFB7B7B5), Color(0xFFA5A5A3))
+            val floorColors = listOf(Color(0xFFAEAEAC), Color(0xFF9E9E9C))
             val frontColors = listOf(Color(0xFFA2A29F), Color(0xFF858583))
             val sideColors = listOf(Color(0xFF93938F), Color(0xFF777774))
             val cw = W - 2 * wingW
-            // the right side, with the vents
+            val slotX = floatArrayOf(cw * 0.27f, cw * 0.73f)
+            // the right side
             plane(Vec(W, 0f, 0f), uy, uz) {
                 drawRect(Brush.verticalGradient(sideColors, 0f, H), Offset.Zero, Size(D, H))
                 drawLine(Color.White.copy(alpha = 0.3f), Offset(0f, 0.8f), Offset(D, 0.8f), 1.2f)
-                for (i in 0 until 12) {
-                    val vy = 14f + i * 8f
-                    drawRect(Color(0xFF4F4F54).copy(alpha = 0.8f), Offset(vy, 9f), Size(3.2f, 34f))
-                    drawRect(Color.White.copy(alpha = 0.16f), Offset(vy + 3.2f, 9f), Size(0.9f, 34f))
-                }
             }
-            // the front: left part, the lower field's wall with the controller ports, right part
+            // the middle floor (the lid sits on it) with the well for the disc
+            plane(Vec(wingW, 0f, stepZ), ux, uy) {
+                drawRect(Brush.linearGradient(floorColors, Offset.Zero, Offset(cw, D)), Offset.Zero, Size(cw, D))
+                drawRect(Color.Black.copy(alpha = 0.1f), Offset.Zero, Size(cw, 3f))
+                val c = Offset(pcx - wingW, pcy)
+                drawCircle(Color.Black.copy(alpha = 0.2f), lidR + 4f, c)
+                drawCircle(Brush.radialGradient(listOf(Color(0xFF111113), Color(0xFF2A2A2E)), c, lidR - 4f), lidR - 4f, c)
+                drawCircle(Color.White.copy(alpha = 0.12f), lidR - 4f, c, style = Stroke(1.2f))
+                drawCircle(Color(0xFF55555B), 20f, c)
+                drawCircle(Color(0xFF16161A), 14f, c)
+            }
+            // the inner wall of the left block (faces right), down to the floor and along the sloping panel
+            plane(Vec(wingW, 0f, 0f), uy, uz) {
+                drawRect(Brush.verticalGradient(sideColors, 0f, -stepZ), Offset.Zero, Size(D, -stepZ))
+                drawLine(Color.White.copy(alpha = 0.3f), Offset(0f, 0.8f), Offset(D, 0.8f), 1.2f)
+            }
+            // the front: one flat panel; the middle part carries the memory card slots (top row) and the controller ports (below)
             plane(Vec(0f, D, 0f), ux, uz) {
-                drawRect(Brush.verticalGradient(frontColors, 0f, H), Offset.Zero, Size(W, H))
-                drawLine(Color.White.copy(alpha = 0.4f), Offset(0f, 0.8f), Offset(W, 0.8f), 1.4f)
-                // below the lower field
+                drawRect(Brush.verticalGradient(frontColors, 0f, H), Offset.Zero, Size(wingW, H))
+                drawRect(Brush.verticalGradient(frontColors, 0f, H), Offset(W - wingW, 0f), Size(wingW, H))
+                drawRect(Brush.verticalGradient(listOf(Color(0xFFA6A6A4), Color(0xFF878785)), -stepZ, H), Offset(wingW, -stepZ), Size(cw, H + stepZ))
+                drawLine(Color.White.copy(alpha = 0.4f), Offset(0f, 0.8f), Offset(wingW, 0.8f), 1.4f)
+                drawLine(Color.White.copy(alpha = 0.4f), Offset(W - wingW, 0.8f), Offset(W, 0.8f), 1.4f)
+                drawLine(Color.White.copy(alpha = 0.4f), Offset(wingW, -stepZ + 0.6f), Offset(W - wingW, -stepZ + 0.6f), 1.2f)
                 for (i in 0..1) {
-                    val px = W * (0.5f + (i - 0.5f) * 0.28f) - 21f
-                    drawRoundRect(Color(0xFF3C3C3E), Offset(px, 44f), Size(42f, 22f), CornerRadius(4f))
-                    drawRoundRect(Color.White.copy(alpha = 0.22f), Offset(px, 44f), Size(42f, 22f), CornerRadius(4f), style = Stroke(0.9f))
-                    drawRect(Color(0xFF1C1C1E), Offset(px + 7f, 51f), Size(28f, 8f))
+                    val cx0 = wingW + slotX[i]
+                    val no = measurer.measure((i + 1).toString(), TextStyle(fontSize = (10f / density).sp, fontWeight = FontWeight.Medium, color = Color(0xFF4F4F54)))
+                    drawText(no, topLeft = Offset(cx0 - no.size.width / 2f, 17f))
+                    // the memory card slot: a flap with its label above the opening and the three contact blocks
+                    drawRoundRect(Color(0xFF7C7C7B), Offset(cx0 - 41f, 31f), Size(82f, 38f), CornerRadius(5f))
+                    drawRoundRect(Color(0xFF6A6A6A), Offset(cx0 - 38f, 33f), Size(76f, 11f), CornerRadius(3f))
+                    val lbl = measurer.measure("MEMORY CARD", TextStyle(fontSize = (5.2f / density).sp, color = Color(0xFFD7D7D9)))
+                    drawText(lbl, topLeft = Offset(cx0 - lbl.size.width / 2f, 38.5f - lbl.size.height / 2f))
+                    drawRoundRect(Color(0xFF3A3A3D), Offset(cx0 - 36f, 46f), Size(72f, 20f), CornerRadius(3f))
+                    for (j in 0..2) {
+                        drawRoundRect(Color(0xFF8A8A8C), Offset(cx0 - 31f + j * 21f, 49f), Size(17f, 14f), CornerRadius(2f))
+                        for (k2 in 0..3) drawCircle(Color(0xFF28282B), 1.3f, Offset(cx0 - 28f + j * 21f + k2 * 3.7f, 53f))
+                    }
+                    // the controller port under it
+                    drawRoundRect(Color(0xFF3C3C3E), Offset(cx0 - 29f, 74f), Size(58f, 15f), CornerRadius(4f))
+                    drawRoundRect(Color.White.copy(alpha = 0.2f), Offset(cx0 - 29f, 74f), Size(58f, 15f), CornerRadius(4f), style = Stroke(0.9f))
+                    drawRect(Color(0xFF1C1C1E), Offset(cx0 - 20f, 79f), Size(40f, 6f))
                 }
-                drawCircle(Color(0xFF38D26B), 2.8f, Offset(15f, 30f))
-                drawCircle(Color(0xFF38D26B).copy(alpha = 0.25f), 5.5f, Offset(15f, 30f))
             }
-            // the top
+            // the two side blocks: tops with the buttons near the front (the lid is behind them)
             plane(Vec(0f, 0f, 0f), ux, uy) {
-                drawRoundRect(Brush.linearGradient(topColors, Offset.Zero, Offset(W, D)), Offset.Zero, Size(W, D), CornerRadius(16f))
-                drawRoundRect(Color.White.copy(alpha = 0.5f), Offset.Zero, Size(W, D), CornerRadius(16f), style = Stroke(1.4f))
-                // the seams between the middle and the two sides
-                for (sx0 in floatArrayOf(wingW, W - wingW)) {
-                    drawLine(Color.Black.copy(alpha = 0.16f), Offset(sx0, 4f), Offset(sx0, notchY), 1.4f)
-                    drawLine(Color.White.copy(alpha = 0.35f), Offset(sx0 + 1.4f, 4f), Offset(sx0 + 1.4f, notchY), 1f)
-                }
-                // the opening the lid sits in
-                drawCircle(Color.Black.copy(alpha = 0.22f), lidR + 4f, Offset(pcx, pcy))
-                // RESET: a small round button at the back, POWER: a big one in front of it
-                val rc = Offset(wingW * 0.5f + 1f, 62f)
+                drawRoundRect(Brush.linearGradient(topColors, Offset.Zero, Offset(wingW, D)), Offset.Zero, Size(wingW, D), CornerRadius(12f))
+                drawRoundRect(Color.White.copy(alpha = 0.5f), Offset.Zero, Size(wingW, D), CornerRadius(12f), style = Stroke(1.4f))
+                // RESET (small) and POWER (big), both near the front
+                val rc = Offset(wingW * 0.5f - 14f, 150f)
                 drawCircle(Color.Black.copy(alpha = 0.2f), 11f, rc + Offset(1.5f, 1.5f))
                 drawCircle(Brush.radialGradient(listOf(Color(0xFFB4B4B2), Color(0xFF9B9B99)), rc, 10f), 10f, rc)
                 drawCircle(Color(0xFF6E6E6D), 10f, rc, style = Stroke(1f))
-                val reset = measurer.measure("RESET", TextStyle(fontSize = (5.5f / density).sp, color = Color(0xFF55555A)))
+                val reset = measurer.measure("RESET", TextStyle(fontSize = (5.2f / density).sp, color = Color(0xFF55555A)))
                 drawText(reset, topLeft = Offset(rc.x - reset.size.width / 2f, rc.y - reset.size.height / 2f))
-                val pc = Offset(wingW * 0.5f, 142f)
+                val pc = Offset(wingW * 0.5f, 203f)
                 drawCircle(Color.Black.copy(alpha = 0.22f), 25f, pc + Offset(2f, 2f))
-                drawCircle(Brush.radialGradient(listOf(Color(0xFFB9B9B7), Color(0xFFA0A09E)), pc, 24f), 24f, pc)
+                drawCircle(Brush.radialGradient(listOf(Color(0xFFBBBBB9), Color(0xFFA2A2A0)), pc, 24f), 24f, pc)
                 drawCircle(Color(0xFF6E6E6D), 24f, pc, style = Stroke(1.2f))
                 drawCircle(Color.White.copy(alpha = 0.35f), 21f, pc, style = Stroke(0.8f))
                 val power = measurer.measure("POWER", TextStyle(fontSize = (7f / density).sp, fontWeight = FontWeight.Medium, color = Color(0xFF29B39B)))
                 drawText(power, topLeft = Offset(pc.x - power.size.width / 2f, pc.y - power.size.height / 2f))
-                // OPEN on the right
-                val oc = Offset(W - wingW * 0.5f, 142f)
+                drawRoundRect(Color(0xFF33333A), Offset(pc.x - 2f, 233f), Size(4f, 14f), CornerRadius(1.5f))
+            }
+            plane(Vec(W - wingW, 0f, 0f), ux, uy) {
+                drawRoundRect(Brush.linearGradient(topColors, Offset.Zero, Offset(wingW, D)), Offset.Zero, Size(wingW, D), CornerRadius(12f))
+                drawRoundRect(Color.White.copy(alpha = 0.5f), Offset.Zero, Size(wingW, D), CornerRadius(12f), style = Stroke(1.4f))
+                val oc = Offset(wingW * 0.5f, 172f)
                 drawCircle(Color.Black.copy(alpha = 0.22f), 27f, oc + Offset(2f, 2f))
-                drawCircle(Brush.radialGradient(listOf(Color(0xFFB9B9B7), Color(0xFFA0A09E)), oc, 26f), 26f, oc)
+                drawCircle(Brush.radialGradient(listOf(Color(0xFFBBBBB9), Color(0xFFA2A2A0)), oc, 26f), 26f, oc)
                 drawCircle(Color(0xFF6E6E6D), 26f, oc, style = Stroke(1.2f))
                 drawCircle(Color.White.copy(alpha = 0.35f), 23f, oc, style = Stroke(0.8f))
                 val open = measurer.measure("OPEN", TextStyle(fontSize = (7.5f / density).sp, fontWeight = FontWeight.Medium, color = Color(0xFF3E7FCB)))
                 drawText(open, topLeft = Offset(oc.x - open.size.width / 2f, oc.y - open.size.height / 2f))
-                // the well under the lid
-                drawCircle(Brush.radialGradient(listOf(Color(0xFF111113), Color(0xFF2A2A2E)), Offset(pcx, pcy), lidR - 5f), lidR - 5f, Offset(pcx, pcy))
-                drawCircle(Color.White.copy(alpha = 0.12f), lidR - 5f, Offset(pcx, pcy), style = Stroke(1.2f))
-                drawCircle(Color(0xFF55555B), 22f, Offset(pcx, pcy))
-                drawCircle(Color(0xFF16161A), 16f, Offset(pcx, pcy))
-            }
-            // the lower field in front of the lid: a cut into the top, with the memory card slots
-            val cutW = cw
-            // its back wall (faces the front) and its left wall (faces right)
-            plane(Vec(wingW, notchY, 0f), ux, uz) {
-                drawRect(Brush.verticalGradient(listOf(Color(0xFFA9A9A7), Color(0xFF8C8C8A)), 0f, -notchZ), Offset.Zero, Size(cutW, -notchZ))
-            }
-            plane(Vec(wingW, notchY, 0f), uy, uz) {
-                drawRect(Brush.verticalGradient(sideColors, 0f, -notchZ), Offset.Zero, Size(D - notchY, -notchZ))
-            }
-            plane(Vec(wingW, notchY, notchZ), ux, uy) {
-                drawRect(Brush.linearGradient(listOf(Color(0xFFABABA9), Color(0xFF9A9A98)), Offset.Zero, Offset(cutW, D - notchY)), Offset.Zero, Size(cutW, D - notchY))
-                drawLine(Color.White.copy(alpha = 0.4f), Offset(0f, D - notchY - 0.8f), Offset(cutW, D - notchY - 0.8f), 1.2f)
-                for (i in 0..1) {
-                    val sx0 = cutW * (0.28f + i * 0.44f) - 27f
-                    drawRoundRect(Color(0xFF6C6C6B), Offset(sx0 - 2f, 8f), Size(58f, 34f), CornerRadius(4f))
-                    drawRoundRect(Color(0xFF8A8A89), Offset(sx0, 10f), Size(54f, 30f), CornerRadius(3f))
-                    for (j in 0..2) drawRoundRect(Color(0xFF5E5E5D), Offset(sx0 + 5f + j * 16f, 15f), Size(12f, 8f), CornerRadius(1.5f))
-                    drawRect(Color(0xFF727271), Offset(sx0 + 4f, 28f), Size(46f, 5f))
-                    val no = measurer.measure((i + 1).toString(), TextStyle(fontSize = (8f / density).sp, fontWeight = FontWeight.Bold, color = Color(0xFF55555A)))
-                    drawText(no, topLeft = Offset(sx0 + 27f - no.size.width / 2f, -3f - no.size.height / 2f + 6f))
-                }
             }
         }
 
@@ -436,11 +432,11 @@ internal fun DiscPlayerScene(
             val a = shown.value
             if (lift.value > 0.02f) {
                 plane(Vec(pcx, pcy, zc), ux, uy) {
-                    drawCircle(Color.Black.copy(alpha = 0.35f * a * (1f - lift.value)), DISC_R * (1f + lift.value * 0.15f), Offset.Zero)
+                    drawCircle(Color.Black.copy(alpha = 0.35f * a * (1f - lift.value)), (if (console) 64f else DISC_R) * (1f + lift.value * 0.15f), Offset.Zero)
                 }
             }
             plane(Vec(pcx, pcy, discZ), ux, uy) {
-                val r = DISC_R
+                val r = if (console) 64f else DISC_R
                 val disc = Path().apply { addOval(Rect(-r, -r, r, r)) }
                 clipPath(disc) {
                     rotate(angle.floatValue, Offset.Zero) {

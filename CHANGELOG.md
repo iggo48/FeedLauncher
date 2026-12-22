@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.25.2
+- Discs (desktop): the PlayStation model again, closer to the photos: a box with a flat front panel (memory card slots 1 and 2 with the controller ports under them), two tall side blocks with POWER / RESET and OPEN near their fronts, a lower middle with a smaller round lid. The disc is smaller than the lid, so it no longer shows from under the shut lid.
+
 ## 1.25.1
 - Discs (desktop): the PlayStation model was redrawn after the original SCPH-1001 (one flat grey top with the round SONY lid, POWER and RESET on the left, OPEN on the right, the lower field with the two memory card slots, controller ports under it, vents on the right side). The game case beside the console is gone.
 - Discs: the disc that turns in the PlayStation is now the real printed disc (scan from the PSX1G1B1C1D collection, found by the Redump name and cached); a generated print is used only when no scan exists.
