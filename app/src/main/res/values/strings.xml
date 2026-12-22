@@ -649,4 +649,21 @@
     <string name="disc_psx_lookup">Looking up the game…</string>
     <string name="disc_psx_unknown">Unknown PlayStation game</string>
     <string name="disc_psx_no_duck">DuckStation was not found. Install it (or put it on the PATH) and try again.</string>
+    <string name="settings_update_title">Updates</string>
+    <string name="settings_update_current">Installed version %1$s</string>
+    <string name="settings_update_auto_hint">Checks the newest build of this repository (GitHub Actions) in the background, downloads it and installs it the next time the app starts.</string>
+    <string name="settings_update_unsupported">Updates are not available for this way of running the app (development run or a folder that cannot be written to).</string>
+    <string name="settings_update_check">Check now</string>
+    <string name="settings_update_checking">Checking for updates…</string>
+    <string name="settings_update_uptodate">You have the latest version.</string>
+    <string name="settings_update_downloading">Downloading version %1$s… %2$d%%</string>
+    <string name="settings_update_ready">Version %1$s is ready. It installs the next time the app starts.</string>
+    <string name="settings_update_restart">Restart and update</string>
+    <string name="settings_update_error">Update failed: %1$s</string>
+    <string name="settings_update_login_needed">Sign in to GitHub to download updates: paste an access token below.</string>
+    <string name="settings_update_token">GitHub access token</string>
+    <string name="settings_update_token_saved">Token saved (paste a new one to replace it)</string>
+    <string name="settings_update_token_save">Save</string>
+    <string name="settings_update_token_remove">Sign out</string>
+    <string name="settings_update_token_hint">Create it at github.com/settings/personal-access-tokens: a fine-grained token for the FeedLauncher repository with read-only access to Actions and Contents. If the gh tool is signed in on this computer, its login is used when no token is saved here.</string>
 </resources>

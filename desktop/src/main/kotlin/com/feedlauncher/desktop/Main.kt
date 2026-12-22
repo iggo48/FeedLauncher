@@ -35,9 +35,12 @@ private fun chooseRenderApi() {
 }
 
 fun main() {
+    // an update downloaded earlier is installed before anything else (this process then ends and the new version starts)
+    com.feedlauncher.desktop.platform.Updater.applyStagedAtStartup()
     chooseRenderApi()
     FeedLauncherApplication.appContext = FeedLauncherApplication()
     GamepadInput.start()
+    com.feedlauncher.desktop.platform.Updater.start()
     application {
         val windowState = rememberWindowState(size = DpSize(1280.dp, 720.dp)) // opens in 16:9
         // Keep the fullscreen switch (Settings, F11, gamepad) and the real window in sync

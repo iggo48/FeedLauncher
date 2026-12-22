@@ -649,4 +649,21 @@
     <string name="disc_psx_lookup">Szukam gry…</string>
     <string name="disc_psx_unknown">Nieznana gra PlayStation</string>
     <string name="disc_psx_no_duck">Nie znaleziono DuckStation. Zainstaluj go (albo dodaj do PATH) i spróbuj ponownie.</string>
+    <string name="settings_update_title">Aktualizacje</string>
+    <string name="settings_update_current">Zainstalowana wersja %1$s</string>
+    <string name="settings_update_auto_hint">Sprawdza w tle najnowszą wersję tego repozytorium (GitHub Actions), pobiera ją i instaluje przy następnym uruchomieniu aplikacji.</string>
+    <string name="settings_update_unsupported">Aktualizacje nie są dostępne przy tym sposobie uruchomienia (uruchomienie deweloperskie albo folder bez prawa zapisu).</string>
+    <string name="settings_update_check">Sprawdź teraz</string>
+    <string name="settings_update_checking">Sprawdzanie aktualizacji…</string>
+    <string name="settings_update_uptodate">Masz najnowszą wersję.</string>
+    <string name="settings_update_downloading">Pobieranie wersji %1$s… %2$d%%</string>
+    <string name="settings_update_ready">Wersja %1$s jest gotowa. Zainstaluje się przy następnym uruchomieniu aplikacji.</string>
+    <string name="settings_update_restart">Uruchom ponownie i zaktualizuj</string>
+    <string name="settings_update_error">Aktualizacja nie powiodła się: %1$s</string>
+    <string name="settings_update_login_needed">Zaloguj się do GitHuba, żeby pobierać aktualizacje: wklej poniżej token dostępu.</string>
+    <string name="settings_update_token">Token dostępu GitHub</string>
+    <string name="settings_update_token_saved">Token zapisany (wklej nowy, żeby go zastąpić)</string>
+    <string name="settings_update_token_save">Zapisz</string>
+    <string name="settings_update_token_remove">Wyloguj</string>
+    <string name="settings_update_token_hint">Utworzysz go na github.com/settings/personal-access-tokens: token szczegółowy dla repozytorium FeedLauncher z dostępem tylko do odczytu do Actions i Contents. Jeśli na tym komputerze jest zalogowane narzędzie gh, jego logowanie jest używane, gdy tu nie zapisano tokena.</string>
 </resources>

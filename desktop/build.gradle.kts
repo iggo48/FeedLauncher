@@ -8,7 +8,7 @@ plugins {
 }
 
 group = "com.feedlauncher"
-version = "1.25.7"
+version = "1.26.0"
 
 java {
     sourceCompatibility = JavaVersion.VERSION_17
@@ -34,6 +34,7 @@ val sharedExcludes = listOf(
     "**/data/PlatformRoms.kt",
     "**/screens/PlatformRomSettings.kt",
     "**/screens/PlatformDisc.kt",
+    "**/screens/PlatformUpdate.kt",
     "**/screens/PlatformScrollbar.kt",
     "**/screens/PlatformVideo.kt",
     "**/screens/PlatformWindow.kt",
@@ -90,9 +91,19 @@ val generateR by tasks.registering {
         }
     }
 }
+// the version number as a resource, so the app knows which version it is (self-update)
+val generatedVersionDir = layout.buildDirectory.dir("generated/versionres")
+val generateVersion by tasks.registering {
+    val v = project.version.toString()
+    inputs.property("version", v)
+    outputs.dir(generatedVersionDir)
+    doLast { generatedVersionDir.get().asFile.also { it.mkdirs() }.resolve("version.txt").writeText(v) }
+}
+tasks.named("processResources") { dependsOn(generateVersion) }
 sourceSets.main {
     kotlin.srcDir(generatedRDir)
     resources.srcDir(generatedResDir)
+    resources.srcDir(generatedVersionDir)
 }
 tasks.named("compileKotlin") { dependsOn(generateR) }
 tasks.named("processResources") { dependsOn(generateR) }
@@ -106,7 +117,7 @@ compose.desktop {
             // jpackage trims the bundled Java runtime; these modules are needed at runtime (SQLite, HTTPS, XML, ...)
             modules("java.sql", "java.instrument", "java.naming", "java.net.http", "java.management", "jdk.unsupported", "jdk.crypto.ec", "jdk.localedata")
             packageName = "feedlauncher"
-            packageVersion = "1.25.7"
+            packageVersion = "1.26.0"
             description = "FeedLauncher for desktop"
             windows {
                 menuGroup = "FeedLauncher"

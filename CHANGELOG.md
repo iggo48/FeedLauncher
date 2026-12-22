@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.26.0
+- Desktop: the app updates itself. In the background (at start and every few hours) it looks for the newest build of this repository in GitHub Actions, downloads it, checks it and installs it the next time the app starts (or at once with "Restart and update" in Settings > Updates). Downloading an Actions artifact needs a GitHub login: paste a personal access token (read access to Actions and Contents) in Settings, or sign in with the gh tool / GH_TOKEN. Works for the portable folder and the per-user MSI; a development run or a folder that cannot be written to says so.
+
 ## 1.25.7
 - Discs (desktop): starting a PlayStation game shuts the console lid and steps the launcher aside (minimizes it); when the emulator closes, the lid opens again and the launcher comes back to the front with the focus.
 

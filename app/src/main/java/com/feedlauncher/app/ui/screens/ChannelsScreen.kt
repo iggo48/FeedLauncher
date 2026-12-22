@@ -619,6 +619,9 @@ fun ChannelsScreen(
                 }
             }
         }
+        if (UpdatesSupported) {
+            item { UpdateSettingsCard(cardBorder) }
+        }
         if (GamepadSupported) {
             item { GamepadLegendCard() }
         }
