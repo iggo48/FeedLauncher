@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.25.7
+- Discs (desktop): starting a PlayStation game shuts the console lid and steps the launcher aside (minimizes it); when the emulator closes, the lid opens again and the launcher comes back to the front with the focus.
+
 ## 1.25.6
 - Discs (desktop): the lid has only the colour PlayStation logo (clean transparent picture), no text; the left side block is fixed around the round cut-out (wall and edge).
 - Discs: when the disc print of a game is not in the collection for its region, the print of the same game and disc from another region is used (USA, Europe, Japan...), and the log says so.

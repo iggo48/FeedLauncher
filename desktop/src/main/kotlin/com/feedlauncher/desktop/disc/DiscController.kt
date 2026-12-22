@@ -167,8 +167,16 @@ object DiscController {
             if (proc == null) { psxError = "notfound"; DiscLog.log("psx: DuckStation could not be started for $target"); return@launch }
             DiscLog.log("psx: DuckStation started for $target")
             psxRunning = true
+            // the lid shuts, then the launcher steps aside for the game
+            psxLidShut = true
+            try { Thread.sleep(1300) } catch (_: InterruptedException) {}
+            com.feedlauncher.app.ui.screens.DesktopWindowState.minimized = true
             try { proc.waitFor() } catch (_: Exception) {}
             psxRunning = false
+            // the game is over: the lid opens again and the launcher comes back in front
+            DiscLog.log("psx: the game ended, bringing the launcher back")
+            psxLidShut = false
+            com.feedlauncher.app.ui.screens.DesktopWindowState.restore()
         }
     }
 

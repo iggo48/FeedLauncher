@@ -47,6 +47,10 @@ fun main() {
         LaunchedEffect(windowState) {
             snapshotFlow { windowState.placement }.collect { DesktopWindowState.fullscreen = it == WindowPlacement.Fullscreen }
         }
+        // minimized on purpose while a game runs (DesktopWindowState.minimized), brought back by DesktopWindowState.restore()
+        LaunchedEffect(DesktopWindowState.minimized) {
+            if (DesktopWindowState.minimized) windowState.isMinimized = true
+        }
         Window(
             onCloseRequest = ::exitApplication,
             title = "FeedLauncher",
@@ -60,7 +64,7 @@ fun main() {
                 )
             }
         ) {
-            LaunchedEffect(Unit) { window.minimumSize = java.awt.Dimension(900, 506) }
+            LaunchedEffect(Unit) { window.minimumSize = java.awt.Dimension(900, 506); DesktopWindowState.window = window }
             FeedLauncherDesktopApp()
         }
     }
