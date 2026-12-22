@@ -56,6 +56,30 @@ object RipLibrary {
         }
         if (root.isDirectory) walk(root, 0)
         albums = found.sortedWith(compareBy({ it.artist.lowercase() }, { it.title.lowercase() }))
+        fillMissingCovers()
+    }
+
+    private val coverTried = HashSet<String>()
+
+    /** Albums ripped without a cover (none was found then, or it could not be downloaded) get one looked up in the background, once per session. */
+    private fun fillMissingCovers() {
+        val todo = albums.filter { it.cover == null && it.artist.isNotBlank() && coverTried.add(it.dir.absolutePath) }
+        if (todo.isEmpty()) return
+        Thread {
+            var changed = false
+            for (a in todo) {
+                try {
+                    val (bytes, mime) = RipController.loadCover(null, a.artist, a.title) ?: continue
+                    val name = if (mime == "image/png") "cover.png" else "cover.jpg"
+                    File(a.dir, name).writeBytes(bytes)
+                    val json = File(a.dir, "album.json")
+                    val o = JSONObject(json.readText()); o.put("cover", name); json.writeText(o.toString(1))
+                    DiscLog.log("shelf: added the missing cover to ${a.dir.name}")
+                    changed = true
+                } catch (e: Exception) { DiscLog.log("shelf: no cover for ${a.dir.name}: $e") }
+            }
+            if (changed) scan()
+        }.also { it.isDaemon = true; it.name = "shelf-covers" }.start()
     }
 
     private fun readAlbum(dir: File, json: File): ShelfAlbum? = try {

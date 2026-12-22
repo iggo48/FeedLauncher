@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.24.1
+- Discs: ripping now downloads the cover even when its address redirects from http to https (Cover Art Archive does), logs why a cover could not be fetched, and falls back to an iTunes cover.
+- Shelf: albums that were ripped without a cover get one looked up in the background (saved as cover.jpg; it is not added inside the FLAC files of an album that was already ripped).
+
 ## 1.24.0
 - Discs (desktop): "Rip to FLAC" copies an audio CD to lossless FLAC files (one per track, tagged, with the cover embedded and saved as cover.jpg). Bad sectors are retried, then reported and replaced with silence; a CRC32 of every track is stored in album.json.
 - Discs (desktop): a virtual shelf with the ripped albums (Player / Shelf toggle). Open an album to play it in the player scene, with seek, previous/next and a track list; albums can be deleted; the library folder (default ~/Music/FeedLauncher) can be changed.

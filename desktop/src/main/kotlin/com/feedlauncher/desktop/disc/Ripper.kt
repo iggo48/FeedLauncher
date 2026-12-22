@@ -70,7 +70,7 @@ object RipController {
         dir.mkdirs()
         if (!dir.isDirectory) throw java.io.IOException("cannot create ${dir.absolutePath}")
 
-        val (cover, mime) = loadCover(meta?.coverUrl) ?: Pair(null, null)
+        val (cover, mime) = loadCover(meta?.coverUrl, meta?.artist, meta?.title) ?: Pair(null, null)
         var coverName: String? = null
         if (cover != null) { coverName = if (mime == "image/png") "cover.png" else "cover.jpg"; File(dir, coverName).writeBytes(cover) }
 
@@ -147,20 +147,58 @@ object RipController {
     }
 
     /** The cover picture as bytes (a web address or a file), with its mime type; null when there is none or it is no JPEG / PNG. */
-    private fun loadCover(url: String?): Pair<ByteArray, String>? {
-        if (url.isNullOrBlank()) return null
-        val bytes = try {
-            if (url.startsWith("http://") || url.startsWith("https://")) {
-                val c = URL(url).openConnection() as HttpURLConnection
-                c.connectTimeout = 10000; c.readTimeout = 20000
-                c.setRequestProperty("User-Agent", "FeedLauncher/1.0 ( https://github.com/iggo48/FeedLauncher )")
-                if (c.responseCode == 200) c.inputStream.use { it.readBytes() } else null
-            } else File(url).takeIf { it.isFile }?.readBytes()
-        } catch (e: Exception) { DiscLog.log("cover not available: $e"); null } ?: return null
-        return when {
-            bytes.size > 4 && bytes[0] == 0xFF.toByte() && bytes[1] == 0xD8.toByte() -> Pair(bytes, "image/jpeg")
-            bytes.size > 8 && bytes[0] == 0x89.toByte() && bytes[1] == 'P'.code.toByte() -> Pair(bytes, "image/png")
-            else -> null
+    internal fun loadCover(url: String?, artist: String?, album: String?): Pair<ByteArray, String>? {
+        val candidates = ArrayList<String>()
+        if (!url.isNullOrBlank()) candidates += url
+        // nothing usable from the lookup: ask iTunes for the album art as a last resort
+        val tried = HashSet<String>()
+        var i = 0
+        while (true) {
+            if (i >= candidates.size) {
+                if (!tried.add("itunes") || artist.isNullOrBlank() || album.isNullOrBlank()) return null
+                val extra = try { DiscLookup.coverFor(artist, album) } catch (_: Throwable) { null }
+                if (extra.isNullOrBlank() || extra in candidates) return null
+                DiscLog.log("cover: trying the iTunes cover instead")
+                candidates += extra
+            }
+            val c = candidates[i++]
+            val bytes = fetchCover(c)
+            val sniffed = bytes?.let { sniffImage(it) }
+            if (sniffed != null) return sniffed
+            if (bytes != null) DiscLog.log("cover: ${c.take(110)} is not a JPEG or PNG (${bytes.size} bytes)")
         }
+    }
+
+    private fun sniffImage(bytes: ByteArray): Pair<ByteArray, String>? = when {
+        bytes.size > 4 && bytes[0] == 0xFF.toByte() && bytes[1] == 0xD8.toByte() -> Pair(bytes, "image/jpeg")
+        bytes.size > 8 && bytes[0] == 0x89.toByte() && bytes[1] == 'P'.code.toByte() -> Pair(bytes, "image/png")
+        else -> null
+    }
+
+    /** Downloads [url] or reads the file; follows redirects by hand, because HttpURLConnection will not go from http to https. */
+    private fun fetchCover(url: String): ByteArray? {
+        if (!(url.startsWith("http://") || url.startsWith("https://"))) {
+            val f = File(url)
+            if (!f.isFile) DiscLog.log("cover: file $url not found")
+            return f.takeIf { it.isFile }?.readBytes()
+        }
+        var cur = url
+        try {
+            repeat(8) {
+                val c = URL(cur).openConnection() as HttpURLConnection
+                c.connectTimeout = 10000; c.readTimeout = 20000
+                c.instanceFollowRedirects = false
+                c.setRequestProperty("User-Agent", "FeedLauncher/1.0 ( https://github.com/iggo48/FeedLauncher )")
+                val code = c.responseCode
+                if (code == 200) return c.inputStream.use { it.readBytes() }
+                if (code in 300..399) {
+                    val loc = c.getHeaderField("Location")
+                    if (loc.isNullOrBlank()) { DiscLog.log("cover: HTTP $code without a Location from ${cur.take(110)}"); return null }
+                    cur = URL(URL(cur), loc).toString()
+                } else { DiscLog.log("cover: ${cur.take(110)} -> HTTP $code"); return null }
+            }
+            DiscLog.log("cover: too many redirects from ${url.take(110)}")
+        } catch (e: Exception) { DiscLog.log("cover: ${cur.take(110)} failed: $e") }
+        return null
     }
 }

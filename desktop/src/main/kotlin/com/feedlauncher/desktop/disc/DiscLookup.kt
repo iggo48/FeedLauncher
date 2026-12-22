@@ -419,6 +419,9 @@ object DiscLookup {
         null
     }
 
+    /** A cover picture address for an album by name (iTunes), for when the lookup had none or it could not be downloaded. */
+    fun coverFor(artist: String, album: String): String? = itunesCover(artist, album)
+
     /** A bigger album cover from the iTunes search (no key needed), or null. */
     private fun itunesCover(artist: String, album: String): String? = try {
         val term = java.net.URLEncoder.encode("$artist $album".trim(), "UTF-8")
