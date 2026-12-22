@@ -209,7 +209,7 @@ internal fun DiscPlayerScene(
         if (dc < 0.999f) {
             val pcx0 = W * 0.5f
             val pcy0 = if (isConsole) 129f else D * 0.5f
-            val hw = discR * (1.4f + 0.65f * waitAmt)
+            val hw = discR * 1.4f
             var dMinX = Float.MAX_VALUE; var dMaxX = -Float.MAX_VALUE; var dMinY = Float.MAX_VALUE; var dMaxY = -Float.MAX_VALUE
             for (px in floatArrayOf(pcx0 - hw, pcx0 + hw)) for (py in floatArrayOf(pcy0 - discR * 1.15f, pcy0 + discR * 2.3f)) {
                 dMinX = min(dMinX, view.x(px, py, discZ)); dMaxX = max(dMaxX, view.x(px, py, discZ))
@@ -540,24 +540,6 @@ internal fun DiscPlayerScene(
             drawCircle(Color.Black.copy(alpha = 0.16f * a), r * 0.24f, Offset.Zero, style = Stroke(0.8f))
             drawCircle(Color(0xFF1A1A1E).copy(alpha = a), r * 0.085f, Offset.Zero)
         }
-        /** A sample PlayStation game disc (black, the colour logo), for the "insert a disc" screen. */
-        fun DrawScope.drawSamplePsx(r: Float, a: Float) {
-            drawCircle(Brush.radialGradient(listOf(Color(0xFF2B2B30), Color(0xFF09090B)), Offset.Zero, r), r, Offset.Zero, alpha = a)
-            drawCircle(Color(0xFFB8B8C2).copy(alpha = 0.9f * a), r * 0.93f, Offset.Zero, style = Stroke(r * 0.05f))
-            drawCircle(Color.White.copy(alpha = 0.14f * a), r * 0.8f, Offset.Zero, style = Stroke(0.8f))
-            psLogo?.let { img ->
-                val lw = r * 0.7f
-                val lh = lw * img.height / img.width
-                drawImage(
-                    img, dstOffset = androidx.compose.ui.unit.IntOffset((-lw / 2f).toInt(), (-r * 0.58f - lh / 2f).toInt()),
-                    dstSize = androidx.compose.ui.unit.IntSize(lw.toInt(), lh.toInt()), alpha = a, filterQuality = FilterQuality.High
-                )
-            }
-            drawCircle(Color(0xFFD9D9DF).copy(alpha = a), r * 0.24f, Offset.Zero)
-            drawCircle(Color.Black.copy(alpha = 0.3f * a), r * 0.24f, Offset.Zero, style = Stroke(0.8f))
-            drawCircle(Color(0xFF111113).copy(alpha = a), r * 0.085f, Offset.Zero)
-        }
-
         val fa = 1f - device.value                  // how much of the straight-on stage there is (floor, reflection, sample discs)
         val cC = pt(pcx, pcy, discZ)
         val rpx = discR * k
@@ -565,15 +547,13 @@ internal fun DiscPlayerScene(
         val floorY = cC.y + rpx * 1.12f
         val stageA = shown.value * fa
         val realA = shown.value * (1f - waitAmt)    // the disc that is really in (or being read)
-        val sampleA = stageA * waitAmt              // the two sample discs of the "insert a disc" screen
+        val sampleA = stageA * waitAmt              // the sample disc of the "insert a disc" screen
 
         /** A disc of screen radius [rr] at [c], drawn straight on. */
         fun discAt(c: Offset, rr: Float, block: DrawScope.() -> Unit) {
             withTransform({ translate(c.x, c.y); scale(rr / discR, rr / discR, Offset.Zero) }) { block() }
         }
-        val cdC = Offset(cC.x - 0.95f * rpx, cC.y)
-        val psR = rpx * 0.8f
-        val psC = Offset(cC.x + 1.15f * rpx, cC.y + rpx - psR)
+        val cdC = cC                                // the sample disc sits where the real one will be
         if (stageA > 0.01f) {
             // soft shadows on the floor under the discs
             fun floorShadow(cx: Float, rr: Float, al: Float) {
@@ -586,17 +566,12 @@ internal fun DiscPlayerScene(
                 }
             }
             floorShadow(cC.x, rpx * 1.1f, realA * fa)
-            floorShadow(cdC.x, rpx * 1.1f, sampleA)
-            floorShadow(psC.x, psR * 1.1f, sampleA)
             // the reflections: the same discs mirrored in the floor, fading out below it
             drawIntoCanvas { c ->
                 c.saveLayer(Rect(Offset.Zero, size), androidx.compose.ui.graphics.Paint())
                 withTransform({ scale(1f, -1f, Offset(0f, floorY)) }) {
                     if (realA > 0.01f) discAt(Offset(cC.x, cC.y + bobPx), rpx) { drawDiscBody(discR, realA * fa, angle.floatValue, true) }
-                    if (sampleA > 0.01f) {
-                        discAt(cdC, rpx) { drawDiscBody(discR, sampleA, 0f, false) }
-                        discAt(psC, psR) { drawSamplePsx(discR, sampleA) }
-                    }
+                    if (sampleA > 0.01f) discAt(Offset(cdC.x, cdC.y + bobPx), rpx) { drawDiscBody(discR, sampleA, 0f, false) }
                 }
                 drawRect(
                     Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.34f), Color.Transparent), floorY, floorY + rpx * 1.15f),
@@ -607,7 +582,6 @@ internal fun DiscPlayerScene(
             // the sample discs
             if (sampleA > 0.01f) {
                 discAt(Offset(cdC.x, cdC.y + bobPx), rpx) { drawDiscBody(discR, sampleA, 0f, false) }
-                discAt(Offset(psC.x, psC.y + bobPx * 0.8f), psR) { drawSamplePsx(discR, sampleA) }
                 if (waitingLabel != null) {
                     val layout = measurer.measure(waitingLabel, TextStyle(fontSize = (20f / density).sp, fontWeight = FontWeight.Medium, color = labelColor.copy(alpha = sampleA)))
                     drawText(layout, topLeft = Offset(cC.x - layout.size.width / 2f, floorY + rpx * 0.38f))

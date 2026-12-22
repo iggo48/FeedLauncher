@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.33.2
+- "Insert a disc" screen: only the sample audio CD is shown (the smaller PlayStation disc is gone); it sits where the inserted disc will appear.
+
 ## 1.33.1
 - Disc player, no disc in the drive: an "Insert a disc" screen in the style of the Wii Disc Channel - a sample audio CD and a PlayStation disc shown straight on, hovering above a glossy floor with soft shadows and reflections. A disc that goes in is shown straight on as well (spinning fast while it is read, with its reflection), then the camera tilts as the CD player / PlayStation appears under it and the disc is lowered in.
 
