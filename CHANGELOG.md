@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.32.1
+- Tab bar: the coloured highlight now glides to the active tab (with a soft spring) instead of jumping, and the icon colour fades with it.
+- Settings and power buttons: light outline like the tab bar, so they no longer melt into the wallpaper, and a hover / press highlight.
+- Chips (Settings choices such as tab bar position, filters, board and wallpaper chips) and the Settings tab pills are now drawn by hand: a full fill with a hover tint, no Material ripple that repainted only part of a pill on Windows.
+
 ## 1.32.0
 - Desktop: power options button in the top-left corner (sleep, lock, sign out, restart, shut down, quit FeedLauncher); sign out / restart / shut down ask for confirmation first. Windows and Linux.
 

@@ -223,22 +223,17 @@ fun FeedLauncherDesktopApp() {
                     if (!state.isMenuOpen) {
                         // Same size as a tab button of the tab bar (a 22 dp icon in a 58 x 40 dp capsule, scaled like the bar).
                         val barScale = if (com.feedlauncher.app.ui.theme.LocalWindowWidth.current.isWideWindow) 1.3f else 1f
-                        androidx.compose.material3.Surface(
+                        com.feedlauncher.app.ui.screens.FloatingPillButton(
                             onClick = { vm.openMenu() },
-                            shape = androidx.compose.foundation.shape.CircleShape,
-                            color = androidx.compose.material3.MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
-                            shadowElevation = 3.dp,
                             modifier = Modifier.align(Alignment.BottomStart).padding(start = 14.dp, bottom = 14.dp)
                                 .size(width = 58.dp * barScale, height = 40.dp * barScale)
                         ) {
-                            Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                                androidx.compose.material3.Icon(
-                                    androidx.compose.material.icons.Icons.Filled.Settings,
-                                    contentDescription = stringResource(R.string.settings_open_cd),
-                                    tint = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(22.dp * barScale)
-                                )
-                            }
+                            androidx.compose.material3.Icon(
+                                androidx.compose.material.icons.Icons.Filled.Settings,
+                                contentDescription = stringResource(R.string.settings_open_cd),
+                                tint = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(22.dp * barScale)
+                            )
                         }
                     }
 

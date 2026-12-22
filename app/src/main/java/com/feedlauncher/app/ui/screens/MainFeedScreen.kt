@@ -81,8 +81,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -110,6 +108,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.animation.core.VectorConverter
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -415,7 +419,7 @@ fun MainFeedScreen(
 
     // The five primary tabs, shared by the top / bottom bars and the side rails.
     @Composable
-    fun NavTabItems(itemModifier: Modifier) {
+    fun NavTabItems(itemModifier: Modifier, indicator: PillIndicatorState? = null) {
         tabs.forEach { tab ->
             val (selectedIcon, unselectedIcon, labelRes) = when (tab) {
                 MainTab.FEED -> Triple(Icons.Filled.RssFeed, Icons.Filled.RssFeed, R.string.tab_rss)
@@ -434,6 +438,7 @@ fun MainFeedScreen(
                 wallpaperBlend = barBlend,
                 pill = cleanTheme,
                 scale = barScale,
+                onHighlightBounds = indicator?.let { ind -> { r: Rect -> ind.bounds[tab] = r } },
                 onClick = {
                     if (!shouldShowTopBar) return@FbTabItem
                     if (activeTab == tab) {
@@ -455,6 +460,10 @@ fun MainFeedScreen(
     // Clean theme: a floating capsule that holds the tabs (horizontal for top / bottom, vertical for the side rails).
     @Composable
     fun PillBar(vertical: Boolean, modifier: Modifier = Modifier) {
+        val indicator = remember { PillIndicatorState() }
+        val target = indicator.bounds[activeTab]?.let { r -> indicator.container?.let { c -> r.translate(-c.left, -c.top) } }
+        val rect = rememberSlidingRect(target)
+        val density = androidx.compose.ui.platform.LocalDensity.current
         Surface(
             shape = CircleShape,
             color = MaterialTheme.colorScheme.surface,
@@ -462,21 +471,33 @@ fun MainFeedScreen(
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             modifier = modifier
         ) {
-            if (vertical) {
-                Column(
-                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    NavTabItems(Modifier.width(56.dp * barScale).height((if (state.showTabLabels) 58.dp else 46.dp) * barScale))
+            Box(modifier = Modifier.onGloballyPositioned { indicator.container = it.boundsInWindow() }) {
+                // the coloured highlight: one capsule that glides to the active tab
+                if (rect != null) {
+                    Box(
+                        modifier = Modifier
+                            .offset { IntOffset(rect.left.roundToInt(), rect.top.roundToInt()) }
+                            .size(with(density) { rect.width.toDp() }, with(density) { rect.height.toDp() })
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primary)
+                    )
                 }
-            } else {
-                Row(
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    NavTabItems(Modifier.weight(1f).height((if (state.showTabLabels) 58.dp else 46.dp) * barScale))
+                if (vertical) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        NavTabItems(Modifier.width(56.dp * barScale).height((if (state.showTabLabels) 58.dp else 46.dp) * barScale), indicator)
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        NavTabItems(Modifier.weight(1f).height((if (state.showTabLabels) 58.dp else 46.dp) * barScale), indicator)
+                    }
                 }
             }
         }
@@ -1134,6 +1155,28 @@ private fun UnifiedArticleFeedPage(
     }
 }
 
+/** Where the tabs of a pill bar are (window coordinates), so one highlight can glide between them. */
+private class PillIndicatorState {
+    val bounds = androidx.compose.runtime.mutableStateMapOf<MainTab, Rect>()
+    var container by mutableStateOf<Rect?>(null)
+}
+
+/** [target], animated: the first value appears in place, later ones are reached with a soft spring. */
+@Composable
+private fun rememberSlidingRect(target: Rect?): Rect? {
+    var anim by remember { mutableStateOf<androidx.compose.animation.core.Animatable<Rect, androidx.compose.animation.core.AnimationVector4D>?>(null) }
+    androidx.compose.runtime.LaunchedEffect(target) {
+        if (target == null) return@LaunchedEffect
+        val a = anim
+        if (a == null) {
+            anim = androidx.compose.animation.core.Animatable(target, Rect.VectorConverter)
+        } else {
+            a.animateTo(target, androidx.compose.animation.core.spring(dampingRatio = 0.78f, stiffness = 420f))
+        }
+    }
+    return anim?.value
+}
+
 @Composable
 private fun FbTabItem(
     selected: Boolean,
@@ -1145,7 +1188,8 @@ private fun FbTabItem(
     label: String? = null,
     wallpaperBlend: Float = 0f,
     pill: Boolean = false,
-    scale: Float = 1f
+    scale: Float = 1f,
+    onHighlightBounds: ((Rect) -> Unit)? = null
 ) {
     if (pill) {
         // Clean theme: the selected tab is a filled capsule, no underline.
@@ -1155,12 +1199,18 @@ private fun FbTabItem(
         ) {
             Box(
                 modifier = Modifier
+                    .then(if (onHighlightBounds != null) Modifier.onGloballyPositioned { onHighlightBounds(it.boundsInWindow()) } else Modifier)
                     .clip(CircleShape)
-                    .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent)
+                    // with a sliding highlight in the bar (onHighlightBounds) the item itself stays transparent
+                    .background(if (selected && onHighlightBounds == null) MaterialTheme.colorScheme.primary else Color.Transparent)
                     .padding(horizontal = (if (label != null) 10.dp else 18.dp) * scale, vertical = (if (label != null) 4.dp else 9.dp) * scale),
                 contentAlignment = Alignment.Center
             ) {
-                val tint = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                val tint by androidx.compose.animation.animateColorAsState(
+                    if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    animationSpec = tween(220),
+                    label = "tabTint"
+                )
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Icon(
                         imageVector = if (selected) selectedIcon else unselectedIcon,

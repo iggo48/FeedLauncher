@@ -33,6 +33,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.hoverable
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.foundation.horizontalScroll
 import com.feedlauncher.app.ui.theme.RoundedCornerShape
@@ -79,9 +82,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.HorizontalDivider
@@ -1810,28 +1811,29 @@ private fun SettingsTabBar(tabs: List<SettingsTab>, selected: SettingsTab, onSel
     ) {
         tabs.forEach { tab ->
             val isSelected = tab == selected
-            val container = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface
+            val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+            val container = interactiveFill(if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface, source)
             val content = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
-            Surface(
-                onClick = { onSelect(tab) },
-                shape = CircleShape,
-                color = container,
-                contentColor = content,
-                border = if (isSelected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            Row(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(container)
+                    .border(1.dp, if (isSelected) Color.Transparent else MaterialTheme.colorScheme.outlineVariant, CircleShape)
+                    .hoverable(source)
+                    .pointerHoverIcon(androidx.compose.ui.input.pointer.PointerIcon.Hand)
+                    .selectable(selected = isSelected, role = androidx.compose.ui.semantics.Role.Tab, interactionSource = source, indication = null, onClick = { onSelect(tab) })
+                    .padding(horizontal = 14.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(imageVector = tab.icon, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = stringResource(tab.labelRes),
-                        fontSize = 13.sp,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                        maxLines = 1
-                    )
-                }
+                Icon(imageVector = tab.icon, contentDescription = null, tint = content, modifier = Modifier.size(16.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = stringResource(tab.labelRes),
+                    color = content,
+                    fontSize = 13.sp,
+                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                    maxLines = 1
+                )
             }
         }
     }

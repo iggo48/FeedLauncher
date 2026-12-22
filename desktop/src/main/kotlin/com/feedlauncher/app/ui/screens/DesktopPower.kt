@@ -49,21 +49,16 @@ fun PowerMenuButton(modifier: Modifier = Modifier) {
     var confirm by remember { mutableStateOf<PowerAction?>(null) }
 
     Box(modifier = modifier) {
-        Surface(
+        FloatingPillButton(
             onClick = { open = true },
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
-            shadowElevation = 3.dp,
             modifier = Modifier.size(width = 58.dp * barScale, height = 40.dp * barScale)
         ) {
-            Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                Icon(
-                    Icons.Filled.PowerSettingsNew,
-                    contentDescription = stringResource(R.string.power_open_cd),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(22.dp * barScale)
-                )
-            }
+            Icon(
+                Icons.Filled.PowerSettingsNew,
+                contentDescription = stringResource(R.string.power_open_cd),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(22.dp * barScale)
+            )
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             PowerItem(Icons.Filled.Bedtime, R.string.power_sleep) { open = false; PowerActions.run(PowerAction.SLEEP) }
