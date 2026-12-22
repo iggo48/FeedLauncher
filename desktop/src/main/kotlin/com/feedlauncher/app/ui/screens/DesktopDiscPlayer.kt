@@ -414,71 +414,51 @@ internal fun DiscPlayerScene(
         // ---- the PlayStation 2 Slim: a flat black box. Its top is a left panel, a narrow stripe with the PS2 mark and the lid (the right
         // part), which opens at the back; the front carries the memory card flaps, controller ports, eject button, USB ports and vents ----
         fun drawPs2Body() {
-            // the right side, with the stepped lip of the lid
+            val ov = 14f                 // the top slab reaches this far past the front panel
+            val lipH = H * 0.30f         // and is this thick
+            // the right side: the body, and over it the thicker top slab that sticks out at the front
             plane(Vec(W, 0f, 0f), uy, uz) {
-                drawRect(Brush.verticalGradient(listOf(Color(0xFF28282C), Color(0xFF0B0B0D)), 0f, H), Offset.Zero, Size(D, H))
-                drawLine(Color.White.copy(alpha = 0.14f), Offset(0f, H * 0.34f), Offset(D, H * 0.34f), 1f)
-                drawLine(Color.White.copy(alpha = 0.09f), Offset(0f, H * 0.62f), Offset(D, H * 0.62f), 1f)
-                drawLine(Color.White.copy(alpha = 0.24f), Offset(0f, 0.8f), Offset(D, 0.8f), 1.4f)
+                drawRect(Brush.verticalGradient(listOf(Color(0xFF28282C), Color(0xFF0B0B0D)), 0f, H), Offset.Zero, Size(D - ov, H))
+                drawLine(Color.White.copy(alpha = 0.09f), Offset(0f, H * 0.62f), Offset(D - ov, H * 0.62f), 1f)
+                drawRect(Brush.verticalGradient(listOf(Color(0xFF303035), Color(0xFF131316)), 0f, lipH), Offset.Zero, Size(D, lipH))
+                drawLine(Color.White.copy(alpha = 0.26f), Offset(0f, 0.8f), Offset(D, 0.8f), 1.4f)
+                drawLine(Color.Black.copy(alpha = 0.5f), Offset(0f, lipH), Offset(D, lipH), 1.2f)
             }
-            // the front
-            plane(Vec(0f, D, 0f), ux, uz) {
-                drawRect(Brush.verticalGradient(listOf(Color(0xFF2D2D32), Color(0xFF101012)), 0f, H), Offset.Zero, Size(W, H))
-                drawLine(Color.White.copy(alpha = 0.22f), Offset(0f, 0.8f), Offset(W, 0.8f), 1.5f)
-                // the lid overhangs the front: a dark shadow line and the lip of the lid
-                drawRect(Color.Black.copy(alpha = 0.45f), Offset(lidX0, H * 0.30f), Size(W - lidX0, 1.6f))
-                drawLine(Color.White.copy(alpha = 0.16f), Offset(lidX0, H * 0.30f + 2.4f), Offset(W, H * 0.30f + 2.4f), 0.8f)
-                // the two memory card flaps
-                for (i in 0..1) {
-                    val fx = W * (0.035f + i * 0.172f)
-                    val fw = W * 0.155f
-                    drawRoundRect(Color(0xFF1F1F23), Offset(fx, H * 0.08f), Size(fw, H * 0.30f), CornerRadius(2f))
-                    drawRoundRect(Color.White.copy(alpha = 0.13f), Offset(fx, H * 0.08f), Size(fw, H * 0.30f), CornerRadius(2f), style = Stroke(0.8f))
-                    val t = measurer.measure("MEMORY CARD", TextStyle(fontSize = (3.7f / density).sp, color = Color(0xFF74747C)))
-                    drawText(t, topLeft = Offset(fx + (fw - t.size.width) / 2f, H * 0.23f - t.size.height / 2f))
-                }
-                // the controller ports: two groups of three sockets
-                for (g in 0..1) {
-                    val gx = W * (0.03f + g * 0.178f)
-                    val gw = W * 0.158f
-                    drawRoundRect(Color(0xFF060608), Offset(gx, H * 0.50f), Size(gw, H * 0.40f), CornerRadius(3.5f))
-                    drawRoundRect(Color.White.copy(alpha = 0.12f), Offset(gx, H * 0.50f), Size(gw, H * 0.40f), CornerRadius(3.5f), style = Stroke(0.8f))
-                    for (k in 0..2) {
-                        val cx = gx + gw * (0.17f + k * 0.33f)
-                        for (d in 0..3) drawCircle(Color(0xFF45454C), 0.95f, Offset(cx + (d - 1.5f) * 2.3f, H * 0.70f))
-                    }
-                }
+            // the front panel, set back under the top slab: only the eject button, the vents and the IR window
+            plane(Vec(0f, D - ov, 0f), ux, uz) {
+                drawRect(Brush.verticalGradient(listOf(Color(0xFF232327), Color(0xFF0F0F11)), 0f, H), Offset.Zero, Size(W, H))
+                // the shadow of the overhang
+                drawRect(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.55f), Color.Transparent), 0f, H * 0.35f), Offset(0f, lipH), Size(W, H * 0.35f))
                 // the eject button
                 val ex = W * 0.405f
-                drawRoundRect(Color(0xFF202024), Offset(ex, H * 0.08f), Size(W * 0.085f, H * 0.2f), CornerRadius(2f))
-                drawRoundRect(Color.White.copy(alpha = 0.14f), Offset(ex, H * 0.08f), Size(W * 0.085f, H * 0.2f), CornerRadius(2f), style = Stroke(0.7f))
+                drawRoundRect(Color(0xFF202024), Offset(ex, H * 0.42f), Size(W * 0.085f, H * 0.2f), CornerRadius(2f))
+                drawRoundRect(Color.White.copy(alpha = 0.14f), Offset(ex, H * 0.42f), Size(W * 0.085f, H * 0.2f), CornerRadius(2f), style = Stroke(0.7f))
                 val tri = Path().apply {
-                    val cx = ex + W * 0.0425f; val cy = H * 0.18f
+                    val cx = ex + W * 0.0425f; val cy = H * 0.51f
                     moveTo(cx, cy - 2.4f); lineTo(cx + 3f, cy + 1.2f); lineTo(cx - 3f, cy + 1.2f); close()
                     moveTo(cx - 3f, cy + 2.3f); lineTo(cx + 3f, cy + 2.3f); lineTo(cx + 3f, cy + 2.9f); lineTo(cx - 3f, cy + 2.9f); close()
                 }
                 drawPath(tri, Color(0xFF5FA2F2))
-                // the two USB ports
-                for (i in 0..1) {
-                    val ux0 = W * (0.47f + i * 0.092f)
-                    drawRoundRect(Color(0xFF3A3A40), Offset(ux0, H * 0.46f), Size(W * 0.075f, H * 0.42f), CornerRadius(1.5f))
-                    drawRoundRect(Color(0xFF050506), Offset(ux0 + 1.6f, H * 0.46f + 1.6f), Size(W * 0.075f - 3.2f, H * 0.42f - 3.2f), CornerRadius(1f))
-                    drawRect(Color(0xFF6A6A72), Offset(ux0 + 3f, H * 0.62f), Size(W * 0.075f - 6f, 1.4f))
-                }
                 // the vents
-                for (i in 0..3) drawRoundRect(Color.Black.copy(alpha = 0.85f), Offset(W * 0.70f, H * 0.44f + i * H * 0.115f), Size(W * 0.17f, 2.4f), CornerRadius(1f))
+                for (i in 0..3) drawRoundRect(Color.Black.copy(alpha = 0.85f), Offset(W * 0.70f, H * 0.46f + i * H * 0.11f), Size(W * 0.17f, 2.4f), CornerRadius(1f))
                 // the IR receiver
-                drawRoundRect(Color(0xFF0B0B0E), Offset(W * 0.925f, H * 0.42f), Size(W * 0.038f, H * 0.36f), CornerRadius(1.5f))
-                drawRoundRect(Color.White.copy(alpha = 0.12f), Offset(W * 0.925f, H * 0.42f), Size(W * 0.038f, H * 0.36f), CornerRadius(1.5f), style = Stroke(0.7f))
-                // the original colour logo on the lip under the lid, and the tiny RESET / power marks
+                drawRoundRect(Color(0xFF0B0B0E), Offset(W * 0.925f, H * 0.48f), Size(W * 0.038f, H * 0.34f), CornerRadius(1.5f))
+                drawRoundRect(Color.White.copy(alpha = 0.12f), Offset(W * 0.925f, H * 0.48f), Size(W * 0.038f, H * 0.34f), CornerRadius(1.5f), style = Stroke(0.7f))
+            }
+            // the front of the top slab, with the original colour logo and the tiny RESET / power marks on the lid's lip
+            plane(Vec(0f, D, 0f), ux, uz) {
+                drawRect(Brush.verticalGradient(listOf(Color(0xFF34343A), Color(0xFF151518)), 0f, lipH), Offset.Zero, Size(W, lipH))
+                drawLine(Color.White.copy(alpha = 0.26f), Offset(0f, 0.8f), Offset(W, 0.8f), 1.5f)
+                drawLine(Color.Black.copy(alpha = 0.5f), Offset(0f, lipH), Offset(W, lipH), 1.2f)
+                drawLine(Color.White.copy(alpha = 0.18f), Offset(lidX0, 0.8f), Offset(lidX0, lipH), 1f)
                 psLogo?.let { img ->
-                    val lw = W * 0.034f
-                    val lh = lw * img.height / img.width
-                    drawImage(img, dstOffset = androidx.compose.ui.unit.IntOffset((W * 0.60f).toInt(), (H * 0.085f).toInt()), dstSize = androidx.compose.ui.unit.IntSize(lw.toInt(), lh.toInt()), filterQuality = FilterQuality.High)
+                    val lh = lipH * 0.7f
+                    val lw = lh * img.width / img.height
+                    drawImage(img, dstOffset = androidx.compose.ui.unit.IntOffset((W * 0.60f).toInt(), (lipH * 0.15f).toInt()), dstSize = androidx.compose.ui.unit.IntSize(lw.toInt(), lh.toInt()), filterQuality = FilterQuality.High)
                 }
                 val reset = measurer.measure("RESET", TextStyle(fontSize = (3.6f / density).sp, color = Color(0xFF7A7A82)))
-                drawText(reset, topLeft = Offset(W * 0.855f, H * 0.12f))
-                drawCircle(Color(0xFF3BC4B4), 1.1f, Offset(W * 0.94f, H * 0.18f))
+                drawText(reset, topLeft = Offset(W * 0.855f, lipH * 0.28f))
+                drawCircle(Color(0xFF3BC4B4), 1.1f, Offset(W * 0.94f, lipH * 0.5f))
             }
             // the top: the left panel, the stripe with the PS2 mark and, on the right, the lid's recess with the platter
             plane(Vec(0f, 0f, 0f), ux, uy) {
