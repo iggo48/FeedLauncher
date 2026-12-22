@@ -7,7 +7,9 @@ import java.net.URL
 import java.net.URLEncoder
 
 /** A PlayStation 1 game disc: [serial] like "SCUS-94163", the region it was made for and (once looked up) its name and box art. */
-data class PsxGame(val serial: String, val region: String, val title: String? = null, val coverUrl: String? = null, val accent: Int? = null)
+data class PsxGame(val serial: String, val region: String, val title: String? = null, val coverUrl: String? = null, val accent: Int? = null,
+    /** A picture of the printed side of the disc (a file path or an address); null when none is known. */
+    val discUrl: String? = null)
 
 object PsxDetect {
     private val serialRe = Regex("([A-Z]{4})[_-](\\d{3})\\.?(\\d{2})")
@@ -122,8 +124,23 @@ object PsxDb {
         if (name == null) { DiscLog.log("psx: ${game.serial} is not in the game database"); return game }
         // the file name carries the region and disc number ("Final Fantasy VII (USA) (Disc 1)"): shown as it is, the box art uses it
         val url = coverFor(name)
-        val local = url?.let { cached(it, game.serial) }
-        return game.copy(title = name, coverUrl = local ?: url, accent = local?.let { accentOf(File(it)) })
+        val local = url?.let { cached(it, game.serial, "") }
+        val disc = discFor(name)?.let { cached(it, game.serial, "-disc") }
+        return game.copy(title = name, coverUrl = local ?: url, accent = local?.let { accentOf(File(it)) }, discUrl = disc)
+    }
+
+    /** The scan of the printed disc: the "PSX1G1B1C1D" collection has one for nearly every game, named like the Redump entry. */
+    fun discFor(name: String): String? {
+        val names = linkedSetOf(
+            name,
+            name.replace(Regex("\\s*\\((Rev \\w+|Greatest Hits|Platinum|Long Box|Demo)\\)"), "").trim()
+        )
+        for (n in names) {
+            val url = "https://raw.githubusercontent.com/UnluckyForSome/PSX1G1B1C1D/main/library/disc/" + enc(n) + ".png"
+            if (exists(url)) return url
+        }
+        DiscLog.log("psx: no disc print for \"$name\"")
+        return null
     }
 
     /** The most colourful tone of the picture (ARGB), for the accent on the printed disc; null when the picture cannot be read. */
@@ -150,8 +167,8 @@ object PsxDb {
     } catch (_: Exception) { null }
 
     /** The picture is kept on disk (one file per game), so the next time the disc is put in it shows up at once, offline too. */
-    private fun cached(url: String, serial: String): String? {
-        val file = File(File(AppDirs.cacheDir, "psx-covers").also { it.mkdirs() }, "$serial.png")
+    private fun cached(url: String, serial: String, suffix: String): String? {
+        val file = File(File(AppDirs.cacheDir, "psx-covers").also { it.mkdirs() }, "$serial$suffix.png")
         if (file.isFile && file.length() > 0) return file.absolutePath
         return try {
             val c = URL(url).openConnection() as HttpURLConnection

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.25.1
+- Discs (desktop): the PlayStation model was redrawn after the original SCPH-1001 (one flat grey top with the round SONY lid, POWER and RESET on the left, OPEN on the right, the lower field with the two memory card slots, controller ports under it, vents on the right side). The game case beside the console is gone.
+- Discs: the disc that turns in the PlayStation is now the real printed disc (scan from the PSX1G1B1C1D collection, found by the Redump name and cached); a generated print is used only when no scan exists.
+
 ## 1.25.0
 - Discs (desktop): PlayStation 1 game discs are recognised (SYSTEM.CNF; data discs and mixed-mode discs with music tracks, read through the mounted disc or straight from the drive). The player turns into a PlayStation model (grey body, POWER / RESET / OPEN, memory card slots and controller ports, round lid with SONY and the PlayStation logo; click it to shut or open the lid), the game name comes from the Redump / libretro database (cached), the box art stands beside the console and a printed disc (name, serial, region, an accent colour from the box art) turns inside. "Play in DuckStation" starts the game from the drive (`-batch -- <drive>`).
 - Discs: the next track of an audio CD starts when the previous one ends also when the drive does not report the end of the track: the position reaching the end, or the drive stopping within the last seconds, counts too. The log says `track N is over (...)`.

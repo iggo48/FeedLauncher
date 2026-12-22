@@ -112,8 +112,8 @@ internal fun DiscTabScreen(containerColor: Color) {
         else -> 0f
     }
     val isPsx = phase == DiscPhase.PSX_GAME
-    val face = if (isPsx) null else meta?.printUrl ?: meta?.coverUrl
     val psxGame = DiscController.psx
+    val face = if (isPsx) psxGame?.discUrl else meta?.printUrl ?: meta?.coverUrl
     val psxPrint = if (isPsx && psxGame != null) DiscPrint(
         title = psxGame.title?.let { shortGameTitle(it) } ?: psxGame.serial,
         serial = psxGame.serial, region = psxGame.region,
@@ -134,7 +134,6 @@ internal fun DiscTabScreen(containerColor: Color) {
                     discInside = phase == DiscPhase.LOADING || phase == DiscPhase.READY || phase == DiscPhase.DATA_DISC || isPsx,
                     console = isPsx,
                     print = psxPrint,
-                    caseArt = if (isPsx) psxGame?.coverUrl else null,
                     // the PlayStation's lid stays open, so the printed disc can be seen turning
                     trayOpen = phase == DiscPhase.TRAY_OPEN || (isPsx && !DiscController.psxLidShut),
                     ghost = phase == DiscPhase.NO_DRIVE || phase == DiscPhase.ERROR,
