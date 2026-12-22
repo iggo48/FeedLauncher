@@ -667,4 +667,7 @@
     <string name="settings_update_token_remove">Wyloguj</string>
     <string name="settings_update_token_hint">Utworzysz go na github.com/settings/personal-access-tokens: token szczegółowy dla repozytorium FeedLauncher z dostępem tylko do odczytu do Actions i Contents. Jeśli na tym komputerze jest zalogowane narzędzie gh, jego logowanie jest używane, gdy tu nie zapisano tokena.</string>
     <string name="settings_open_cd">Ustawienia</string>
+    <string name="settings_autostart_title">Uruchamiaj z systemem</string>
+    <string name="settings_autostart_subtitle">Włącza FeedLauncher po zalogowaniu do komputera</string>
+    <string name="settings_autostart_unsupported">Dostępne w zainstalowanej aplikacji (nie w uruchomieniu deweloperskim)</string>
 </resources>

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.ui.Alignment
+import com.feedlauncher.app.ui.theme.isWideWindow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.fillMaxSize
@@ -220,19 +221,22 @@ fun FeedLauncherDesktopApp() {
 
                     // Settings: a small button in the bottom-left corner of the window, on every tab (the full-screen pages below cover it)
                     if (!state.isMenuOpen) {
+                        // Same size as a tab button of the tab bar (a 22 dp icon in a 58 x 40 dp capsule, scaled like the bar).
+                        val barScale = if (com.feedlauncher.app.ui.theme.LocalWindowWidth.current.isWideWindow) 1.3f else 1f
                         androidx.compose.material3.Surface(
                             onClick = { vm.openMenu() },
                             shape = androidx.compose.foundation.shape.CircleShape,
-                            color = androidx.compose.material3.MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
+                            color = androidx.compose.material3.MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
                             shadowElevation = 3.dp,
-                            modifier = Modifier.align(Alignment.BottomStart).padding(start = 14.dp, bottom = 14.dp).size(42.dp)
+                            modifier = Modifier.align(Alignment.BottomStart).padding(start = 14.dp, bottom = 14.dp)
+                                .size(width = 58.dp * barScale, height = 40.dp * barScale)
                         ) {
                             Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
                                 androidx.compose.material3.Icon(
                                     androidx.compose.material.icons.Icons.Filled.Settings,
                                     contentDescription = stringResource(R.string.settings_open_cd),
-                                    tint = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.size(22.dp)
+                                    tint = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(22.dp * barScale)
                                 )
                             }
                         }

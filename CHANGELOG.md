@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.27.0
+- Desktop: the Settings button (bottom-left) now has the size of a tab button.
+- Desktop: new option "Start with the system" (Windows: current user's Run key; Linux: an autostart entry), available in the installed app.
+- Desktop: the picture chooser for the wallpaper opens in front of the app window, shows pictures only on Windows, and failures are written to disc.log.
+- Games: the Recomps tab is the same size as the console tabs.
+- Games: in a dark theme the black logos (Steam, 3DS, DS, GameCube, PSP, PS1, PS2, Dreamcast, Game Gear) are shown with white lettering.
+- Clock: the text colour follows the real background; the Material You wallpaper no longer has white text on a light theme.
+
 ## 1.26.1
 - Desktop: a Settings button (gear) in the bottom-left corner of the window, on every tab.
 

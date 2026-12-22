@@ -264,7 +264,7 @@ fun GamesScreen(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 item {
-                    val steamLogo = if (GamesAreSteam) rememberBundledLogo("steam.png") else null
+                    val steamLogo = if (GamesAreSteam) rememberThemedLogo("steam.png") else null
                     PlatformChip(
                         selected = filter.isEmpty(),
                         onClick = { chosen = "" },
@@ -286,7 +286,7 @@ fun GamesScreen(
                 }
                 items(consoles.size, key = { consoles[it].id }) { i ->
                     val c = consoles[i]
-                    val logo = rememberBundledLogo(c.id + ".png")
+                    val logo = rememberThemedLogo(c.id + ".png")
                     PlatformChip(
                         selected = filter == c.id,
                         onClick = { chosen = c.id },

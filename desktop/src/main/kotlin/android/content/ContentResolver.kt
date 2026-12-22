@@ -16,5 +16,10 @@ class ContentResolver {
     fun query(uri: Uri, projection: Array<String>?, selection: String?, args: Array<String>?, sort: String?): StubCursor? = null
     fun insert(uri: Uri, values: ContentValues): Uri? = null
     fun openOutputStream(uri: Uri, mode: String): OutputStream? = null
-    fun openInputStream(uri: Uri): InputStream? = uri.path?.let { java.io.File(it).inputStream() }
+    fun openInputStream(uri: Uri): InputStream? = try {
+        uri.toFile()?.inputStream()
+    } catch (e: Exception) {
+        com.feedlauncher.desktop.disc.DiscLog.log("openInputStream failed for $uri: $e")
+        null
+    }
 }

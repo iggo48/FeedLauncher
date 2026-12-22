@@ -619,6 +619,9 @@ fun ChannelsScreen(
                 }
             }
         }
+        if (AutostartSupported) {
+            item { AutostartSettingsCard(cardBorder) }
+        }
         if (UpdatesSupported) {
             item { UpdateSettingsCard(cardBorder) }
         }

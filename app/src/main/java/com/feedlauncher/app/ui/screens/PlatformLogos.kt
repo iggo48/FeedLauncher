@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
@@ -91,7 +92,8 @@ internal fun PlatformChip(
     val bg = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface
     Row(
         modifier = pad
-            .height(if (logo != null) 56.dp else 48.dp)
+            .height(56.dp)
+            .widthIn(min = if (logo != null) 0.dp else 140.dp)
             .clip(shape)
             .background(bg)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
@@ -103,7 +105,7 @@ internal fun PlatformChip(
             )
             .padding(horizontal = if (logo != null) 14.dp else 12.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
     ) {
         if (logo != null) {
             AsyncImage(
@@ -122,4 +124,16 @@ internal fun PlatformChip(
             )
         }
     }
+}
+
+/**
+ * A bundled logo that suits the current theme: logos drawn in black have a `<name>_dark.png` twin with white lettering,
+ * used when the theme is dark. Falls back to the normal file.
+ */
+@Composable
+internal fun rememberThemedLogo(name: String): Any? {
+    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val darkLogo = rememberBundledLogo(name.removeSuffix(".png") + "_dark.png")
+    val normal = rememberBundledLogo(name)
+    return if (dark && darkLogo != null) darkLogo else normal
 }

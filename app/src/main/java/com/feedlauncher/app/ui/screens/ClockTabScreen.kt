@@ -111,6 +111,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
@@ -666,8 +667,16 @@ fun ClockTabScreen(
         }
     }
 
-    val isLightClockText = remember(usingCustomWallpaper, activeBuiltIn) {
-        usingCustomWallpaper || !activeBuiltIn.isLightPalette
+    // Light text on a dark background and the other way round. The "Material You" wallpaper takes its colours from the
+    // current theme, so its brightness follows the light / dark theme; a custom photo is dimmed by the scrim, so it keeps light text.
+    val isLightClockText = remember(usingCustomWallpaper, activeBuiltIn, colorScheme) {
+        when {
+            usingCustomWallpaper -> true
+            activeBuiltIn.isDynamicTheme -> listOf(
+                colorScheme.background, colorScheme.primaryContainer, colorScheme.secondaryContainer, colorScheme.surface
+            ).map { it.luminance() }.average() < 0.45
+            else -> !activeBuiltIn.isLightPalette
+        }
     }
     val primaryClockColor = if (isLightClockText) Color.White else Color(0xFF2B1810)
     val secondaryClockColor = if (isLightClockText) Color.White.copy(alpha = 0.80f) else Color(0xFF5A3725)
