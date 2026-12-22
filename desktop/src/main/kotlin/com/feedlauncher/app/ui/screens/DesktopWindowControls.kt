@@ -5,9 +5,22 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
+/** Window options kept between runs: whether the launcher opens in fullscreen. */
+object WindowPrefs {
+    private val file get() = java.io.File(com.feedlauncher.desktop.platform.AppDirs.dataDir, "window.properties")
+    private val props = java.util.Properties().also { p -> try { if (file.isFile) file.inputStream().use { p.load(it) } } catch (_: Exception) {} }
+
+    var startFullscreen: Boolean
+        get() = props.getProperty("start_fullscreen") == "true"
+        set(value) {
+            props.setProperty("start_fullscreen", value.toString())
+            try { file.outputStream().use { props.store(it, "window options") } } catch (_: Exception) {}
+        }
+}
+
 /** Fullscreen state of the desktop window (bound to the real window in Main.kt; toggled by F11, Settings or the pad). */
 object DesktopWindowState {
-    var fullscreen by mutableStateOf(false)
+    var fullscreen by mutableStateOf(WindowPrefs.startFullscreen)
 
     fun toggleFullscreen() {
         fullscreen = !fullscreen
@@ -65,4 +78,11 @@ internal fun isFullscreenWindow(): Boolean = DesktopWindowState.fullscreen
 
 internal fun setFullscreenWindow(fullscreen: Boolean) {
     DesktopWindowState.fullscreen = fullscreen
+}
+
+/** Whether the launcher opens in fullscreen (a saved option). */
+internal fun startInFullscreen(): Boolean = WindowPrefs.startFullscreen
+
+internal fun setStartInFullscreen(on: Boolean) {
+    WindowPrefs.startFullscreen = on
 }

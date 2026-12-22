@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.35.1
+- Desktop: new option "Start in fullscreen" (Settings > App, under Fullscreen). It is remembered, and the launcher then opens straight in fullscreen.
+
 ## 1.35.0
 - Desktop: you can point the launcher at an emulator program (Settings > Games > the emulator row of a console: "Choose program…", with a "Reset"). The chosen program is tried before the automatic search by name. When the disc player cannot find PCSX2 / DuckStation, the disc panel has a "Choose the emulator program…" button that starts the game right after.
 - PlayStation 2 discs: the box art is also taken by serial from a community collection (it knows games missing from the name database); the colour of the ring on the printed disc comes from it. There is no collection of real PS2 disc scans, so the print is still drawn.

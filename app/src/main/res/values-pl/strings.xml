@@ -721,4 +721,6 @@
     <string name="roms_path_choose">Wskaż program…</string>
     <string name="roms_path_clear">Resetuj</string>
     <string name="disc_choose_emulator">Wskaż program emulatora…</string>
+    <string name="settings_start_fullscreen_title">Uruchamiaj w pełnym ekranie</string>
+    <string name="settings_start_fullscreen_subtitle">Otwieraj launcher zawsze w pełnym ekranie</string>
 </resources>

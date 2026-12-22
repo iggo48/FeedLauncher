@@ -721,4 +721,6 @@
     <string name="roms_path_choose">Choose program…</string>
     <string name="roms_path_clear">Reset</string>
     <string name="disc_choose_emulator">Choose the emulator program…</string>
+    <string name="settings_start_fullscreen_title">Start in fullscreen</string>
+    <string name="settings_start_fullscreen_subtitle">Open the launcher in fullscreen every time</string>
 </resources>

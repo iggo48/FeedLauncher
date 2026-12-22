@@ -715,6 +715,38 @@ fun ChannelsScreen(
                                 onCheckedChange = { setFullscreenWindow(it) }
                             )
                         }
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                        var startFullscreen by remember { mutableStateOf(startInFullscreen()) }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { startFullscreen = !startFullscreen; setStartInFullscreen(startFullscreen) }
+                                .padding(horizontal = 14.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Fullscreen,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(R.string.settings_start_fullscreen_title),
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                                Text(
+                                    text = stringResource(R.string.settings_start_fullscreen_subtitle),
+                                    fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Switch(
+                                checked = startFullscreen,
+                                onCheckedChange = { startFullscreen = it; setStartInFullscreen(it) }
+                            )
+                        }
                     }
                 }
             }

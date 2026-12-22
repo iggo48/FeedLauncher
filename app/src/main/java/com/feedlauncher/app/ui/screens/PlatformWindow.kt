@@ -10,3 +10,7 @@ internal const val FullscreenSupported = false
 internal fun isFullscreenWindow(): Boolean = false
 
 internal fun setFullscreenWindow(fullscreen: Boolean) {}
+
+internal fun startInFullscreen(): Boolean = false
+
+internal fun setStartInFullscreen(on: Boolean) {}

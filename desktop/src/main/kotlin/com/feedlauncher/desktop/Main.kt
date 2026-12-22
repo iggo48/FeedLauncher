@@ -42,7 +42,10 @@ fun main() {
     GamepadInput.start()
     com.feedlauncher.desktop.platform.Updater.start()
     application {
-        val windowState = rememberWindowState(size = DpSize(1280.dp, 720.dp)) // opens in 16:9
+        val windowState = rememberWindowState(
+            placement = if (DesktopWindowState.fullscreen) WindowPlacement.Fullscreen else WindowPlacement.Floating, // the saved "start in fullscreen" option
+            size = DpSize(1280.dp, 720.dp) // opens in 16:9
+        )
         // Keep the fullscreen switch (Settings, F11, gamepad) and the real window in sync
         LaunchedEffect(DesktopWindowState.fullscreen) {
             windowState.placement = if (DesktopWindowState.fullscreen) WindowPlacement.Fullscreen else WindowPlacement.Floating
