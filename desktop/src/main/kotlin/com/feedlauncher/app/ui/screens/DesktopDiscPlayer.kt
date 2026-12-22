@@ -415,8 +415,8 @@ internal fun DiscPlayerScene(
         // ---- the PlayStation 2 Slim: a flat black box. Its top is a left panel, a narrow stripe with the PS2 mark and the lid (the right
         // part), which opens at the back; the front carries the memory card flaps, controller ports, eject button, USB ports and vents ----
         fun drawPs2Body() {
-            val ov = 7f                  // the top slab reaches this far past the front panel
-            val lipH = H * 0.14f         // and is this thick
+            val ov = 14f                 // the top slab reaches this far past the front panel
+            val lipH = H * 0.30f         // and is this thick
             // the right side: the body, and over it the thicker top slab that sticks out at the front
             plane(Vec(W, 0f, 0f), uy, uz) {
                 drawRect(Brush.verticalGradient(listOf(Color(0xFF28282C), Color(0xFF0B0B0D)), 0f, H), Offset.Zero, Size(D - ov, H))
@@ -429,48 +429,43 @@ internal fun DiscPlayerScene(
             // the front panel, set back under the top slab: only the eject button, the vents and the IR window
             plane(Vec(0f, D - ov, 0f), ux, uz) {
                 drawRect(Brush.verticalGradient(listOf(Color(0xFF232327), Color(0xFF0F0F11)), 0f, H), Offset.Zero, Size(W, H))
-                // the shadow of the overhang (a light one, so the front stays readable)
-                drawRect(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.3f), Color.Transparent), 0f, H * 0.22f), Offset(0f, lipH), Size(W, H * 0.22f))
-                val by = H * 0.38f
-                val bh = H * 0.26f
-                // the eject button at the left end of the lid: a raised key with the blue triangle
-                val ex = lidX0 + 6f
-                val ew = W * 0.125f
-                drawRoundRect(Color.Black.copy(alpha = 0.5f), Offset(ex + 0.8f, by + 0.9f), Size(ew, bh), CornerRadius(2f))
-                drawRoundRect(Brush.verticalGradient(listOf(Color(0xFF3A3A40), Color(0xFF25252A)), by, by + bh), Offset(ex, by), Size(ew, bh), CornerRadius(2f))
-                drawRoundRect(Color.White.copy(alpha = 0.25f), Offset(ex, by), Size(ew, bh), CornerRadius(2f), style = Stroke(0.8f))
+                // the shadow of the overhang
+                drawRect(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.55f), Color.Transparent), 0f, H * 0.35f), Offset(0f, lipH), Size(W, H * 0.35f))
+                // the vents
+                for (i in 0..3) drawRoundRect(Color.Black.copy(alpha = 0.85f), Offset(W * 0.70f, H * 0.46f + i * H * 0.11f), Size(W * 0.17f, 2.4f), CornerRadius(1f))
+                // the IR receiver
+                drawRoundRect(Color(0xFF0B0B0E), Offset(W * 0.925f, H * 0.48f), Size(W * 0.038f, H * 0.34f), CornerRadius(1.5f))
+                drawRoundRect(Color.White.copy(alpha = 0.12f), Offset(W * 0.925f, H * 0.48f), Size(W * 0.038f, H * 0.34f), CornerRadius(1.5f), style = Stroke(0.7f))
+            }
+            // the front of the top slab: the lip under the lid, with the eject key at its left end, the colour logo in the middle
+            // and RESET / the power mark at the right end
+            plane(Vec(0f, D, 0f), ux, uz) {
+                drawRect(Brush.verticalGradient(listOf(Color(0xFF34343A), Color(0xFF151518)), 0f, lipH), Offset.Zero, Size(W + ovR, lipH))
+                drawLine(Color.White.copy(alpha = 0.26f), Offset(0f, 0.8f), Offset(W + ovR, 0.8f), 1.5f)
+                drawLine(Color.Black.copy(alpha = 0.5f), Offset(0f, lipH), Offset(W + ovR, lipH), 1.2f)
+                // eject key
+                val ex = lidX0 + 7f
+                val ew = W * 0.10f
+                drawRoundRect(Color(0xFF26262B), Offset(ex, lipH * 0.18f), Size(ew, lipH * 0.64f), CornerRadius(1.6f))
+                drawRoundRect(Color.White.copy(alpha = 0.22f), Offset(ex, lipH * 0.18f), Size(ew, lipH * 0.64f), CornerRadius(1.6f), style = Stroke(0.7f))
                 val tri = Path().apply {
-                    val cx = ex + ew / 2f; val cy = by + bh * 0.40f
-                    moveTo(cx, cy - 2.6f); lineTo(cx + 3.6f, cy + 1.6f); lineTo(cx - 3.6f, cy + 1.6f); close()
-                    moveTo(cx - 3.6f, cy + 2.8f); lineTo(cx + 3.6f, cy + 2.8f); lineTo(cx + 3.6f, cy + 3.8f); lineTo(cx - 3.6f, cy + 3.8f); close()
+                    val cx = ex + ew / 2f; val cy = lipH * 0.44f
+                    moveTo(cx, cy - 2.2f); lineTo(cx + 3f, cy + 1.2f); lineTo(cx - 3f, cy + 1.2f); close()
+                    moveTo(cx - 3f, cy + 2.1f); lineTo(cx + 3f, cy + 2.1f); lineTo(cx + 3f, cy + 2.9f); lineTo(cx - 3f, cy + 2.9f); close()
                 }
                 drawPath(tri, Color(0xFF58A6FF))
-                // the original colour logo in the middle of the lid
                 psLogo?.let { img ->
-                    val lh = H * 0.40f
+                    val lh = lipH * 0.75f
                     val lw = lh * img.width / img.height
-                    drawImage(img, dstOffset = androidx.compose.ui.unit.IntOffset((pcx - lw / 2f).toInt(), (H * 0.33f).toInt()), dstSize = androidx.compose.ui.unit.IntSize(lw.toInt(), lh.toInt()), filterQuality = FilterQuality.High)
+                    drawImage(img, dstOffset = androidx.compose.ui.unit.IntOffset((pcx - lw / 2f).toInt(), (lipH * 0.12f).toInt()), dstSize = androidx.compose.ui.unit.IntSize(lw.toInt(), lh.toInt()), filterQuality = FilterQuality.High)
                 }
-                // RESET and power at the right end
-                val rw = W * 0.15f
-                val rx = W + ovR - 6f - rw
-                drawRoundRect(Color.Black.copy(alpha = 0.5f), Offset(rx + 0.8f, by + 0.9f), Size(rw, bh), CornerRadius(2f))
-                drawRoundRect(Brush.verticalGradient(listOf(Color(0xFF3A3A40), Color(0xFF25252A)), by, by + bh), Offset(rx, by), Size(rw, bh), CornerRadius(2f))
-                drawRoundRect(Color.White.copy(alpha = 0.25f), Offset(rx, by), Size(rw, bh), CornerRadius(2f), style = Stroke(0.8f))
-                val reset = measurer.measure("RESET", TextStyle(fontSize = (4.2f / density).sp, color = Color(0xFF9A9AA2)))
-                drawText(reset, topLeft = Offset(rx + 3f, by + bh / 2f - reset.size.height / 2f))
-                val pw = measurer.measure("I/\u23FB", TextStyle(fontSize = (4.6f / density).sp, color = Color(0xFF3BC4B4)))
-                drawText(pw, topLeft = Offset(rx + rw - pw.size.width - 3f, by + bh / 2f - pw.size.height / 2f))
-                // the vents
-                for (i in 0..3) drawRoundRect(Color.Black.copy(alpha = 0.85f), Offset(W * 0.70f, H * 0.50f + i * H * 0.11f), Size(W * 0.17f, 2.4f), CornerRadius(1f))
-                // the IR receiver
-                drawRoundRect(Color(0xFF0B0B0E), Offset(W * 0.925f, H * 0.5f), Size(W * 0.038f, H * 0.34f), CornerRadius(1.5f))
-                drawRoundRect(Color.White.copy(alpha = 0.12f), Offset(W * 0.925f, H * 0.5f), Size(W * 0.038f, H * 0.34f), CornerRadius(1.5f), style = Stroke(0.7f))
-            }
-            // the front edge of the top slab: a thin plain edge, no separate strip
-            plane(Vec(0f, D, 0f), ux, uz) {
-                drawRect(Brush.horizontalGradient(listOf(Color(0xFF2A2A2F), Color(0xFF1C1C20)), 0f, W + ovR), Offset.Zero, Size(W + ovR, lipH))
-                drawLine(Color.White.copy(alpha = 0.22f), Offset(0f, 0.8f), Offset(W + ovR, 0.8f), 1.4f)
+                val rw = W * 0.14f
+                val rx = W + ovR - 7f - rw
+                drawRoundRect(Color(0xFF26262B), Offset(rx, lipH * 0.18f), Size(rw, lipH * 0.64f), CornerRadius(1.6f))
+                drawRoundRect(Color.White.copy(alpha = 0.22f), Offset(rx, lipH * 0.18f), Size(rw, lipH * 0.64f), CornerRadius(1.6f), style = Stroke(0.7f))
+                val reset = measurer.measure("RESET", TextStyle(fontSize = (3.8f / density).sp, color = Color(0xFF9A9AA2)))
+                drawText(reset, topLeft = Offset(rx + 3f, lipH * 0.5f - reset.size.height / 2f))
+                drawCircle(Color(0xFF3BC4B4), 1.2f, Offset(rx + rw - 5f, lipH * 0.5f))
             }
             // the top: the left panel, the stripe with the PS2 mark and, on the right, the lid's recess with the platter
             plane(Vec(0f, 0f, 0f), ux, uy) {

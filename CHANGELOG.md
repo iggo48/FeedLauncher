@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.34.5
+- PS2 Slim model: the front is back to the version with the thick lip under the lid (eject key at the left, colour PlayStation logo in the middle, RESET and power mark at the right, vents and the IR window below); the lid is the right part of the top over the whole depth, separated from the left panel by the stripe; no PS2 text.
+
 ## 1.34.4
 - PS2 Slim model: the colour PlayStation logo, the eject key (blue triangle) and RESET / power are on the front under the lid again, no longer hidden by the overhang; the PS2 text on the stripe is gone.
 
