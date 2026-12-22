@@ -67,7 +67,28 @@ private fun nat(names: List<String>, dirs: List<String>, vararg args: String): L
 private fun flat(app: String, vararg args: String): List<Launch> =
     if (Os.isWindows) emptyList() else listOf(Launch(listOf("flatpak", "run", app) + args, app))
 
-private fun commandsFor(emulatorId: String, rom: String, core: String?): List<Launch> = when (emulatorId) {
+/** Programs the user pointed at (the emulator's executable), one per emulator id; they are tried before anything found by name. */
+object EmulatorPaths {
+    private val file get() = File(com.feedlauncher.desktop.platform.AppDirs.dataDir, "emulator-paths.properties")
+    private val props = java.util.Properties().also { p -> try { if (file.isFile) file.inputStream().use { p.load(it) } } catch (_: Exception) {} }
+
+    @Synchronized fun get(emulatorId: String): String = props.getProperty(emulatorId).orEmpty()
+
+    @Synchronized fun set(emulatorId: String, path: String?) {
+        if (path.isNullOrBlank()) props.remove(emulatorId) else props.setProperty(emulatorId, path.trim())
+        try { file.outputStream().use { props.store(it, "emulator programs chosen by the user") } } catch (_: Exception) {}
+    }
+}
+
+private fun commandsFor(emulatorId: String, rom: String, core: String?): List<Launch> {
+    val found = commandsForAuto(emulatorId, rom, core)
+    val own = EmulatorPaths.get(emulatorId).takeIf { it.isNotBlank() && File(it).isFile } ?: return found
+    // the chosen program replaces the executable of the first native way of starting the emulator
+    val template = found.firstOrNull { it.flatpakApp == null } ?: return found
+    return listOf(Launch(listOf(own) + template.args.drop(1))) + found
+}
+
+private fun commandsForAuto(emulatorId: String, rom: String, core: String?): List<Launch> = when (emulatorId) {
     "retroarch" -> {
         val so = core?.let { libretroCoreFile(it) }?.path ?: "${core}_libretro"
         nat(listOf("retroarch"), listOf("RetroArch-Win64", "RetroArch", "RetroArch-Win32"), "-L", so, rom) +

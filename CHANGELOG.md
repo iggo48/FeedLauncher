@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.35.0
+- Desktop: you can point the launcher at an emulator program (Settings > Games > the emulator row of a console: "Choose program…", with a "Reset"). The chosen program is tried before the automatic search by name. When the disc player cannot find PCSX2 / DuckStation, the disc panel has a "Choose the emulator program…" button that starts the game right after.
+- PlayStation 2 discs: the box art is also taken by serial from a community collection (it knows games missing from the name database); the colour of the ring on the printed disc comes from it. There is no collection of real PS2 disc scans, so the print is still drawn.
+
 ## 1.34.5
 - PS2 Slim model: the front is back to the version with the thick lip under the lid (eject key at the left, colour PlayStation logo in the middle, RESET and power mark at the right, vents and the IR window below); the lid is the right part of the top over the whole depth, separated from the left panel by the stripe; no PS2 text.
 

@@ -716,4 +716,9 @@
     <string name="disc_ps2_running">PCSX2 is running</string>
     <string name="disc_ps2_unknown">Unknown PlayStation 2 game</string>
     <string name="disc_ps2_no_emu">PCSX2 was not found. Install it (or put it on the PATH) and try again.</string>
+    <string name="roms_path_auto">Found automatically</string>
+    <string name="roms_path_missing">Not found – choose the program</string>
+    <string name="roms_path_choose">Choose program…</string>
+    <string name="roms_path_clear">Reset</string>
+    <string name="disc_choose_emulator">Choose the emulator program…</string>
 </resources>

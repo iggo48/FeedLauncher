@@ -716,4 +716,9 @@
     <string name="disc_ps2_running">PCSX2 jest uruchomiony</string>
     <string name="disc_ps2_unknown">Nieznana gra PlayStation 2</string>
     <string name="disc_ps2_no_emu">Nie znaleziono PCSX2. Zainstaluj go (albo dodaj do PATH) i spróbuj ponownie.</string>
+    <string name="roms_path_auto">Znaleziony automatycznie</string>
+    <string name="roms_path_missing">Nie znaleziono – wskaż program</string>
+    <string name="roms_path_choose">Wskaż program…</string>
+    <string name="roms_path_clear">Resetuj</string>
+    <string name="disc_choose_emulator">Wskaż program emulatora…</string>
 </resources>

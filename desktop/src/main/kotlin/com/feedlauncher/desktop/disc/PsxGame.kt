@@ -129,6 +129,14 @@ object PsxDb {
         return null
     }
 
+    /** Box art of a PlayStation 2 game by serial (xlenore/ps2-covers): the flat cover, else the 3D one; null when it has neither. */
+    private fun ps2CoverBySerial(serial: String): String? {
+        val base = "https://raw.githubusercontent.com/xlenore/ps2-covers/main/covers"
+        for (u in listOf("$base/default/$serial.jpg", "$base/3d/$serial.png")) if (exists(u)) return u
+        DiscLog.log("ps2: no picture for $serial")
+        return null
+    }
+
     private fun exists(url: String): Boolean = try {
         val c = URL(url).openConnection() as HttpURLConnection
         c.requestMethod = "HEAD"; c.connectTimeout = 8000; c.readTimeout = 8000
@@ -139,12 +147,15 @@ object PsxDb {
     /** Name and picture of the game, as far as they can be found. */
     fun resolve(game: PsxGame): PsxGame {
         val name = nameFor(game.serial, game.ps2)
-        if (name == null) { DiscLog.log("psx: ${game.serial} is not in the game database"); return game }
+        if (name == null && !game.ps2) { DiscLog.log("psx: ${game.serial} is not in the game database"); return game }
+        if (name == null) DiscLog.log("ps2: ${game.serial} is not in the game database")
         // the file name carries the region and disc number ("Final Fantasy VII (USA) (Disc 1)"): shown as it is, the box art uses it
-        val url = coverFor(name, game.ps2)
+        var url = name?.let { coverFor(it, game.ps2) }
+        // PlayStation 2 box art is also kept by serial in a community collection (it also knows games the name database does not)
+        if (url == null && game.ps2) url = ps2CoverBySerial(game.serial)
         val local = url?.let { cached(it, game.serial, "") }
         // the collection of printed discs covers PlayStation 1 only: a PlayStation 2 disc is drawn instead
-        val disc = if (game.ps2) null else discFor(name)?.let { cached(it, game.serial, "-disc") }
+        val disc = if (game.ps2 || name == null) null else discFor(name)?.let { cached(it, game.serial, "-disc") }
         return game.copy(title = name, coverUrl = local ?: url, accent = local?.let { accentOf(File(it)) }, discUrl = disc)
     }
 

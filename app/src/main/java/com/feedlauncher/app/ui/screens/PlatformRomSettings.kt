@@ -63,6 +63,10 @@ internal fun rememberImagePicker(onPicked: (String) -> Unit): () -> Unit {
 @Composable
 internal fun rememberFilePicker(onPicked: (String) -> Unit): () -> Unit = {}
 
+/** Android: emulators are apps, there is no program path to choose. */
+@Composable
+internal fun EmulatorPathRow(emulatorId: String) {}
+
 /** Android: a bundled logo from assets/logos (null if the file does not exist), as an image model for coil. */
 @Composable
 internal fun rememberBundledLogo(name: String): Any? {

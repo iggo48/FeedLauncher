@@ -314,6 +314,14 @@ private fun PsxInfoPanel() {
         if (DiscController.psxError != null) {
             Spacer(Modifier.height(8.dp))
             Text(stringResource(if (ps2) R.string.disc_ps2_no_emu else R.string.disc_psx_no_duck), fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
+            // no emulator found by name: let the user point at its program, then start the game
+            val choose = rememberFilePicker {
+                com.feedlauncher.app.data.EmulatorPaths.set(if (ps2) "pcsx2" else "duckstation", it)
+                DiscController.playPsx()
+            }
+            androidx.compose.material3.OutlinedButton(onClick = choose, modifier = Modifier.padding(top = 6.dp)) {
+                Text(stringResource(R.string.disc_choose_emulator), fontSize = 13.sp)
+            }
         }
     }
 }

@@ -1,6 +1,12 @@
 package com.feedlauncher.app.ui.screens
 
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import java.io.File
@@ -60,6 +66,37 @@ internal fun rememberFilePicker(onPicked: (String) -> Unit): () -> Unit {
                 }
             }
         }
+    }
+}
+
+/** Desktop: the program of an emulator: found automatically, or chosen by the user (a file chooser). */
+@Composable
+internal fun EmulatorPathRow(emulatorId: String) {
+    if (emulatorId == "custom") return
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var path by remember(emulatorId) { androidx.compose.runtime.mutableStateOf(com.feedlauncher.app.data.EmulatorPaths.get(emulatorId)) }
+    var installed by remember(emulatorId) { androidx.compose.runtime.mutableStateOf(com.feedlauncher.app.data.isEmulatorInstalled(context, emulatorId)) }
+    val pick = rememberFilePicker {
+        com.feedlauncher.app.data.EmulatorPaths.set(emulatorId, it); path = it
+        installed = com.feedlauncher.app.data.isEmulatorInstalled(context, emulatorId)
+    }
+    androidx.compose.foundation.layout.Row(
+        modifier = androidx.compose.ui.Modifier.fillMaxWidth().padding(bottom = 4.dp),
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+    ) {
+        androidx.compose.material3.Text(
+            text = if (path.isNotBlank()) path else androidx.compose.ui.res.stringResource(
+                if (installed) com.feedlauncher.app.R.string.roms_path_auto else com.feedlauncher.app.R.string.roms_path_missing
+            ),
+            fontSize = 12.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            color = if (path.isBlank() && !installed) androidx.compose.material3.MaterialTheme.colorScheme.error else androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = androidx.compose.ui.Modifier.weight(1f)
+        )
+        androidx.compose.material3.TextButton(onClick = pick) { androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(com.feedlauncher.app.R.string.roms_path_choose), fontSize = 12.sp) }
+        if (path.isNotBlank()) androidx.compose.material3.TextButton(onClick = {
+            com.feedlauncher.app.data.EmulatorPaths.set(emulatorId, null); path = ""
+            installed = com.feedlauncher.app.data.isEmulatorInstalled(context, emulatorId)
+        }) { androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(com.feedlauncher.app.R.string.roms_path_clear), fontSize = 12.sp) }
     }
 }
 

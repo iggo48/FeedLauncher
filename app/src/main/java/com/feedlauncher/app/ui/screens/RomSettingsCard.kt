@@ -172,6 +172,7 @@ private fun ConsoleEmulatorRow(console: RomConsole) {
                 }
             }
         }
+        EmulatorPathRow(selected.value)
         if (selected.value == "custom") {
             val text = commands[console.id] ?: RomSettings.customCommand(context, console.id)
             OutlinedTextField(
