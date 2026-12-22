@@ -700,4 +700,14 @@
     <string name="settings_tab_podcasts">Podcasts</string>
     <string name="settings_tab_games">Games</string>
     <string name="settings_tab_app">App</string>
+    <string name="power_open_cd">Power options</string>
+    <string name="power_sleep">Sleep</string>
+    <string name="power_lock">Lock</string>
+    <string name="power_sign_out">Sign out</string>
+    <string name="power_restart">Restart</string>
+    <string name="power_shut_down">Shut down</string>
+    <string name="power_quit_launcher">Quit FeedLauncher</string>
+    <string name="power_confirm_sign_out">Sign out of this account now? Unsaved work in other programs may be lost.</string>
+    <string name="power_confirm_restart">Restart the computer now? Unsaved work in other programs may be lost.</string>
+    <string name="power_confirm_shut_down">Shut down the computer now? Unsaved work in other programs may be lost.</string>
 </resources>

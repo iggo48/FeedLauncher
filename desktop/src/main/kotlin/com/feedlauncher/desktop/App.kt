@@ -242,6 +242,11 @@ fun FeedLauncherDesktopApp() {
                         }
                     }
 
+                    // Power options: top-left corner, on every tab (full-screen pages cover it)
+                    if (!state.isMenuOpen) {
+                        com.feedlauncher.app.ui.screens.PowerMenuButton(Modifier.align(Alignment.TopStart).padding(start = 14.dp, top = 14.dp))
+                    }
+
                     var showMenuAddFeedDialog by remember { mutableStateOf(false) }
 
                     if (state.isMenuOpen) {

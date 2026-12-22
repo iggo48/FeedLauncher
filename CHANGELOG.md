@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.32.0
+- Desktop: power options button in the top-left corner (sleep, lock, sign out, restart, shut down, quit FeedLauncher); sign out / restart / shut down ask for confirmation first. Windows and Linux.
+
 ## 1.31.0
 - Settings are split into separate tabs: Appearance (theme, accent, tab bar layout), Sync, RSS, Podcasts, Games (ROMs) and App (fullscreen, start with the system, updates, gamepad, default launcher). The tab row scrolls sideways on a narrow screen; each tab starts at the top.
 

@@ -700,4 +700,14 @@
     <string name="settings_tab_podcasts">Podcasty</string>
     <string name="settings_tab_games">Gry</string>
     <string name="settings_tab_app">Aplikacja</string>
+    <string name="power_open_cd">Opcje zasilania</string>
+    <string name="power_sleep">Uśpij</string>
+    <string name="power_lock">Zablokuj</string>
+    <string name="power_sign_out">Wyloguj</string>
+    <string name="power_restart">Uruchom ponownie</string>
+    <string name="power_shut_down">Wyłącz komputer</string>
+    <string name="power_quit_launcher">Zamknij FeedLauncher</string>
+    <string name="power_confirm_sign_out">Wylogować z tego konta teraz? Niezapisana praca w innych programach może zostać utracona.</string>
+    <string name="power_confirm_restart">Uruchomić komputer ponownie teraz? Niezapisana praca w innych programach może zostać utracona.</string>
+    <string name="power_confirm_shut_down">Wyłączyć komputer teraz? Niezapisana praca w innych programach może zostać utracona.</string>
 </resources>
