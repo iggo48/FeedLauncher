@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.28.0
+- Themes rebuilt: "Clean white" is the base look, with three modes - White, Dark and Black (AMOLED) - all sharing the same clean layout, and an accent colour picked from a palette of 12 colours (Settings > Appearance). The old Light and Material You themes are gone; a saved one becomes White. The accent applies to the selected tab, switches, buttons and chips; the default is the monochrome graphite (near-white on dark modes).
+
 ## 1.27.1
 - Desktop: after leaving a game the launcher no longer comes back as a black window: the window surface is rebuilt after the restore (a 1 px resize, or fullscreen off and on).
 

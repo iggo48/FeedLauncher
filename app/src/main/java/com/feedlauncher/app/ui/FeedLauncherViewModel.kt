@@ -66,6 +66,7 @@ data class FeedLauncherUiState(
     val isLoggedIn: Boolean = false,
     val config: ServerConfig? = null,
     val themeMode: AppThemeMode = AppThemeMode.CLEAN,
+    val themeAccent: String = "graphite",
     val tabBarPosition: TabBarPosition = TabBarPosition.TOP,
     val showTabLabels: Boolean = false,
     val tabBarVisibility: TabBarVisibility = TabBarVisibility.AUTO,
@@ -183,6 +184,7 @@ class FeedLauncherViewModel(application: Application) : AndroidViewModel(applica
             weatherFahrenheit = prefs.isWeatherFahrenheit(),
             favoriteApps = prefs.getFavoriteApps(),
             themeMode = prefs.getThemeMode(),
+            themeAccent = prefs.getThemeAccent(),
             tabBarPosition = prefs.getTabBarPosition(),
             showTabLabels = prefs.getTabLabels(),
             tabBarVisibility = prefs.getTabBarVisibility(),
@@ -274,13 +276,17 @@ class FeedLauncherViewModel(application: Application) : AndroidViewModel(applica
 
     fun cycleThemeMode() {
         val next = when (_uiState.value.themeMode) {
-            AppThemeMode.AMOLED -> AppThemeMode.MATERIAL_YOU
-            AppThemeMode.MATERIAL_YOU -> AppThemeMode.DARK
-            AppThemeMode.DARK -> AppThemeMode.LIGHT
-            AppThemeMode.LIGHT -> AppThemeMode.CLEAN
-            AppThemeMode.CLEAN -> AppThemeMode.AMOLED
+            AppThemeMode.CLEAN -> AppThemeMode.DARK
+            AppThemeMode.DARK -> AppThemeMode.AMOLED
+            AppThemeMode.AMOLED -> AppThemeMode.CLEAN
         }
         setThemeMode(next)
+    }
+
+    fun setThemeAccent(id: String) {
+        prefs.setThemeAccent(id)
+        _uiState.update { it.copy(themeAccent = id) }
+        scheduleWebDavSync()
     }
 
     fun setThemeMode(mode: AppThemeMode) {
@@ -544,6 +550,7 @@ class FeedLauncherViewModel(application: Application) : AndroidViewModel(applica
                         }
                         cur.copy(
                             themeMode = freshTheme,
+                            themeAccent = prefs.getThemeAccent(),
                             defaultFullArticle = freshFullDefault,
                             customCategories = freshCustomCats,
                             recipes = freshRecipes,
@@ -700,6 +707,7 @@ class FeedLauncherViewModel(application: Application) : AndroidViewModel(applica
         _uiState.update {
             FeedLauncherUiState(
                 themeMode = it.themeMode,
+                themeAccent = it.themeAccent,
                 tabBarPosition = it.tabBarPosition,
                 showTabLabels = it.showTabLabels,
                 tabBarVisibility = it.tabBarVisibility,

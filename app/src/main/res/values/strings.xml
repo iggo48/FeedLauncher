@@ -27,7 +27,7 @@
     <string name="common_podcast">Podcast</string>
     <string name="common_youtube">YouTube</string>
     <string name="common_demo">Demo</string>
-    <string name="theme_amoled">AMOLED</string>
+    <string name="theme_amoled">Black (AMOLED)</string>
     <string name="theme_dark">Dark</string>
     <string name="theme_light">Light</string>
     <string name="theme_material_you">Material You</string>
@@ -474,7 +474,7 @@
     <string name="settings_layout_move_up_cd">Move earlier</string>
     <string name="settings_layout_move_down_cd">Move later</string>
     <string name="settings_layout_home_always">Always on</string>
-    <string name="theme_clean">Clean white</string>
+    <string name="theme_clean">White</string>
     <string name="settings_fullscreen_title">Fullscreen</string>
     <string name="settings_fullscreen_subtitle">Hide the window frame. Shortcut: F11, gamepad: L3</string>
 
@@ -670,4 +670,5 @@
     <string name="settings_autostart_title">Start with the system</string>
     <string name="settings_autostart_subtitle">Launches FeedLauncher when you sign in to the computer</string>
     <string name="settings_autostart_unsupported">Available in the installed app (not in a development run)</string>
+    <string name="settings_accent_title">Accent colour</string>
 </resources>

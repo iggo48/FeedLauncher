@@ -6,6 +6,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import com.feedlauncher.app.ui.theme.ThemeAccents
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -127,6 +133,8 @@ fun ChannelsScreen(
     onMoveSubscription: (subscriptionId: String, delta: Int) -> Unit = { _, _ -> },
     onMarkAllRead: () -> Unit,
     onSelectThemeMode: (AppThemeMode) -> Unit,
+    themeAccent: String = "graphite",
+    onSelectThemeAccent: (String) -> Unit = {},
     tabBarPosition: TabBarPosition = TabBarPosition.TOP,
     onSelectTabBarPosition: (TabBarPosition) -> Unit = {},
     showTabLabels: Boolean = false,
@@ -421,9 +429,7 @@ fun ChannelsScreen(
                                 imageVector = when (themeMode) {
                                     AppThemeMode.AMOLED -> Icons.Filled.Brightness2
                                     AppThemeMode.DARK -> Icons.Filled.DarkMode
-                                    AppThemeMode.LIGHT -> Icons.Filled.LightMode
-                                    AppThemeMode.MATERIAL_YOU -> Icons.Filled.Palette
-                                    AppThemeMode.CLEAN -> Icons.Filled.AutoAwesome
+                                    AppThemeMode.CLEAN -> Icons.Filled.LightMode
                                 },
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.primary
@@ -435,13 +441,6 @@ fun ChannelsScreen(
                                     fontSize = 15.sp,
                                     fontWeight = FontWeight.Medium
                                 )
-                                if (themeMode == AppThemeMode.MATERIAL_YOU) {
-                                    Text(
-                                        text = stringResource(R.string.menu_theme_material_you_subtitle),
-                                        fontSize = 12.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
                             }
                         }
                         Spacer(modifier = Modifier.height(8.dp))
@@ -449,7 +448,7 @@ fun ChannelsScreen(
                             modifier = Modifier.fillMaxWidth(),
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            AppThemeMode.entries.chunked(2).forEach { rowModes ->
+                            AppThemeMode.entries.chunked(3).forEach { rowModes ->
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -459,9 +458,7 @@ fun ChannelsScreen(
                                         val chipIcon = when (mode) {
                                             AppThemeMode.AMOLED -> Icons.Filled.Brightness2
                                             AppThemeMode.DARK -> Icons.Filled.DarkMode
-                                            AppThemeMode.LIGHT -> Icons.Filled.LightMode
-                                            AppThemeMode.MATERIAL_YOU -> Icons.Filled.Palette
-                                            AppThemeMode.CLEAN -> Icons.Filled.AutoAwesome
+                                            AppThemeMode.CLEAN -> Icons.Filled.LightMode
                                         }
                                         FilterChip(
                                             selected = selected,
@@ -495,6 +492,47 @@ fun ChannelsScreen(
                                     }
                                 }
                             }
+                        }
+                        Spacer(modifier = Modifier.height(14.dp))
+                        Text(
+                            text = stringResource(R.string.settings_accent_title),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        // The accent palette: tap a colour to use it everywhere (selected tab, switches, buttons).
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                          ThemeAccents.chunked(6).forEach { accentRow ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            accentRow.forEach { accent ->
+                                val shown = com.feedlauncher.app.ui.theme.accentColorFor(accent.id, themeMode)
+                                val chosen = accent.id == themeAccent
+                                Box(
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clip(CircleShape)
+                                        .background(shown)
+                                        .border(
+                                            width = if (chosen) 3.dp else 1.dp,
+                                            color = if (chosen) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline,
+                                            shape = CircleShape
+                                        )
+                                        .clickable(role = androidx.compose.ui.semantics.Role.RadioButton) { onSelectThemeAccent(accent.id) },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (chosen) {
+                                        Icon(
+                                            Icons.Filled.Check,
+                                            contentDescription = null,
+                                            tint = if (shown.luminance() > 0.55f) Color(0xFF101114) else Color.White,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                            }
+                            }
+                          }
                         }
                     }
 

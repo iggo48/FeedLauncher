@@ -107,7 +107,7 @@ fun FeedLauncherDesktopApp() {
 
         // No ripple / hover state layers on desktop: they were repainted only partly (half-lit chips on Windows)
         androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalRippleConfiguration provides null) {
-        FeedLauncherTheme(themeMode = state.themeMode) {
+        FeedLauncherTheme(themeMode = state.themeMode, accentId = state.themeAccent) {
             val openArticle = state.openArticle
             val openRecipe = state.openRecipe
             val pendingSaveArticle = state.articlePendingBoardSave
@@ -262,6 +262,8 @@ fun FeedLauncherDesktopApp() {
                             onMoveSubscription = { id, delta -> vm.moveSubscription(id, delta) },
                             onMarkAllRead = { vm.markAllAsRead() },
                             onSelectThemeMode = { vm.setThemeMode(it) },
+                            themeAccent = state.themeAccent,
+                            onSelectThemeAccent = { vm.setThemeAccent(it) },
                             tabBarPosition = state.tabBarPosition,
                             onSelectTabBarPosition = { vm.setTabBarPosition(it) },
                             showTabLabels = state.showTabLabels,

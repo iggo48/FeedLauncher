@@ -27,7 +27,7 @@
     <string name="common_podcast">Podcast</string>
     <string name="common_youtube">YouTube</string>
     <string name="common_demo">Demo</string>
-    <string name="theme_amoled">AMOLED</string>
+    <string name="theme_amoled">Czarny (AMOLED)</string>
     <string name="theme_dark">Ciemny</string>
     <string name="theme_light">Jasny</string>
     <string name="theme_material_you">Material You</string>
@@ -474,7 +474,7 @@
     <string name="settings_layout_move_up_cd">Przesuń wcześniej</string>
     <string name="settings_layout_move_down_cd">Przesuń później</string>
     <string name="settings_layout_home_always">Zawsze włączone</string>
-    <string name="theme_clean">Czysty biały</string>
+    <string name="theme_clean">Biały</string>
     <string name="settings_fullscreen_title">Pełny ekran</string>
     <string name="settings_fullscreen_subtitle">Ukryj ramkę okna. Skrót: F11, pad: L3</string>
 
@@ -670,4 +670,5 @@
     <string name="settings_autostart_title">Uruchamiaj z systemem</string>
     <string name="settings_autostart_subtitle">Włącza FeedLauncher po zalogowaniu do komputera</string>
     <string name="settings_autostart_unsupported">Dostępne w zainstalowanej aplikacji (nie w uruchomieniu deweloperskim)</string>
+    <string name="settings_accent_title">Kolor akcentu</string>
 </resources>

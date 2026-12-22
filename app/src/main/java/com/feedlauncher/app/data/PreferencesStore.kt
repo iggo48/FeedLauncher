@@ -88,6 +88,12 @@ class PreferencesStore(context: Context) {
         return AppThemeMode.CLEAN
     }
 
+    fun getThemeAccent(): String = sqlite.getSetting(KEY_THEME_ACCENT).orEmpty().ifBlank { "graphite" }
+
+    fun setThemeAccent(id: String) {
+        sqlite.putSetting(KEY_THEME_ACCENT, id)
+    }
+
     fun setThemeMode(mode: AppThemeMode) {
         sqlite.putSetting(KEY_THEME_MODE, mode.name)
     }
@@ -431,6 +437,7 @@ class PreferencesStore(context: Context) {
         private const val KEY_WEBDAV_LAST_SYNC = "webdav_last_sync_ms"
 
         private const val KEY_THEME_MODE = "theme_mode"
+        private const val KEY_THEME_ACCENT = "theme_accent"
         private const val KEY_DEFAULT_FULL_ARTICLE = "default_full_article"
         private const val KEY_CUSTOM_CATEGORIES = "custom_categories"
         private const val KEY_THUMBNAIL_CACHE = "thumbnail_cache"

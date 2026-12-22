@@ -44,12 +44,11 @@ data class Article(
     val isSaved: Boolean = false
 )
 
+/** The base look is "clean white"; the other modes keep the same layout in dark or pure black (AMOLED). Old stored values map to CLEAN. */
 enum class AppThemeMode(@StringRes val labelRes: Int) {
-    AMOLED(R.string.theme_amoled),
+    CLEAN(R.string.theme_clean),
     DARK(R.string.theme_dark),
-    LIGHT(R.string.theme_light),
-    MATERIAL_YOU(R.string.theme_material_you),
-    CLEAN(R.string.theme_clean)
+    AMOLED(R.string.theme_amoled)
 }
 
 enum class TabBarPosition(@StringRes val labelRes: Int) {

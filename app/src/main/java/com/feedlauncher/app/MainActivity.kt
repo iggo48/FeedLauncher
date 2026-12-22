@@ -137,8 +137,7 @@ class MainActivity : ComponentActivity() {
             val isDarkSystemBars = when {
                 isHomeWallpaperVisible -> true
                 state.themeMode == AppThemeMode.AMOLED || state.themeMode == AppThemeMode.DARK -> true
-                state.themeMode == AppThemeMode.LIGHT || state.themeMode == AppThemeMode.CLEAN -> false
-                else -> systemDark
+                else -> false
             }
 
             LaunchedEffect(isDarkSystemBars) {
@@ -172,7 +171,7 @@ class MainActivity : ComponentActivity() {
                 GamepadActions.back = { onBackPressedDispatcher.onBackPressed() }
             }
 
-            FeedLauncherTheme(themeMode = state.themeMode) {
+            FeedLauncherTheme(themeMode = state.themeMode, accentId = state.themeAccent) {
                 val openArticle = state.openArticle
                 val openRecipe = state.openRecipe
                 val pendingSaveArticle = state.articlePendingBoardSave
@@ -297,6 +296,8 @@ class MainActivity : ComponentActivity() {
                                 onMoveSubscription = { id, delta -> vm.moveSubscription(id, delta) },
                                 onMarkAllRead = { vm.markAllAsRead() },
                                 onSelectThemeMode = { vm.setThemeMode(it) },
+                                themeAccent = state.themeAccent,
+                                onSelectThemeAccent = { vm.setThemeAccent(it) },
                                 tabBarPosition = state.tabBarPosition,
                                 onSelectTabBarPosition = { vm.setTabBarPosition(it) },
                                 showTabLabels = state.showTabLabels,

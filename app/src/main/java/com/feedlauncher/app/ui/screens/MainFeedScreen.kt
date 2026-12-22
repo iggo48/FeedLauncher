@@ -303,7 +303,7 @@ fun MainFeedScreen(
     val recipesPageIndex = remember(tabs) { if (homePageIndex in 0 until tabs.lastIndex) homePageIndex + 1 else -1 }
 
     // Clean theme: the tab bar is always solid - no see-through bar, scrim or wallpaper glow over Home.
-    val cleanTheme = state.themeMode == AppThemeMode.CLEAN
+    val cleanTheme = true     // the clean layout is the base of every theme (white / dark / black)
 
     val homeProgress by remember(homePageIndex) {
         derivedStateOf {

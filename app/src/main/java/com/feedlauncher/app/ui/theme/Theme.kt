@@ -1,7 +1,5 @@
 package com.feedlauncher.app.ui.theme
 
-import android.os.Build
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.IndicationNodeFactory
 import androidx.compose.foundation.LocalIndication
@@ -23,14 +21,14 @@ import androidx.compose.material3.Shapes
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.ColorScheme
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import com.feedlauncher.app.data.AppThemeMode
 
 val BrandAccentLight = Color(0xFF1877F2)
@@ -61,7 +59,7 @@ val AmoledTextSecondary = Color(0xFF8B9098)
 val AmoledHairlineBorder = Color(0xFF222428)
 
 // "Clean white" palette: pure white pages, soft grey cards, monochrome accent, hairline dividers
-private val CleanColors = lightColorScheme(
+internal val CleanColors = lightColorScheme(
     // Monochrome: near-black accent instead of blue
     primary = Color(0xFF16181D),
     onPrimary = Color.White,
@@ -109,22 +107,7 @@ var ThemeCornerScale: Float = 1f
 fun RoundedCornerShape(size: Dp): CornerBasedShape =
     androidx.compose.foundation.shape.RoundedCornerShape(size * ThemeCornerScale)
 
-private val LightColors = lightColorScheme(
-    primary = BrandAccentLight,
-    onPrimary = Color.White,
-    primaryContainer = Color(0xFFE7F2FF),
-    onPrimaryContainer = BrandAccentLight,
-    background = FbLightBg,
-    onBackground = FbLightTextPrimary,
-    surface = FbLightSurface,
-    onSurface = FbLightTextPrimary,
-    surfaceVariant = FbLightSurfaceVariant,
-    onSurfaceVariant = FbLightTextSecondary,
-    outline = FbLightDivider,
-    outlineVariant = FbLightDivider
-)
-
-private val DarkColors = darkColorScheme(
+internal val DarkColors = darkColorScheme(
     primary = BrandAccentDark,
     onPrimary = Color.White,
     primaryContainer = Color(0xFF1F344D),
@@ -139,7 +122,7 @@ private val DarkColors = darkColorScheme(
     outlineVariant = FbDarkDivider
 )
 
-private val AmoledColors = darkColorScheme(
+internal val AmoledColors = darkColorScheme(
     primary = BrandAccentAmoled,
     onPrimary = Color.Black,
     primaryContainer = Color(0xFF0B2239),
@@ -158,52 +141,50 @@ private val AmoledColors = darkColorScheme(
     outlineVariant = AmoledHairlineBorder
 )
 
-// Expressive Material You tonal fallback for Android 8-11 (API 26-30)
-private val MaterialYouFallbackLightColors = lightColorScheme(
-    primary = Color(0xFF386A20),
-    onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFB7F397),
-    onPrimaryContainer = Color(0xFF072100),
-    secondary = Color(0xFF55624C),
-    onSecondary = Color(0xFFFFFFFF),
-    secondaryContainer = Color(0xFFD9E7CB),
-    onSecondaryContainer = Color(0xFF131F0D),
-    tertiary = Color(0xFF386666),
-    onTertiary = Color(0xFFFFFFFF),
-    tertiaryContainer = Color(0xFFBBEBEB),
-    onTertiaryContainer = Color(0xFF002020),
-    background = Color(0xFFF3F6EC),
-    onBackground = Color(0xFF1A1C18),
-    surface = Color(0xFFFDFDF6),
-    onSurface = Color(0xFF1A1C18),
-    surfaceVariant = Color(0xFFE0E4D6),
-    onSurfaceVariant = Color(0xFF43483E),
-    outline = Color(0xFF74796D),
-    outlineVariant = Color(0xFFC3C8BB)
+/** Accent colours offered in Settings (the first one is the default monochrome look). */
+data class ThemeAccent(val id: String, val color: Color)
+
+val ThemeAccents = listOf(
+    ThemeAccent("graphite", Color(0xFF16181D)),
+    ThemeAccent("blue", Color(0xFF1877F2)),
+    ThemeAccent("sky", Color(0xFF0284C7)),
+    ThemeAccent("cyan", Color(0xFF0891B2)),
+    ThemeAccent("teal", Color(0xFF0D9488)),
+    ThemeAccent("green", Color(0xFF16A34A)),
+    ThemeAccent("lime", Color(0xFF65A30D)),
+    ThemeAccent("amber", Color(0xFFD97706)),
+    ThemeAccent("orange", Color(0xFFEA580C)),
+    ThemeAccent("red", Color(0xFFDC2626)),
+    ThemeAccent("pink", Color(0xFFDB2777)),
+    ThemeAccent("violet", Color(0xFF7C3AED))
 )
 
-private val MaterialYouFallbackDarkColors = darkColorScheme(
-    primary = Color(0xFF9CD67D),
-    onPrimary = Color(0xFF113800),
-    primaryContainer = Color(0xFF205107),
-    onPrimaryContainer = Color(0xFFB7F397),
-    secondary = Color(0xFFBDCBB0),
-    onSecondary = Color(0xFF283420),
-    secondaryContainer = Color(0xFF3E4A35),
-    onSecondaryContainer = Color(0xFFD9E7CB),
-    tertiary = Color(0xFFA0CFCF),
-    onTertiary = Color(0xFF003737),
-    tertiaryContainer = Color(0xFF1E4E4E),
-    onTertiaryContainer = Color(0xFFBBEBEB),
-    background = Color(0xFF11140F),
-    onBackground = Color(0xFFE2E3DC),
-    surface = Color(0xFF1B1F18),
-    onSurface = Color(0xFFE2E3DC),
-    surfaceVariant = Color(0xFF282D24),
-    onSurfaceVariant = Color(0xFFC3C8BB),
-    outline = Color(0xFF8D9286),
-    outlineVariant = Color(0xFF43483E)
-)
+/** The colour an accent is shown with on the given mode (on dark backgrounds the colours are lifted; graphite turns near-white). */
+fun accentColorFor(id: String, mode: AppThemeMode): Color {
+    val base = (ThemeAccents.firstOrNull { it.id == id } ?: ThemeAccents.first())
+    if (mode == AppThemeMode.CLEAN) return base.color
+    return if (base.id == "graphite") Color(0xFFE6E8EC) else androidx.compose.ui.graphics.lerp(base.color, Color.White, 0.22f)
+}
+
+/** The clean white / dark / black colour scheme of [mode] with [accentId] as its accent. */
+fun themeColorScheme(mode: AppThemeMode, accentId: String): ColorScheme {
+    val accent = accentColorFor(accentId, mode)
+    val dark = mode != AppThemeMode.CLEAN
+    val onAccent = if (accent.luminance() > 0.55f) Color(0xFF101114) else Color.White
+    val container = if (dark) androidx.compose.ui.graphics.lerp(accent, Color.Black, 0.72f)
+        else androidx.compose.ui.graphics.lerp(accent, Color.White, 0.88f)
+    val onContainer = if (dark) androidx.compose.ui.graphics.lerp(accent, Color.White, 0.35f) else accent
+    val base = when (mode) {
+        AppThemeMode.CLEAN -> CleanColors
+        AppThemeMode.DARK -> DarkColors
+        AppThemeMode.AMOLED -> AmoledColors
+    }
+    return base.copy(
+        primary = accent, onPrimary = onAccent, primaryContainer = container, onPrimaryContainer = onContainer,
+        secondary = accent, onSecondary = onAccent, secondaryContainer = container, onSecondaryContainer = onContainer,
+        tertiary = accent, onTertiary = onAccent, tertiaryContainer = container, onTertiaryContainer = onContainer
+    )
+}
 
 /**
  * Hover / press feedback for every clickable: a plain translucent overlay (no ripple). The Material ripple drew a
@@ -250,7 +231,7 @@ private class SoftIndicationNode(private val interactionSource: InteractionSourc
     }
 }
 
-val LocalThemeMode = staticCompositionLocalOf { AppThemeMode.AMOLED }
+val LocalThemeMode = staticCompositionLocalOf { AppThemeMode.CLEAN }
 
 /** Width / height of the app window in dp (updates on rotation and window resize). */
 val LocalWindowWidth = staticCompositionLocalOf { 400.dp }
@@ -267,46 +248,18 @@ fun windowColumns(minColumn: Dp, max: Int = 6): Int =
 @Composable
 fun FeedLauncherTheme(
     themeMode: AppThemeMode,
+    accentId: String = "graphite",
     content: @Composable () -> Unit
 ) {
-    val context = LocalContext.current
-    val systemDark = isSystemInDarkTheme()
-
-    val scheme = when (themeMode) {
-        AppThemeMode.AMOLED -> AmoledColors
-        AppThemeMode.DARK -> DarkColors
-        AppThemeMode.LIGHT -> LightColors
-        AppThemeMode.CLEAN -> CleanColors
-        AppThemeMode.MATERIAL_YOU -> {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                if (systemDark) {
-                    val dyn = dynamicDarkColorScheme(context)
-                    dyn.copy(
-                        background = dyn.surfaceContainerLowest,
-                        surface = dyn.surfaceContainer,
-                        surfaceVariant = dyn.surfaceContainerHigh
-                    )
-                } else {
-                    val dyn = dynamicLightColorScheme(context)
-                    dyn.copy(
-                        background = dyn.surfaceContainerLow,
-                        surface = dyn.surfaceContainerLowest,
-                        surfaceVariant = dyn.surfaceContainerHigh
-                    )
-                }
-            } else {
-                if (systemDark) MaterialYouFallbackDarkColors else MaterialYouFallbackLightColors
-            }
-        }
-    }
+    val scheme = remember(themeMode, accentId) { themeColorScheme(themeMode, accentId) }
 
     // Set before the content composes so every RoundedCornerShape(...) below sees the right scale.
-    ThemeCornerScale = if (themeMode == AppThemeMode.CLEAN) 1.7f else 1f
+    ThemeCornerScale = 1.7f
 
     CompositionLocalProvider(LocalThemeMode provides themeMode) {
         MaterialTheme(
             colorScheme = scheme,
-            shapes = if (themeMode == AppThemeMode.CLEAN) CleanShapes else MaterialTheme.shapes
+            shapes = CleanShapes
         ) {
             BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                 CompositionLocalProvider(
