@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.33.1
+- Disc player, no disc in the drive: an "Insert a disc" screen in the style of the Wii Disc Channel - a sample audio CD and a PlayStation disc shown straight on, hovering above a glossy floor with soft shadows and reflections. A disc that goes in is shown straight on as well (spinning fast while it is read, with its reflection), then the camera tilts as the CD player / PlayStation appears under it and the disc is lowered in.
+
 ## 1.33.0
 - Disc player: with no disc (or tray open) only a bare disc is shown. When a disc goes in it spins fast while it is read; once the album / game and its picture are in, the right player (CD player or PlayStation) appears under it, its lid opens, the disc is lowered in with the cover (or the printed disc) and the lid closes. Ejecting lifts the disc out and the player fades away. The same bare-disc start is used when an album is picked on the virtual shelf.
 

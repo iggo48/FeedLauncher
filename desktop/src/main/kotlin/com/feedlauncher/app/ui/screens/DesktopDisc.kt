@@ -166,6 +166,8 @@ internal fun DiscTabScreen(containerColor: Color) {
                     face = face,
                     discInside = placed,
                     standalone = !placed,
+                    waiting = phase == DiscPhase.NO_DISC || phase == DiscPhase.TRAY_OPEN,
+                    waitingLabel = stringResource(R.string.disc_insert_label),
                     console = isPsx,
                     print = psxPrint,
                     // the PlayStation's lid stays open, so the printed disc can be seen turning

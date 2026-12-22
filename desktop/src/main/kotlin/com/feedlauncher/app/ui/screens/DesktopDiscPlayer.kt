@@ -85,6 +85,9 @@ internal fun DiscPlayerScene(
     speed: Float,
     /** No device yet: only the bare disc hovers (before a disc is in, and while it is being read). It then settles into the device. */
     standalone: Boolean = false,
+    /** Nothing in the drive yet: the bare disc is only a faint outline with a pulsing glow (like the Wii's Disc Channel), with [waitingLabel] under it. */
+    waiting: Boolean = false,
+    waitingLabel: String? = null,
     readout: () -> String,
     /** Draw a PlayStation 1 instead of the CD player; [print] is drawn on the disc when there is no picture of it ([face]). */
     console: Boolean = false,
@@ -144,6 +147,8 @@ internal fun DiscPlayerScene(
     // --- spin: the speed eases between "reading" (fast) and "playing" (slow) ---
     val easedSpeed by animateFloatAsState(speed, animationSpec = tween(1600, easing = FastOutSlowInEasing), label = "discSpeed")
     val speedNow by rememberUpdatedState(easedSpeed)
+    val waitAmt by animateFloatAsState(if (waiting && standalone) 1f else 0f, animationSpec = tween(700, easing = FastOutSlowInEasing), label = "waitAmt")
+    val labelColor = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
     val loneSpin by animateFloatAsState(if (standalone) 1f else 0f, animationSpec = tween(500), label = "loneSpin")
     val clock = remember { mutableFloatStateOf(0f) }
     val angle = remember { mutableFloatStateOf(0f) }
@@ -180,15 +185,15 @@ internal fun DiscPlayerScene(
     val lidBaseZ = if (isConsole) -6f else 0f      // the PlayStation's lid: its top, a little above the floor it sits on
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current.density
-    val view = remember { View(32f, 40f) }
 
     Canvas(modifier = modifier.fillMaxSize().alpha(dim)) {
+        // without a player the disc is seen straight on (like the Wii's Disc Channel); the camera tilts as the player appears
+        val view = View(32f * device.value, 90f - 50f * device.value)
         val lidA = lid.value * LID_MAX
         val lidRad = Math.toRadians(lidA.toDouble())
         val lidY = lidD * cos(lidRad).toFloat()
         val lidZ = lidD * sin(lidRad).toFloat()
-        val bob = kotlin.math.sin(clock.floatValue * 1.7f) * 3.5f * (1f - device.value) * lift.value
-        val discZ = DISC_Z + zc + lift.value * LIFT + bob
+        val discZ = DISC_Z + zc + lift.value * LIFT
         val discR = if (isConsole) 84f else DISC_R
 
         // fit the whole scene (body, the open lid, the hovering disc) into the canvas; follows the animation, so the camera
@@ -199,21 +204,23 @@ internal fun DiscPlayerScene(
             minX = min(minX, view.x(cx, cy, cz)); maxX = max(maxX, view.x(cx, cy, cz))
             minY = min(minY, view.y(cx, cy, cz)); maxY = max(maxY, view.y(cx, cy, cz))
         }
-        // with no player (device = 0) the camera frames only the bare disc, and moves out as the player appears
+        // with no player (device = 0) the camera frames the stage: the disc (or the two sample discs), the floor and the reflection
         val dc = device.value
         if (dc < 0.999f) {
-            var dMinX = Float.MAX_VALUE; var dMaxX = -Float.MAX_VALUE; var dMinY = Float.MAX_VALUE; var dMaxY = -Float.MAX_VALUE
             val pcx0 = W * 0.5f
             val pcy0 = if (isConsole) 129f else D * 0.5f
+            val hw = discR * (1.4f + 0.65f * waitAmt)
+            var dMinX = Float.MAX_VALUE; var dMaxX = -Float.MAX_VALUE; var dMinY = Float.MAX_VALUE; var dMaxY = -Float.MAX_VALUE
+            for (px in floatArrayOf(pcx0 - hw, pcx0 + hw)) for (py in floatArrayOf(pcy0 - discR * 1.15f, pcy0 + discR * 2.3f)) {
+                dMinX = min(dMinX, view.x(px, py, discZ)); dMaxX = max(dMaxX, view.x(px, py, discZ))
+                dMinY = min(dMinY, view.y(px, py, discZ)); dMaxY = max(dMaxY, view.y(px, py, discZ))
+            }
             for (n in 0 until 24) {
                 val t = n * (2f * Math.PI.toFloat() / 24f)
                 val px = pcx0 + discR * cos(t); val py = pcy0 + discR * sin(t)
                 dMinX = min(dMinX, view.x(px, py, discZ)); dMaxX = max(dMaxX, view.x(px, py, discZ))
                 dMinY = min(dMinY, view.y(px, py, discZ)); dMaxY = max(dMaxY, view.y(px, py, discZ))
             }
-            // room around the bare disc (it is shown smaller than the whole player would be)
-            val padX = (dMaxX - dMinX) * 0.16f; val padY = (dMaxY - dMinY) * 0.22f
-            dMinX -= padX; dMaxX += padX; dMinY -= padY; dMaxY += padY
             minX = dMinX + (minX - dMinX) * dc; maxX = dMaxX + (maxX - dMaxX) * dc
             minY = dMinY + (minY - dMinY) * dc; maxY = dMaxY + (maxY - dMaxY) * dc
         }
@@ -226,13 +233,13 @@ internal fun DiscPlayerScene(
         fun pt(x: Float, y: Float, z: Float) = Offset(sx(x, y, z), sy(x, y, z))
 
         /** Draws [block] on the plane through [o] spanned by [u] and [v]; (0,0) of the block is [o]. */
-        fun plane(o: Vec, u: Vec, v: Vec, block: DrawScope.() -> Unit) {
+        fun plane(o: Vec, u: Vec, v: Vec, dy: Float = 0f, block: DrawScope.() -> Unit) {
             val m = Matrix(
                 floatArrayOf(
                     k * view.x(u.x, u.y, u.z), k * view.y(u.x, u.y, u.z), 0f, 0f,
                     k * view.x(v.x, v.y, v.z), k * view.y(v.x, v.y, v.z), 0f, 0f,
                     0f, 0f, 1f, 0f,
-                    sx(o.x, o.y, o.z), sy(o.x, o.y, o.z), 0f, 1f
+                    sx(o.x, o.y, o.z), sy(o.x, o.y, o.z) + dy, 0f, 1f
                 )
             )
             withTransform({ transform(m) }) { block() }
@@ -492,62 +499,131 @@ internal fun DiscPlayerScene(
         fun lid() { deviceLayer { if (isConsole) drawPsxLid() else drawLid() } }
         if (lidBehind) lid()
 
-        // the disc, with a shadow on the platter while it hovers above it
-        if (shown.value > 0.001f) {
-            val a = shown.value
-            // a bare disc hovering by itself casts a soft shadow on an invisible floor
-            val loneA = (1f - device.value) * a
-            if (loneA > 0.01f) {
-                plane(Vec(pcx, pcy, zc - 60f), ux, uy) {
-                    for (i in 0 until 10) {
-                        val rr = discR * (0.55f + i * 0.045f) * (1f - 0.1f * (lift.value + bob / 40f))
-                        drawCircle(Color.Black.copy(alpha = 0.032f * loneA), rr, Offset.Zero)
+        // ---- the disc(s) ----
+        /** A disc (picture, rings, shine and hole) around the origin of the current coordinates, radius [r]. */
+        fun DrawScope.drawDiscBody(r: Float, a: Float, rot: Float, picture: Boolean) {
+            val disc = Path().apply { addOval(Rect(-r, -r, r, r)) }
+            clipPath(disc) {
+                rotate(rot, Offset.Zero) {
+                    // plain iridescent disc, under the picture while it loads (and when there is none)
+                    drawCircle(
+                        Brush.sweepGradient(
+                            listOf(
+                                Color(0xFFE7E9EE), Color(0xFFBFE6F2), Color(0xFFF3C8E4), Color(0xFFE7E9EE),
+                                Color(0xFFF6EBB5), Color(0xFFC6F0D3), Color(0xFFE7E9EE), Color(0xFFBFE6F2), Color(0xFFE7E9EE)
+                            ), Offset.Zero
+                        ), r, Offset.Zero, alpha = a
+                    )
+                    var rr = r * 0.34f
+                    while (rr < r * 0.98f) {
+                        drawCircle(Color.Black.copy(alpha = 0.05f * a), rr, Offset.Zero, style = Stroke(0.6f))
+                        rr += r * 0.045f
                     }
-                }
-            }
-            if (lift.value > 0.02f) {
-                plane(Vec(pcx, pcy, zc), ux, uy) {
-                    drawCircle(Color.Black.copy(alpha = 0.35f * a * (1f - lift.value)), (if (isConsole) 84f else DISC_R) * (1f + lift.value * 0.15f), Offset.Zero)
-                }
-            }
-            plane(Vec(pcx, pcy, discZ), ux, uy) {
-                val r = if (isConsole) 84f else DISC_R
-                val disc = Path().apply { addOval(Rect(-r, -r, r, r)) }
-                clipPath(disc) {
-                    rotate(angle.floatValue, Offset.Zero) {
-                        // plain iridescent disc, under the picture while it loads (and when there is none)
-                        drawCircle(
-                            Brush.sweepGradient(
-                                listOf(
-                                    Color(0xFFE7E9EE), Color(0xFFBFE6F2), Color(0xFFF3C8E4), Color(0xFFE7E9EE),
-                                    Color(0xFFF6EBB5), Color(0xFFC6F0D3), Color(0xFFE7E9EE), Color(0xFFBFE6F2), Color(0xFFE7E9EE)
-                                ), Offset.Zero
-                            ), r, Offset.Zero, alpha = a
-                        )
-                        var rr = r * 0.34f
-                        while (rr < r * 0.98f) {
-                            drawCircle(Color.Black.copy(alpha = 0.05f * a), rr, Offset.Zero, style = Stroke(0.6f))
-                            rr += r * 0.045f
-                        }
+                    if (picture) {
                         if (painter != null) {
                             withTransform({ translate(-r, -r) }) { with(painter) { draw(Size(2 * r, 2 * r), alpha = a) } }
                         } else if (isConsole && print != null) drawPsxDiscPrint(print, r, a, measurer, density)
                     }
-                    // fixed shine, so the rotation can be seen on a plain picture
-                    drawCircle(
-                        Brush.sweepGradient(
-                            listOf(
-                                Color.White.copy(alpha = 0f), Color.White.copy(alpha = 0.26f), Color.White.copy(alpha = 0f),
-                                Color.White.copy(alpha = 0f), Color.White.copy(alpha = 0.2f), Color.White.copy(alpha = 0f)
-                            ), Offset.Zero
-                        ), r, Offset.Zero, alpha = a
+                }
+                // fixed shine, so the rotation can be seen on a plain picture
+                drawCircle(
+                    Brush.sweepGradient(
+                        listOf(
+                            Color.White.copy(alpha = 0f), Color.White.copy(alpha = 0.26f), Color.White.copy(alpha = 0f),
+                            Color.White.copy(alpha = 0f), Color.White.copy(alpha = 0.2f), Color.White.copy(alpha = 0f)
+                        ), Offset.Zero
+                    ), r, Offset.Zero, alpha = a
+                )
+            }
+            drawCircle(Color.Black.copy(alpha = 0.25f * a), r - 0.5f, Offset.Zero, style = Stroke(1f))
+            drawCircle(Color.White.copy(alpha = 0.5f * a), r * 0.24f, Offset.Zero)
+            drawCircle(Color.Black.copy(alpha = 0.16f * a), r * 0.24f, Offset.Zero, style = Stroke(0.8f))
+            drawCircle(Color(0xFF1A1A1E).copy(alpha = a), r * 0.085f, Offset.Zero)
+        }
+        /** A sample PlayStation game disc (black, the colour logo), for the "insert a disc" screen. */
+        fun DrawScope.drawSamplePsx(r: Float, a: Float) {
+            drawCircle(Brush.radialGradient(listOf(Color(0xFF2B2B30), Color(0xFF09090B)), Offset.Zero, r), r, Offset.Zero, alpha = a)
+            drawCircle(Color(0xFFB8B8C2).copy(alpha = 0.9f * a), r * 0.93f, Offset.Zero, style = Stroke(r * 0.05f))
+            drawCircle(Color.White.copy(alpha = 0.14f * a), r * 0.8f, Offset.Zero, style = Stroke(0.8f))
+            psLogo?.let { img ->
+                val lw = r * 0.7f
+                val lh = lw * img.height / img.width
+                drawImage(
+                    img, dstOffset = androidx.compose.ui.unit.IntOffset((-lw / 2f).toInt(), (-r * 0.58f - lh / 2f).toInt()),
+                    dstSize = androidx.compose.ui.unit.IntSize(lw.toInt(), lh.toInt()), alpha = a, filterQuality = FilterQuality.High
+                )
+            }
+            drawCircle(Color(0xFFD9D9DF).copy(alpha = a), r * 0.24f, Offset.Zero)
+            drawCircle(Color.Black.copy(alpha = 0.3f * a), r * 0.24f, Offset.Zero, style = Stroke(0.8f))
+            drawCircle(Color(0xFF111113).copy(alpha = a), r * 0.085f, Offset.Zero)
+        }
+
+        val fa = 1f - device.value                  // how much of the straight-on stage there is (floor, reflection, sample discs)
+        val cC = pt(pcx, pcy, discZ)
+        val rpx = discR * k
+        val bobPx = kotlin.math.sin(clock.floatValue * 1.7f) * rpx * 0.022f * fa * lift.value
+        val floorY = cC.y + rpx * 1.12f
+        val stageA = shown.value * fa
+        val realA = shown.value * (1f - waitAmt)    // the disc that is really in (or being read)
+        val sampleA = stageA * waitAmt              // the two sample discs of the "insert a disc" screen
+
+        /** A disc of screen radius [rr] at [c], drawn straight on. */
+        fun discAt(c: Offset, rr: Float, block: DrawScope.() -> Unit) {
+            withTransform({ translate(c.x, c.y); scale(rr / discR, rr / discR, Offset.Zero) }) { block() }
+        }
+        val cdC = Offset(cC.x - 0.95f * rpx, cC.y)
+        val psR = rpx * 0.8f
+        val psC = Offset(cC.x + 1.15f * rpx, cC.y + rpx - psR)
+        if (stageA > 0.01f) {
+            // soft shadows on the floor under the discs
+            fun floorShadow(cx: Float, rr: Float, al: Float) {
+                for (i in 0 until 6) {
+                    val g = 1f - i / 6f
+                    drawOval(
+                        Color.Black.copy(alpha = 0.05f * al * g), Offset(cx - rr * (0.55f + 0.3f * g), floorY - rr * 0.045f * g),
+                        Size(rr * 2f * (0.55f + 0.3f * g), rr * 0.09f * g)
                     )
                 }
-                drawCircle(Color.Black.copy(alpha = 0.25f * a), r - 0.5f, Offset.Zero, style = Stroke(1f))
-                drawCircle(Color.White.copy(alpha = 0.5f * a), r * 0.24f, Offset.Zero)
-                drawCircle(Color.Black.copy(alpha = 0.16f * a), r * 0.24f, Offset.Zero, style = Stroke(0.8f))
-                drawCircle(Color(0xFF1A1A1E).copy(alpha = a), r * 0.085f, Offset.Zero)
             }
+            floorShadow(cC.x, rpx * 1.1f, realA * fa)
+            floorShadow(cdC.x, rpx * 1.1f, sampleA)
+            floorShadow(psC.x, psR * 1.1f, sampleA)
+            // the reflections: the same discs mirrored in the floor, fading out below it
+            drawIntoCanvas { c ->
+                c.saveLayer(Rect(Offset.Zero, size), androidx.compose.ui.graphics.Paint())
+                withTransform({ scale(1f, -1f, Offset(0f, floorY)) }) {
+                    if (realA > 0.01f) discAt(Offset(cC.x, cC.y + bobPx), rpx) { drawDiscBody(discR, realA * fa, angle.floatValue, true) }
+                    if (sampleA > 0.01f) {
+                        discAt(cdC, rpx) { drawDiscBody(discR, sampleA, 0f, false) }
+                        discAt(psC, psR) { drawSamplePsx(discR, sampleA) }
+                    }
+                }
+                drawRect(
+                    Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.34f), Color.Transparent), floorY, floorY + rpx * 1.15f),
+                    topLeft = Offset(0f, floorY), size = Size(size.width, size.height - floorY), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn
+                )
+                c.restore()
+            }
+            // the sample discs
+            if (sampleA > 0.01f) {
+                discAt(Offset(cdC.x, cdC.y + bobPx), rpx) { drawDiscBody(discR, sampleA, 0f, false) }
+                discAt(Offset(psC.x, psC.y + bobPx * 0.8f), psR) { drawSamplePsx(discR, sampleA) }
+                if (waitingLabel != null) {
+                    val layout = measurer.measure(waitingLabel, TextStyle(fontSize = (20f / density).sp, fontWeight = FontWeight.Medium, color = labelColor.copy(alpha = sampleA)))
+                    drawText(layout, topLeft = Offset(cC.x - layout.size.width / 2f, floorY + rpx * 0.38f))
+                }
+            }
+        }
+
+        // the disc in the drive, with a shadow on the platter while it hovers above it
+        if (shown.value > 0.001f && realA > 0.001f) {
+            val a = realA
+            if (lift.value > 0.02f && device.value > 0.05f) {
+                plane(Vec(pcx, pcy, zc), ux, uy) {
+                    drawCircle(Color.Black.copy(alpha = 0.35f * a * (1f - lift.value) * device.value), discR * (1f + lift.value * 0.15f), Offset.Zero)
+                }
+            }
+            plane(Vec(pcx, pcy, discZ), ux, uy, dy = bobPx) { drawDiscBody(discR, a, angle.floatValue, true) }
             // spindle cap through the hole of the disc
             if (lift.value < 0.03f) {
                 plane(Vec(pcx, pcy, zc), ux, uy) {

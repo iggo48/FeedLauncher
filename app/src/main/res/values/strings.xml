@@ -710,4 +710,5 @@
     <string name="power_confirm_sign_out">Sign out of this account now? Unsaved work in other programs may be lost.</string>
     <string name="power_confirm_restart">Restart the computer now? Unsaved work in other programs may be lost.</string>
     <string name="power_confirm_shut_down">Shut down the computer now? Unsaved work in other programs may be lost.</string>
+    <string name="disc_insert_label">Insert a disc</string>
 </resources>

@@ -710,4 +710,5 @@
     <string name="power_confirm_sign_out">Wylogować z tego konta teraz? Niezapisana praca w innych programach może zostać utracona.</string>
     <string name="power_confirm_restart">Uruchomić komputer ponownie teraz? Niezapisana praca w innych programach może zostać utracona.</string>
     <string name="power_confirm_shut_down">Wyłączyć komputer teraz? Niezapisana praca w innych programach może zostać utracona.</string>
+    <string name="disc_insert_label">Włóż płytę</string>
 </resources>
