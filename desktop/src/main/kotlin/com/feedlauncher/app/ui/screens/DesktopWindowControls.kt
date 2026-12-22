@@ -33,7 +33,28 @@ object DesktopWindowState {
                 w.requestFocus()
                 w.isAlwaysOnTop = wasTop
             } catch (_: Exception) {}
+            // After a minimize the GPU renderer (Direct3D on Windows) can come back with a black surface until the window
+            // is resized or redrawn: rebuild the surface a moment later with a 1 px resize (or a fullscreen off/on).
+            val t = javax.swing.Timer(350) { redrawAfterRestore(w) }
+            t.isRepeats = false
+            t.start()
         }
+    }
+
+    private fun redrawAfterRestore(w: java.awt.Window) {
+        try {
+            if (fullscreen) {
+                fullscreen = false
+                val back = javax.swing.Timer(250) { fullscreen = true }
+                back.isRepeats = false
+                back.start()
+            } else if (w is java.awt.Frame && (w.extendedState and java.awt.Frame.MAXIMIZED_BOTH) == 0) {
+                val size = w.size
+                w.setSize(size.width + 1, size.height)
+                java.awt.EventQueue.invokeLater { w.setSize(size) }
+            }
+            w.invalidate(); w.validate(); w.repaint()
+        } catch (_: Exception) {}
     }
 }
 

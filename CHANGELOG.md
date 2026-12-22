@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.27.1
+- Desktop: after leaving a game the launcher no longer comes back as a black window: the window surface is rebuilt after the restore (a 1 px resize, or fullscreen off and on).
+
 ## 1.27.0
 - Desktop: the Settings button (bottom-left) now has the size of a tab button.
 - Desktop: new option "Start with the system" (Windows: current user's Run key; Linux: an autostart entry), available in the installed app.
