@@ -40,7 +40,7 @@ object ShelfController {
     // playback state; one generation per started playback, so an older thread notices that it was replaced
     @Volatile private var generation = 0
     @Volatile private var pcm: FlacDecode.Pcm? = null
-    @Volatile private var line: SourceDataLine? = null
+    @Volatile private var line: AudioSink? = null
     @Volatile private var paused = false
     @Volatile private var baseMs = 0L
     @Volatile private var ended = false
@@ -90,13 +90,13 @@ object ShelfController {
         thread(name = "shelf-player", isDaemon = true) {
             val format = AudioFormat(p.sampleRate.toFloat(), p.bits, p.channels, true, false)
             val frameSize = p.channels * p.bits / 8
-            var out: SourceDataLine? = null
+            var out: AudioSink? = null
             try {
-                out = AudioSystem.getSourceDataLine(format)
-                out.open(format, p.sampleRate * frameSize / 2)
+                out = openSink(format, p.sampleRate * frameSize / 2)
                 line = out
                 out.start()
-                var pos = ((offsetMs * p.sampleRate / 1000).toInt() * frameSize).coerceIn(0, p.data.size)
+                val startPos = ((offsetMs * p.sampleRate / 1000).toInt() * frameSize).coerceIn(0, p.data.size)
+                var pos = startPos
                 val chunk = 8192 - 8192 % frameSize
                 while (gen == generation && pos < p.data.size) {
                     if (paused) { out.stop(); while (paused && gen == generation) Thread.sleep(40); if (gen != generation) break; out.start() }
@@ -104,7 +104,19 @@ object ShelfController {
                     out.write(p.data, pos, n)
                     pos += n
                 }
-                if (gen == generation) { out.drain(); ended = true }
+                // Everything is written; the track is over once the device has played it all. SourceDataLine.drain() is not used:
+                // on some Windows drivers it never returns, which left the album stuck at the end of a track.
+                val total = (p.data.size - startPos) / frameSize
+                var lastPos = -1L
+                var stalledSince = System.currentTimeMillis()
+                while (gen == generation && out.framePosition() < total) {
+                    if (paused) { out.stop(); while (paused && gen == generation) Thread.sleep(40); if (gen != generation) break; out.start(); stalledSince = System.currentTimeMillis() }
+                    val fp = out.framePosition()
+                    if (fp != lastPos) { lastPos = fp; stalledSince = System.currentTimeMillis() }
+                    else if (System.currentTimeMillis() - stalledSince > 2500) break   // the clock of the device stopped: take it as played
+                    Thread.sleep(40)
+                }
+                if (gen == generation) ended = true
             } catch (e: Throwable) {
                 DiscLog.log("shelf playback failed: $e")
                 if (gen == generation) { problem = e.message ?: e.toString(); playing = false }
@@ -156,11 +168,56 @@ object ShelfController {
             while (isActive) {
                 val l = line
                 val p = pcm
-                if (l != null && p != null && !loading) positionMs = (baseMs + l.longFramePosition * 1000L / p.sampleRate).coerceAtMost(lengthMs)
+                if (l != null && p != null && !loading) positionMs = (baseMs + l.framePosition() * 1000L / p.sampleRate).coerceAtMost(lengthMs)
                 if (ended) { ended = false; next() }
                 if (current == null) break
                 delay(250)
             }
+        }
+    }
+
+    /** Where the sound goes: the sound card, or (only with the fake test drive and no sound card) a clock that plays at a chosen speed. */
+    private interface AudioSink {
+        fun start(); fun stop(); fun close()
+        fun write(b: ByteArray, off: Int, len: Int)
+        /** Frames played since the start of this sink. */
+        fun framePosition(): Long
+    }
+
+    private fun openSink(format: AudioFormat, bufferBytes: Int): AudioSink {
+        try {
+            val l = AudioSystem.getSourceDataLine(format)
+            l.open(format, bufferBytes)
+            return object : AudioSink {
+                override fun start() = l.start()
+                override fun stop() = l.stop()
+                override fun close() = l.close()
+                override fun write(b: ByteArray, off: Int, len: Int) { l.write(b, off, len) }
+                override fun framePosition() = l.longFramePosition
+            }
+        } catch (e: Throwable) {
+            if (System.getenv("FEEDLAUNCHER_FAKE_DISC") == null) throw e
+            return FakeSink(format, System.getenv("FEEDLAUNCHER_FAKE_SPEED")?.toFloatOrNull() ?: 1f)
+        }
+    }
+
+    private class FakeSink(format: AudioFormat, private val speed: Float) : AudioSink {
+        private val rate = format.frameRate
+        private val frame = format.frameSize
+        private var written = 0L
+        private var playedBefore = 0.0
+        private var startedAt = 0L
+        private var running = false
+        @Synchronized override fun start() { if (!running) { running = true; startedAt = System.nanoTime() } }
+        @Synchronized override fun stop() { if (running) { playedBefore += (System.nanoTime() - startedAt) / 1e9 * rate * speed; running = false } }
+        override fun close() {}
+        override fun write(b: ByteArray, off: Int, len: Int) {
+            written += len / frame
+            while (written - framePosition() > rate / 2) Thread.sleep(10)
+        }
+        @Synchronized override fun framePosition(): Long {
+            val live = if (running) (System.nanoTime() - startedAt) / 1e9 * rate * speed else 0.0
+            return minOf(written, (playedBefore + live).toLong())
         }
     }
 }

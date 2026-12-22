@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.24.3
+- Discs: the next track of a virtual disc starts when the previous one ends. The end of a track is now detected from the device clock instead of SourceDataLine.drain(), which never returned on some Windows drivers.
+
 ## 1.24.2
 - Discs: the shelf only picks an album; it opens in the Player tab as a virtual disc (same player scene, controls and track list) and the eject button returns to the real drive. A real disc starting to play ejects the virtual one.
 - Discs: the player display is bigger and the text is centred in it, so "FLAC 12  01:26" fits.
