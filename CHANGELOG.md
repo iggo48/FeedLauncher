@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.25.4
+- Discs (desktop): a minimal PlayStation model: half as tall, with no memory card slots or controller ports and no SONY / PlayStation logos on the lid.
+
 ## 1.25.3
 - Discs (desktop): the PlayStation model is taller, its lid and the disc drive are bigger, and OPEN now sits level with POWER.
 

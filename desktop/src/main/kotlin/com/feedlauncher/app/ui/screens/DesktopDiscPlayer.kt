@@ -141,7 +141,7 @@ internal fun DiscPlayerScene(
     LaunchedEffect(console) { if (fade.value < 1f || console) { fade.snapTo(0f); fade.animateTo(1f, tween(450)) } }
     val W = if (console) 356f else W_CD
     val D = if (console) 253f else D_CD
-    val H = if (console) 108f else H_CD
+    val H = if (console) 54f else H_CD
     val zc = if (console) -14f else 0f           // the level of the platter's surround (the PlayStation's middle part is lower than its sides)
     val lidR = if (console) 84f else 87f                               // the PlayStation's round lid
     val lidD = if (console) 2 * lidR else D_CD   // how deep the lid is (hinge to far edge)
@@ -215,7 +215,6 @@ internal fun DiscPlayerScene(
             val frontColors = listOf(Color(0xFFA2A29F), Color(0xFF858583))
             val sideColors = listOf(Color(0xFF93938F), Color(0xFF777774))
             val cw = W - 2 * wingW
-            val slotX = floatArrayOf(cw * 0.27f, cw * 0.73f)
             // the right side
             plane(Vec(W, 0f, 0f), uy, uz) {
                 drawRect(Brush.verticalGradient(sideColors, 0f, H), Offset.Zero, Size(D, H))
@@ -245,25 +244,6 @@ internal fun DiscPlayerScene(
                 drawLine(Color.White.copy(alpha = 0.4f), Offset(0f, 0.8f), Offset(wingW, 0.8f), 1.4f)
                 drawLine(Color.White.copy(alpha = 0.4f), Offset(W - wingW, 0.8f), Offset(W, 0.8f), 1.4f)
                 drawLine(Color.White.copy(alpha = 0.4f), Offset(wingW, -stepZ + 0.6f), Offset(W - wingW, -stepZ + 0.6f), 1.2f)
-                for (i in 0..1) {
-                    val cx0 = wingW + slotX[i]
-                    val no = measurer.measure((i + 1).toString(), TextStyle(fontSize = (10f / density).sp, fontWeight = FontWeight.Medium, color = Color(0xFF4F4F54)))
-                    drawText(no, topLeft = Offset(cx0 - no.size.width / 2f, 17f))
-                    // the memory card slot: a flap with its label above the opening and the three contact blocks
-                    drawRoundRect(Color(0xFF7C7C7B), Offset(cx0 - 41f, 31f), Size(82f, 38f), CornerRadius(5f))
-                    drawRoundRect(Color(0xFF6A6A6A), Offset(cx0 - 38f, 33f), Size(76f, 11f), CornerRadius(3f))
-                    val lbl = measurer.measure("MEMORY CARD", TextStyle(fontSize = (5.2f / density).sp, color = Color(0xFFD7D7D9)))
-                    drawText(lbl, topLeft = Offset(cx0 - lbl.size.width / 2f, 38.5f - lbl.size.height / 2f))
-                    drawRoundRect(Color(0xFF3A3A3D), Offset(cx0 - 36f, 46f), Size(72f, 20f), CornerRadius(3f))
-                    for (j in 0..2) {
-                        drawRoundRect(Color(0xFF8A8A8C), Offset(cx0 - 31f + j * 21f, 49f), Size(17f, 14f), CornerRadius(2f))
-                        for (k2 in 0..3) drawCircle(Color(0xFF28282B), 1.3f, Offset(cx0 - 28f + j * 21f + k2 * 3.7f, 53f))
-                    }
-                    // the controller port under it
-                    drawRoundRect(Color(0xFF3C3C3E), Offset(cx0 - 29f, 74f), Size(58f, 15f), CornerRadius(4f))
-                    drawRoundRect(Color.White.copy(alpha = 0.2f), Offset(cx0 - 29f, 74f), Size(58f, 15f), CornerRadius(4f), style = Stroke(0.9f))
-                    drawRect(Color(0xFF1C1C1E), Offset(cx0 - 20f, 79f), Size(40f, 6f))
-                }
             }
             // the two side blocks: tops with the buttons near the front (the lid is behind them)
             plane(Vec(0f, 0f, 0f), ux, uy) {
@@ -298,7 +278,7 @@ internal fun DiscPlayerScene(
             }
         }
 
-        // the round lid: opaque grey with SONY and the PlayStation logo; its edge is a short wall. Hinged on the back edge of the circle.
+        // the round lid: plain opaque grey (no logos); its edge is a short wall. Hinged on the back edge of the circle.
         fun drawPsxLid() {
             val ly = cos(lidRad).toFloat()
             val lz = sin(lidRad).toFloat()
@@ -321,14 +301,6 @@ internal fun DiscPlayerScene(
                 drawCircle(Color.White.copy(alpha = 0.45f), lidR - 0.7f, c, style = Stroke(1.4f))
                 if (up) {
                     drawCircle(Color.Black.copy(alpha = 0.06f), lidR * 0.78f, c, style = Stroke(1f))
-                    val sony = measurer.measure("SONY", TextStyle(fontSize = (14f / density).sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, letterSpacing = 3.sp, color = Color(0xFF2B2B30)))
-                    drawText(sony, topLeft = Offset(c.x - sony.size.width / 2f, c.y - lidR * 0.55f))
-                    val p = measurer.measure("P", TextStyle(fontSize = (30f / density).sp, fontWeight = FontWeight.Bold, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic, color = Color(0xFFD92B2B)))
-                    val ss = measurer.measure("S", TextStyle(fontSize = (30f / density).sp, fontWeight = FontWeight.Bold, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic, color = Color(0xFF1D5FB8)))
-                    drawText(p, topLeft = Offset(c.x - p.size.width + 4f, c.y + lidR * 0.02f))
-                    drawText(ss, topLeft = Offset(c.x - 4f, c.y + lidR * 0.10f))
-                    val word = measurer.measure("PlayStation", TextStyle(fontSize = (13f / density).sp, fontWeight = FontWeight.Bold, color = Color(0xFF222228)))
-                    drawText(word, topLeft = Offset(c.x - word.size.width / 2f, c.y + lidR * 0.55f))
                 }
             }
         }
