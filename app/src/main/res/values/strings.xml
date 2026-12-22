@@ -694,4 +694,10 @@
     <string name="wp_credit">Pictures from wallhaven.cc (safe-for-work only)</string>
     <string name="wp_open_browser">Browse wallpapers online</string>
     <string name="settings_accent_wallpaper">Accent from the wallpaper</string>
+    <string name="settings_tab_appearance">Appearance</string>
+    <string name="settings_tab_sync">Sync</string>
+    <string name="settings_tab_rss">RSS</string>
+    <string name="settings_tab_podcasts">Podcasts</string>
+    <string name="settings_tab_games">Games</string>
+    <string name="settings_tab_app">App</string>
 </resources>

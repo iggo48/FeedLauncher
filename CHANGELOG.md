@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.31.0
+- Settings are split into separate tabs: Appearance (theme, accent, tab bar layout), Sync, RSS, Podcasts, Games (ROMs) and App (fullscreen, start with the system, updates, gamepad, default launcher). The tab row scrolls sideways on a narrow screen; each tab starts at the top.
+
 ## 1.30.1
 - Fix: a custom / downloaded / gallery wallpaper showed as a black or white screen on the desktop. The picture is now decoded by the app itself (down-sampled, with a second decoder for CMYK / WebP files) instead of being loaded through a file: URL; the image loader is only the fallback.
 
