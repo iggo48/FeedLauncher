@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -29,6 +30,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.platform.LocalDensity
@@ -81,6 +83,8 @@ internal fun DiscPlayerScene(
     trayOpen: Boolean,
     ghost: Boolean,
     speed: Float,
+    /** No device yet: only the bare disc hovers (before a disc is in, and while it is being read). It then settles into the device. */
+    standalone: Boolean = false,
     readout: () -> String,
     /** Draw a PlayStation 1 instead of the CD player; [print] is drawn on the disc when there is no picture of it ([face]). */
     console: Boolean = false,
@@ -88,22 +92,41 @@ internal fun DiscPlayerScene(
     modifier: Modifier = Modifier
 ) {
     // --- animation state: lid (0 closed .. 1 open), lift of the disc (0 seated .. 1 high above), opacity of the disc ---
-    val lid = remember { Animatable(if (trayOpen) 1f else 0f) }
-    val lift = remember { Animatable(if (discInside) 0f else 1f) }
-    val shown = remember { Animatable(if (discInside) 1f else 0f) }
-    LaunchedEffect(discInside, trayOpen) {
+    val lid = remember { Animatable(if (trayOpen && !standalone) 1f else 0f) }
+    val lift = remember { Animatable(if (discInside || standalone) (if (standalone) 1f else 0f) else 1f) }
+    val shown = remember { Animatable(if (discInside || standalone) 1f else 0f) }
+    val device = remember { Animatable(if (standalone) 0f else 1f) }     // how much of the player is there (0 = only the bare disc)
+    LaunchedEffect(standalone, discInside, trayOpen) {
         val lidTarget = if (trayOpen) 1f else 0f
-        if (discInside) {
-            if (lift.value > 0.001f || shown.value < 0.999f) {
+        if (standalone) {
+            // the bare disc: it is lifted out of the player if it was in, then the player fades away
+            if (device.value > 0.001f) {
                 lid.animateTo(1f, tween(450, easing = FastOutSlowInEasing))
+                shown.snapTo(1f)
+                lift.animateTo(1f, tween(800, easing = FastOutSlowInEasing))
+                device.animateTo(0f, tween(550))
+                lid.snapTo(0f)
+            } else {
                 if (shown.value < 0.5f) lift.snapTo(1f)
                 coroutineScope {
-                    launch { shown.animateTo(1f, tween(260)) }
-                    launch { lift.animateTo(0f, tween(800, easing = LinearOutSlowInEasing)) }
+                    launch { shown.animateTo(1f, tween(450)) }
+                    launch { lift.animateTo(1f, tween(500, easing = FastOutSlowInEasing)) }
                 }
+            }
+        } else if (discInside) {
+            if (lift.value > 0.001f || shown.value < 0.999f || device.value < 0.999f) {
+                // the player appears under the hovering disc, its lid opens, the disc is lowered in and the lid closes
+                if (shown.value < 0.5f) lift.snapTo(1f)
+                coroutineScope {
+                    launch { device.animateTo(1f, tween(650)) }
+                    launch { shown.animateTo(1f, tween(260)) }
+                    launch { lid.animateTo(1f, tween(450, easing = FastOutSlowInEasing)) }
+                }
+                lift.animateTo(0f, tween(900, easing = LinearOutSlowInEasing))
                 lid.animateTo(lidTarget, tween(500, easing = FastOutSlowInEasing))
             } else lid.animateTo(lidTarget, tween(450, easing = FastOutSlowInEasing))
         } else {
+            device.animateTo(1f, tween(400))
             if (shown.value > 0.001f) {
                 lid.animateTo(1f, tween(450, easing = FastOutSlowInEasing))
                 coroutineScope {
@@ -114,16 +137,24 @@ internal fun DiscPlayerScene(
             lid.animateTo(lidTarget, tween(500, easing = FastOutSlowInEasing))
         }
     }
+    // the model of the player stays as it was while it fades away, and changes (CD player <-> PlayStation) only when a new one appears
+    var isConsole by remember { androidx.compose.runtime.mutableStateOf(console) }
+    LaunchedEffect(standalone, console) { if (!standalone) isConsole = console }
 
     // --- spin: the speed eases between "reading" (fast) and "playing" (slow) ---
     val easedSpeed by animateFloatAsState(speed, animationSpec = tween(1600, easing = FastOutSlowInEasing), label = "discSpeed")
     val speedNow by rememberUpdatedState(easedSpeed)
+    val loneSpin by animateFloatAsState(if (standalone) 1f else 0f, animationSpec = tween(500), label = "loneSpin")
+    val clock = remember { mutableFloatStateOf(0f) }
     val angle = remember { mutableFloatStateOf(0f) }
     LaunchedEffect(Unit) {
         var last = 0L
         while (true) {
             androidx.compose.runtime.withFrameNanos { t ->
-                if (last != 0L) angle.floatValue = (angle.floatValue + speedNow * (1f - lift.value) * (t - last) / 1_000_000_000f) % 360f
+                if (last != 0L) {
+                    angle.floatValue = (angle.floatValue + speedNow * max(1f - lift.value, loneSpin) * (t - last) / 1_000_000_000f) % 360f
+                    clock.floatValue += (t - last) / 1_000_000_000f
+                }
                 last = t
             }
         }
@@ -136,30 +167,29 @@ internal fun DiscPlayerScene(
             filterQuality = FilterQuality.High
         )
     }
-    // the model is swapped (CD player <-> PlayStation): fade the new one in
-    val fade = remember { Animatable(1f) }
-    LaunchedEffect(console) { if (fade.value < 1f || console) { fade.snapTo(0f); fade.animateTo(1f, tween(450)) } }
-    val W = if (console) 356f else W_CD
-    val D = if (console) 253f else D_CD
-    val H = if (console) 54f else H_CD
+    val W = if (isConsole) 356f else W_CD
+    val D = if (isConsole) 253f else D_CD
+    val H = if (isConsole) 54f else H_CD
     val psLogo = remember {
         try { DiscPlayerLogo::class.java.getResourceAsStream("/ps-logo.png")?.use { androidx.compose.ui.res.loadImageBitmap(it) } } catch (_: Exception) { null }
     }
-    val zc = if (console) -14f else 0f           // the level of the platter's surround (the PlayStation's middle part is lower than its sides)
-    val lidR = if (console) 102f else 87f                               // the PlayStation's round lid
-    val lidD = if (console) 2 * lidR else D_CD   // how deep the lid is (hinge to far edge)
-    val hingeY = if (console) 129f - lidR else 0f
-    val lidBaseZ = if (console) -6f else 0f      // the PlayStation's lid: its top, a little above the floor it sits on
+    val zc = if (isConsole) -14f else 0f           // the level of the platter's surround (the PlayStation's middle part is lower than its sides)
+    val lidR = if (isConsole) 102f else 87f                               // the PlayStation's round lid
+    val lidD = if (isConsole) 2 * lidR else D_CD   // how deep the lid is (hinge to far edge)
+    val hingeY = if (isConsole) 129f - lidR else 0f
+    val lidBaseZ = if (isConsole) -6f else 0f      // the PlayStation's lid: its top, a little above the floor it sits on
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current.density
     val view = remember { View(32f, 40f) }
 
-    Canvas(modifier = modifier.fillMaxSize().alpha(dim * fade.value)) {
+    Canvas(modifier = modifier.fillMaxSize().alpha(dim)) {
         val lidA = lid.value * LID_MAX
         val lidRad = Math.toRadians(lidA.toDouble())
         val lidY = lidD * cos(lidRad).toFloat()
         val lidZ = lidD * sin(lidRad).toFloat()
-        val discZ = DISC_Z + zc + lift.value * LIFT
+        val bob = kotlin.math.sin(clock.floatValue * 1.7f) * 3.5f * (1f - device.value) * lift.value
+        val discZ = DISC_Z + zc + lift.value * LIFT + bob
+        val discR = if (isConsole) 84f else DISC_R
 
         // fit the whole scene (body, the open lid, the hovering disc) into the canvas; follows the animation, so the camera
         // moves in a little while everything is closed
@@ -168,6 +198,24 @@ internal fun DiscPlayerScene(
         for (cx in floatArrayOf(0f, W)) for (cy in floatArrayOf(0f, D)) for (cz in floatArrayOf(-H - 14f, top)) {
             minX = min(minX, view.x(cx, cy, cz)); maxX = max(maxX, view.x(cx, cy, cz))
             minY = min(minY, view.y(cx, cy, cz)); maxY = max(maxY, view.y(cx, cy, cz))
+        }
+        // with no player (device = 0) the camera frames only the bare disc, and moves out as the player appears
+        val dc = device.value
+        if (dc < 0.999f) {
+            var dMinX = Float.MAX_VALUE; var dMaxX = -Float.MAX_VALUE; var dMinY = Float.MAX_VALUE; var dMaxY = -Float.MAX_VALUE
+            val pcx0 = W * 0.5f
+            val pcy0 = if (isConsole) 129f else D * 0.5f
+            for (n in 0 until 24) {
+                val t = n * (2f * Math.PI.toFloat() / 24f)
+                val px = pcx0 + discR * cos(t); val py = pcy0 + discR * sin(t)
+                dMinX = min(dMinX, view.x(px, py, discZ)); dMaxX = max(dMaxX, view.x(px, py, discZ))
+                dMinY = min(dMinY, view.y(px, py, discZ)); dMaxY = max(dMaxY, view.y(px, py, discZ))
+            }
+            // room around the bare disc (it is shown smaller than the whole player would be)
+            val padX = (dMaxX - dMinX) * 0.16f; val padY = (dMaxY - dMinY) * 0.22f
+            dMinX -= padX; dMaxX += padX; dMinY -= padY; dMaxY += padY
+            minX = dMinX + (minX - dMinX) * dc; maxX = dMaxX + (maxX - dMaxX) * dc
+            minY = dMinY + (minY - dMinY) * dc; maxY = dMaxY + (maxY - dMaxY) * dc
         }
         val k = min(size.width * 0.94f / (maxX - minX), size.height * 0.94f / (maxY - minY))
         val ox = (size.width - (maxX - minX) * k) / 2f - minX * k
@@ -194,16 +242,30 @@ internal fun DiscPlayerScene(
         val uy = Vec(0f, 1f, 0f)
         val uz = Vec(0f, 0f, -1f)
         val pcx = W * 0.5f
-        val pcy = if (console) 129f else D * 0.5f
+        val pcy = if (isConsole) 129f else D * 0.5f
 
+        // the player (everything but the disc) fades in and out as a layer
+        fun deviceLayer(block: DrawScope.() -> Unit) {
+            val a = device.value
+            if (a <= 0.001f) return
+            if (a >= 0.999f) { block(); return }
+            drawIntoCanvas { c ->
+                val paint = androidx.compose.ui.graphics.Paint().apply { alpha = a }
+                c.saveLayer(Rect(Offset.Zero, size), paint)
+                block()
+                c.restore()
+            }
+        }
         // soft shadow under the box
-        for (i in 0 until 9) {
-            val grow = 3f + i * 3f
-            plane(Vec(-grow, -grow, -H - 10f), ux, uy) {
-                drawRoundRect(
-                    Color.Black.copy(alpha = 0.035f), topLeft = Offset.Zero, size = Size(W + 2 * grow, D + 2 * grow),
-                    cornerRadius = CornerRadius(26f + grow)
-                )
+        fun drawBoxShadow() {
+            for (i in 0 until 9) {
+                val grow = 3f + i * 3f
+                plane(Vec(-grow, -grow, -H - 10f), ux, uy) {
+                    drawRoundRect(
+                        Color.Black.copy(alpha = 0.035f), topLeft = Offset.Zero, size = Size(W + 2 * grow, D + 2 * grow),
+                        cornerRadius = CornerRadius(26f + grow)
+                    )
+                }
             }
         }
 
@@ -333,7 +395,9 @@ internal fun DiscPlayerScene(
             }
         }
 
-        if (console) drawPsxBody()
+        deviceLayer {
+        drawBoxShadow()
+        if (isConsole) drawPsxBody()
         else {
         // right side
         plane(Vec(W, 0f, 0f), uy, uz) {
@@ -404,6 +468,7 @@ internal fun DiscPlayerScene(
             drawCircle(Color.White.copy(alpha = 0.25f), 22f, c, style = Stroke(1.2f))
         }
         }
+        }   // deviceLayer
 
         // the lid: a smoked glass plate hinged on the back edge
         fun drawLid() {
@@ -424,19 +489,29 @@ internal fun DiscPlayerScene(
         }
 
         val lidBehind = lid.value > 0.18f
-        fun lid() { if (console) drawPsxLid() else drawLid() }
+        fun lid() { deviceLayer { if (isConsole) drawPsxLid() else drawLid() } }
         if (lidBehind) lid()
 
         // the disc, with a shadow on the platter while it hovers above it
         if (shown.value > 0.001f) {
             val a = shown.value
+            // a bare disc hovering by itself casts a soft shadow on an invisible floor
+            val loneA = (1f - device.value) * a
+            if (loneA > 0.01f) {
+                plane(Vec(pcx, pcy, zc - 60f), ux, uy) {
+                    for (i in 0 until 10) {
+                        val rr = discR * (0.55f + i * 0.045f) * (1f - 0.1f * (lift.value + bob / 40f))
+                        drawCircle(Color.Black.copy(alpha = 0.032f * loneA), rr, Offset.Zero)
+                    }
+                }
+            }
             if (lift.value > 0.02f) {
                 plane(Vec(pcx, pcy, zc), ux, uy) {
-                    drawCircle(Color.Black.copy(alpha = 0.35f * a * (1f - lift.value)), (if (console) 84f else DISC_R) * (1f + lift.value * 0.15f), Offset.Zero)
+                    drawCircle(Color.Black.copy(alpha = 0.35f * a * (1f - lift.value)), (if (isConsole) 84f else DISC_R) * (1f + lift.value * 0.15f), Offset.Zero)
                 }
             }
             plane(Vec(pcx, pcy, discZ), ux, uy) {
-                val r = if (console) 84f else DISC_R
+                val r = if (isConsole) 84f else DISC_R
                 val disc = Path().apply { addOval(Rect(-r, -r, r, r)) }
                 clipPath(disc) {
                     rotate(angle.floatValue, Offset.Zero) {
@@ -456,7 +531,7 @@ internal fun DiscPlayerScene(
                         }
                         if (painter != null) {
                             withTransform({ translate(-r, -r) }) { with(painter) { draw(Size(2 * r, 2 * r), alpha = a) } }
-                        } else if (console && print != null) drawPsxDiscPrint(print, r, a, measurer, density)
+                        } else if (isConsole && print != null) drawPsxDiscPrint(print, r, a, measurer, density)
                     }
                     // fixed shine, so the rotation can be seen on a plain picture
                     drawCircle(

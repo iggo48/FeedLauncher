@@ -235,9 +235,9 @@ private fun AlbumOnShelf(album: ShelfAlbum, onDelete: () -> Unit) {
 internal fun ShelfNowPlaying(album: ShelfAlbum, containerColor: Color) {
     // the disc is put into the player a moment after the screen appears, so the loading animation is seen
     var inside by remember(album) { mutableStateOf(false) }
-    LaunchedEffect(album) { delay(250); inside = true }
+    LaunchedEffect(album) { delay(1300); inside = true }
     val speed = when {
-        ShelfController.loading -> SPEED_LOADING
+        !inside || ShelfController.loading -> SPEED_LOADING
         ShelfController.playing -> SPEED_PLAYING
         else -> 0f
     }
@@ -247,6 +247,7 @@ internal fun ShelfNowPlaying(album: ShelfAlbum, containerColor: Color) {
             DiscPlayerScene(
                 face = album.cover?.absolutePath,
                 discInside = inside,
+                standalone = !inside,
                 trayOpen = false,
                 ghost = false,
                 speed = speed,

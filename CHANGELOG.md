@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.33.0
+- Disc player: with no disc (or tray open) only a bare disc is shown. When a disc goes in it spins fast while it is read; once the album / game and its picture are in, the right player (CD player or PlayStation) appears under it, its lid opens, the disc is lowered in with the cover (or the printed disc) and the lid closes. Ejecting lifts the disc out and the player fades away. The same bare-disc start is used when an album is picked on the virtual shelf.
+
 ## 1.32.1
 - Tab bar: the coloured highlight now glides to the active tab (with a soft spring) instead of jumping, and the icon colour fades with it.
 - Settings and power buttons: light outline like the tab bar, so they no longer melt into the wallpaper, and a hover / press highlight.

@@ -58,6 +58,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import kotlinx.coroutines.delay
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -105,15 +107,46 @@ internal fun DiscTabScreen(containerColor: Color) {
     val phase = DiscController.phase
     val meta = DiscController.meta
     val tocNow = DiscController.toc
-    val spinning = phase == DiscPhase.LOADING
-    val speed = when {
-        spinning -> SPEED_LOADING
-        DiscController.playing || DiscController.psxRunning -> SPEED_PLAYING
-        else -> 0f
-    }
     val isPsx = phase == DiscPhase.PSX_GAME
     val psxGame = DiscController.psx
     val face = if (isPsx) psxGame?.discUrl else meta?.printUrl ?: meta?.coverUrl
+
+    // Before a disc is in, and while it is read, only the bare disc is shown (spinning fast while it is read). Once the disc is
+    // recognised and its picture is in, it settles into the right player: the CD player or the PlayStation.
+    val hasDisc = phase == DiscPhase.LOADING || phase == DiscPhase.READY || phase == DiscPhase.DATA_DISC || phase == DiscPhase.PSX_GAME
+    val discKey = when (phase) {
+        DiscPhase.READY -> "cd:" + (DiscController.toc?.leadOutFrame ?: 0)
+        DiscPhase.PSX_GAME -> "psx:" + (psxGame?.serial ?: "")
+        DiscPhase.DATA_DISC -> "data"
+        else -> null
+    }
+    val lookupDone = when (phase) {
+        DiscPhase.READY -> !DiscController.metaLoading
+        DiscPhase.PSX_GAME -> !DiscController.psxLooking
+        else -> true
+    }
+    val facePainter = face?.let {
+        coil3.compose.rememberAsyncImagePainter(
+            model = coil3.request.ImageRequest.Builder(coil3.compose.LocalPlatformContext.current).data(discImageModel(it)).size(1024).build()
+        )
+    }
+    val faceLoading = if (facePainter != null) {
+        val st by facePainter.state.collectAsState()
+        st is coil3.compose.AsyncImagePainter.State.Loading || st is coil3.compose.AsyncImagePainter.State.Empty
+    } else false
+    val ready = lookupDone && !faceLoading
+    var placed by remember { mutableStateOf(false) }
+    LaunchedEffect(discKey, ready) {
+        if (discKey == null) { placed = false; return@LaunchedEffect }
+        // wait for the name and the picture, but not for ever
+        if (ready) delay(300) else delay(8000)
+        placed = true
+    }
+    val speed = when {
+        hasDisc && !placed -> SPEED_LOADING
+        DiscController.playing || DiscController.psxRunning -> SPEED_PLAYING
+        else -> 0f
+    }
     val psxPrint = if (isPsx && psxGame != null) DiscPrint(
         title = psxGame.title?.let { shortGameTitle(it) } ?: psxGame.serial,
         serial = psxGame.serial, region = psxGame.region,
@@ -131,11 +164,12 @@ internal fun DiscTabScreen(containerColor: Color) {
             val disc: @Composable () -> Unit = {
                 DiscPlayerScene(
                     face = face,
-                    discInside = phase == DiscPhase.LOADING || phase == DiscPhase.READY || phase == DiscPhase.DATA_DISC || isPsx,
+                    discInside = placed,
+                    standalone = !placed,
                     console = isPsx,
                     print = psxPrint,
                     // the PlayStation's lid stays open, so the printed disc can be seen turning
-                    trayOpen = phase == DiscPhase.TRAY_OPEN || (isPsx && !DiscController.psxLidShut),
+                    trayOpen = placed && isPsx && !DiscController.psxLidShut,
                     ghost = phase == DiscPhase.NO_DRIVE || phase == DiscPhase.ERROR,
                     speed = speed,
                     readout = {
@@ -153,7 +187,7 @@ internal fun DiscTabScreen(containerColor: Color) {
                     },
                     modifier = (if (wide) Modifier.fillMaxSize() else Modifier.fillMaxWidth().height(260.dp)).let {
                         // a click on the PlayStation shuts / opens its lid
-                        if (isPsx) it.clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { DiscController.psxLidShut = !DiscController.psxLidShut } else it
+                        if (isPsx && placed) it.clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { DiscController.psxLidShut = !DiscController.psxLidShut } else it
                     }
                 )
             }
