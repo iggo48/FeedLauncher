@@ -186,10 +186,10 @@ internal fun DiscPlayerScene(
     }
     val zc = if (isConsole) -14f else if (isPs2) -4f else 0f           // the level of the platter's surround (the PlayStation's middle part is lower than its sides)
     val lidR = if (isConsole) 102f else 87f                               // the PlayStation's round lid
-    val lidD = if (isConsole) 2 * lidR else if (isPs2) D - 22f else D_CD   // how deep the lid is (hinge to far edge)
+    val lidD = if (isConsole) 2 * lidR else if (isPs2) D else D_CD   // how deep the lid is (hinge to far edge)
     val ovR = if (isPs2) 10f else 0f                // how far the PlayStation 2's top slab sticks out to the right
-    val lidX0 = 0f                                  // the lid starts at the left edge (the PlayStation 2's top is one plain lid)
-    val pcxM = if (isPs2) W * 0.62f else W * 0.5f      // the centre of the disc in the box
+    val lidX0 = if (isPs2) W * 0.42f else 0f       // the PlayStation 2's lid is the right part of the top, behind the stripe
+    val pcxM = if (isPs2) lidX0 + (W + ovR - lidX0) / 2f else W * 0.5f      // the centre of the disc in the box
     val pcyM = if (isConsole) 129f else if (isPs2) lidD * 0.5f + 2f else D * 0.5f
     val hingeY = if (isConsole) 129f - lidR else 0f
     val lidBaseZ = if (isConsole) -6f else 0f      // the PlayStation's lid: its top, a little above the floor it sits on
@@ -416,7 +416,7 @@ internal fun DiscPlayerScene(
         // part), which opens at the back; the front carries the memory card flaps, controller ports, eject button, USB ports and vents ----
         fun drawPs2Body() {
             val ov = 14f                 // the top slab reaches this far past the front panel
-            val lipH = H * 0.30f         // and is this thick
+            val lipH = H * 0.17f         // and is this thick
             // the right side: the body, and over it the thicker top slab that sticks out at the front
             plane(Vec(W, 0f, 0f), uy, uz) {
                 drawRect(Brush.verticalGradient(listOf(Color(0xFF28282C), Color(0xFF0B0B0D)), 0f, H), Offset.Zero, Size(D - ov, H))
@@ -425,13 +425,17 @@ internal fun DiscPlayerScene(
             plane(Vec(W + ovR, 0f, 0f), uy, uz) {
                 drawRect(Brush.verticalGradient(listOf(Color(0xFF303035), Color(0xFF131316)), 0f, lipH), Offset.Zero, Size(D, lipH))
                 drawLine(Color.White.copy(alpha = 0.26f), Offset(0f, 0.8f), Offset(D, 0.8f), 1.4f)
-                drawLine(Color.Black.copy(alpha = 0.5f), Offset(0f, lipH), Offset(D, lipH), 1.2f)
             }
             // the front panel, set back under the top slab: only the eject button, the vents and the IR window
             plane(Vec(0f, D - ov, 0f), ux, uz) {
                 drawRect(Brush.verticalGradient(listOf(Color(0xFF232327), Color(0xFF0F0F11)), 0f, H), Offset.Zero, Size(W, H))
                 // the shadow of the overhang
                 drawRect(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.55f), Color.Transparent), 0f, H * 0.35f), Offset(0f, lipH), Size(W, H * 0.35f))
+                psLogo?.let { img ->
+                    val lh = H * 0.3f
+                    val lw = lh * img.width / img.height
+                    drawImage(img, dstOffset = androidx.compose.ui.unit.IntOffset((W * 0.60f).toInt(), (lipH + H * 0.1f).toInt()), dstSize = androidx.compose.ui.unit.IntSize(lw.toInt(), lh.toInt()), filterQuality = FilterQuality.High)
+                }
                 // the eject button
                 val ex = W * 0.405f
                 drawRoundRect(Color(0xFF202024), Offset(ex, H * 0.42f), Size(W * 0.085f, H * 0.2f), CornerRadius(2f))
@@ -448,19 +452,10 @@ internal fun DiscPlayerScene(
                 drawRoundRect(Color(0xFF0B0B0E), Offset(W * 0.925f, H * 0.48f), Size(W * 0.038f, H * 0.34f), CornerRadius(1.5f))
                 drawRoundRect(Color.White.copy(alpha = 0.12f), Offset(W * 0.925f, H * 0.48f), Size(W * 0.038f, H * 0.34f), CornerRadius(1.5f), style = Stroke(0.7f))
             }
-            // the front of the top slab, with the original colour logo and the tiny RESET / power marks on the lid's lip
+            // the front edge of the top slab: a thin plain edge, no separate strip
             plane(Vec(0f, D, 0f), ux, uz) {
-                drawRect(Brush.verticalGradient(listOf(Color(0xFF34343A), Color(0xFF151518)), 0f, lipH), Offset.Zero, Size(W + ovR, lipH))
-                drawLine(Color.White.copy(alpha = 0.26f), Offset(0f, 0.8f), Offset(W + ovR, 0.8f), 1.5f)
-                drawLine(Color.Black.copy(alpha = 0.5f), Offset(0f, lipH), Offset(W + ovR, lipH), 1.2f)
-                psLogo?.let { img ->
-                    val lh = lipH * 0.7f
-                    val lw = lh * img.width / img.height
-                    drawImage(img, dstOffset = androidx.compose.ui.unit.IntOffset((W * 0.60f).toInt(), (lipH * 0.15f).toInt()), dstSize = androidx.compose.ui.unit.IntSize(lw.toInt(), lh.toInt()), filterQuality = FilterQuality.High)
-                }
-                val reset = measurer.measure("RESET", TextStyle(fontSize = (3.6f / density).sp, color = Color(0xFF7A7A82)))
-                drawText(reset, topLeft = Offset(W * 0.855f, lipH * 0.28f))
-                drawCircle(Color(0xFF3BC4B4), 1.1f, Offset(W * 0.94f, lipH * 0.5f))
+                drawRect(Brush.horizontalGradient(listOf(Color(0xFF2A2A2F), Color(0xFF1C1C20)), 0f, W + ovR), Offset.Zero, Size(W + ovR, lipH))
+                drawLine(Color.White.copy(alpha = 0.22f), Offset(0f, 0.8f), Offset(W + ovR, 0.8f), 1.4f)
             }
             // the top: the left panel, the stripe with the PS2 mark and, on the right, the lid's recess with the platter
             plane(Vec(0f, 0f, 0f), ux, uy) {
@@ -469,18 +464,44 @@ internal fun DiscPlayerScene(
                     Offset.Zero, Size(W + ovR, D), CornerRadius(6f)
                 )
                 drawRoundRect(Color.White.copy(alpha = 0.12f), Offset.Zero, Size(W + ovR, D), CornerRadius(6f), style = Stroke(1.2f))
-                // the well of the platter
+                // the stripe across the console, with the PS2 mark
+                val sx0 = lidX0 - 14f
+                drawRect(Color(0xFF0C0C0E), Offset(sx0, 0f), Size(14f, D))
+                drawRect(Color.White.copy(alpha = 0.1f), Offset(sx0, 0f), Size(0.9f, D))
+                drawRect(Color.White.copy(alpha = 0.07f), Offset(lidX0 - 0.9f, 0f), Size(0.9f, D))
+                val mark = measurer.measure("PS2", TextStyle(fontSize = (9f / density).sp, fontWeight = FontWeight.Bold, color = Color(0xFF3A3A42)))
+                withTransform({ rotate(90f, Offset(sx0 + 7f, 34f)) }) {
+                    drawText(mark, topLeft = Offset(sx0 + 7f - mark.size.width / 2f, 34f - mark.size.height / 2f))
+                }
+                // the tray under the lid (after the real one): a rounded recess for the disc, the laser sled running from the spindle to the back,
+                // two round dents at the front corners and the "never touch the lens" label
                 val c = Offset(pcx, pcy)
-                drawCircle(Brush.radialGradient(listOf(Color(0xFF0B0B0D), Color(0xFF212125)), c, 98f), 98f, c)
-                drawCircle(Color.White.copy(alpha = 0.1f), 98f, c, style = Stroke(1.2f))
-                drawCircle(Color.White.copy(alpha = 0.06f), 70f, c, style = Stroke(0.8f))
-                // the laser sled
-                val sled = Path().apply { moveTo(pcx - 8f, pcy + 14f); lineTo(pcx + 50f, pcy + 70f); lineTo(pcx + 62f, pcy + 62f); lineTo(pcx + 8f, pcy + 8f); close() }
-                drawPath(sled, Color(0xFF2B2B30))
-                drawPath(sled, Color.White.copy(alpha = 0.12f), style = Stroke(0.8f))
-                drawCircle(Color(0xFF55555B), 20f, c)
-                drawCircle(Color(0xFF16161A), 14f, c)
-                drawCircle(Color.White.copy(alpha = 0.25f), 20f, c, style = Stroke(1.1f))
+                val x1 = W + ovR
+                drawRoundRect(Color(0xFF0B0B0D), Offset(lidX0 + 5f, 4f), Size(x1 - lidX0 - 10f, lidD - 8f), CornerRadius(5f))
+                drawRoundRect(Color.White.copy(alpha = 0.08f), Offset(lidX0 + 5f, 4f), Size(x1 - lidX0 - 10f, lidD - 8f), CornerRadius(5f), style = Stroke(1f))
+                drawCircle(Brush.radialGradient(listOf(Color(0xFF111114), Color(0xFF1E1E22)), c, 94f), 94f, c)
+                drawCircle(Color.White.copy(alpha = 0.1f), 94f, c, style = Stroke(1.1f))
+                // the two dents in the front corners
+                for (dx in floatArrayOf(lidX0 + 34f, x1 - 34f)) {
+                    val dc = Offset(dx, lidD - 34f)
+                    drawCircle(Color(0xFF0E0E10), 24f, dc)
+                    drawCircle(Color.White.copy(alpha = 0.1f), 24f, dc, style = Stroke(1f))
+                }
+                // the sled
+                drawRoundRect(Color(0xFF29272A), Offset(pcx - 11f, 9f), Size(22f, pcy - 9f), CornerRadius(2f))
+                drawRoundRect(Color.White.copy(alpha = 0.1f), Offset(pcx - 11f, 9f), Size(22f, pcy - 9f), CornerRadius(2f), style = Stroke(0.8f))
+                drawRect(Color(0xFF8D5524), Offset(pcx - 6f, pcy - 50f), Size(12f, 30f))
+                drawRect(Color(0xFF45464C), Offset(pcx - 8f, 18f), Size(16f, 24f))
+                drawCircle(Color(0xFF0A0A0C), 3.2f, Offset(pcx, 30f))
+                // the label
+                drawRoundRect(Color(0xFF2B2B30), Offset(pcx - 38f, lidD - 28f), Size(76f, 14f), CornerRadius(1.5f))
+                val lens = measurer.measure("NEVER TOUCH THE LENS.", TextStyle(fontSize = (3.4f / density).sp, color = Color(0xFF7E7E86)))
+                drawText(lens, topLeft = Offset(pcx - lens.size.width / 2f, lidD - 21f - lens.size.height / 2f))
+                // the spindle
+                drawCircle(Color(0xFF1A1A1D), 26f, c)
+                drawCircle(Color(0xFF55555B), 22f, c)
+                drawCircle(Color(0xFF16161A), 15f, c)
+                drawCircle(Color.White.copy(alpha = 0.25f), 22f, c, style = Stroke(1.1f))
             }
         }
 

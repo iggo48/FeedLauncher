@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.34.3
+- PS2 Slim model, after the reference photos: the stripe across the console and the left panel are back; the lid (right part) now runs the whole depth of the console, with no strip along its front; the inside of the tray has the round disc recess, the laser sled, the two round dents at the front and the "never touch the lens" label.
+
 ## 1.34.2
 - PS2 Slim model: the top is one plain lid across the whole width (no stripe or separate left panel); the top slab sticks out a little to the front and to the right.
 
