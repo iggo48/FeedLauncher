@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.36.0
+- Windows desktop: display mode switching built in (replaces the separate display switcher script). Desktop Mode duplicates the picture on the monitor and opens the launcher in a window; TV Mode sends the picture to the TV and opens the launcher in fullscreen (Kodi is no longer started - the launcher takes its place). A full-window picker with two big tiles is shown at startup (mouse, keyboard, or pad: left/right, A, B); the mode can also be switched in Settings > App > Display mode, where the picker at startup can be turned off. The last mode decides whether the launcher starts in a window or in fullscreen.
+
 ## 1.35.1
 - Desktop: new option "Start in fullscreen" (Settings > App, under Fullscreen). It is remembered, and the launcher then opens straight in fullscreen.
 

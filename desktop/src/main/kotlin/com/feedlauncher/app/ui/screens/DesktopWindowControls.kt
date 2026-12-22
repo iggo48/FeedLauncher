@@ -10,17 +10,33 @@ object WindowPrefs {
     private val file get() = java.io.File(com.feedlauncher.desktop.platform.AppDirs.dataDir, "window.properties")
     private val props = java.util.Properties().also { p -> try { if (file.isFile) file.inputStream().use { p.load(it) } } catch (_: Exception) {} }
 
+    @Synchronized private fun save() { try { file.outputStream().use { props.store(it, "window options") } } catch (_: Exception) {} }
+
     var startFullscreen: Boolean
         get() = props.getProperty("start_fullscreen") == "true"
-        set(value) {
-            props.setProperty("start_fullscreen", value.toString())
-            try { file.outputStream().use { props.store(it, "window options") } } catch (_: Exception) {}
-        }
+        set(value) { props.setProperty("start_fullscreen", value.toString()); save() }
+
+    /** The display mode chosen last ("desktop" or "tv"), or null when none was chosen yet. */
+    var displayMode: String?
+        get() = props.getProperty("display_mode")?.takeIf { it == "desktop" || it == "tv" }
+        set(value) { if (value == null) props.remove("display_mode") else props.setProperty("display_mode", value); save() }
+
+    /** Whether the display mode picker is shown at startup (on unless switched off). */
+    var askDisplayMode: Boolean
+        get() = props.getProperty("ask_display_mode") != "false"
+        set(value) { props.setProperty("ask_display_mode", value.toString()); save() }
+
+    /** Fullscreen or window at startup: the last display mode decides (TV = fullscreen, Desktop = window), else the saved option. */
+    fun initialFullscreen(): Boolean = when (displayMode) {
+        "tv" -> true
+        "desktop" -> false
+        else -> startFullscreen
+    }
 }
 
 /** Fullscreen state of the desktop window (bound to the real window in Main.kt; toggled by F11, Settings or the pad). */
 object DesktopWindowState {
-    var fullscreen by mutableStateOf(WindowPrefs.startFullscreen)
+    var fullscreen by mutableStateOf(WindowPrefs.initialFullscreen())
 
     fun toggleFullscreen() {
         fullscreen = !fullscreen

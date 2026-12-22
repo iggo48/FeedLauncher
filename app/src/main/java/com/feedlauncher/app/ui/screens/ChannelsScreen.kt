@@ -182,7 +182,7 @@ fun ChannelsScreen(
     }
     var isEditingSubscriptions by remember { mutableStateOf(false) }
     val visibleTabs = SettingsTab.entries.filter {
-        it != SettingsTab.APP || FullscreenSupported || AutostartSupported || UpdatesSupported || GamepadSupported || DefaultLauncherSettingSupported
+        it != SettingsTab.APP || FullscreenSupported || DisplayModeSupported || AutostartSupported || UpdatesSupported || GamepadSupported || DefaultLauncherSettingSupported
     }
     var settingsTabIndex by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(0) }
     val settingsTab = visibleTabs.getOrElse(settingsTabIndex) { visibleTabs.first() }
@@ -749,6 +749,9 @@ fun ChannelsScreen(
                         }
                     }
                 }
+            }
+            if (DisplayModeSupported) {
+                item { DisplayModeSettingsCard(cardBorder) }
             }
             if (AutostartSupported) {
                 item { AutostartSettingsCard(cardBorder) }

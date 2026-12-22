@@ -723,4 +723,16 @@
     <string name="disc_choose_emulator">Choose the emulator program…</string>
     <string name="settings_start_fullscreen_title">Start in fullscreen</string>
     <string name="settings_start_fullscreen_subtitle">Open the launcher in fullscreen every time</string>
+    <string name="display_mode_title">Display mode</string>
+    <string name="display_mode_pick_title">Choose a display mode</string>
+    <string name="display_mode_desktop">Desktop Mode</string>
+    <string name="display_mode_desktop_desc">Duplicate the picture on the monitor</string>
+    <string name="display_mode_tv">TV Mode</string>
+    <string name="display_mode_tv_desc">Switch the picture to the TV</string>
+    <string name="display_mode_current">Current</string>
+    <string name="display_mode_close">Close</string>
+    <string name="display_mode_pad_hint">Pad: ←/→ choose   A confirm   B close   |   Esc close</string>
+    <string name="display_mode_settings_hint">Switches the Windows display output (like Win+P). Desktop Mode opens the launcher in a window, TV Mode in fullscreen.</string>
+    <string name="display_mode_ask_title">Ask at startup</string>
+    <string name="display_mode_ask_subtitle">Show the display mode picker every time the launcher starts</string>
 </resources>

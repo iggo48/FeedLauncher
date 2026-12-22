@@ -117,11 +117,11 @@ fun FeedLauncherDesktopApp() {
         val windowSize = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize
         androidx.compose.runtime.SideEffect {
             GamepadSelection.viewport = windowSize
-            GamepadSelection.enabled = !(state.isMenuOpen || openArticle != null || openRecipe != null ||
+            GamepadSelection.enabled = !(com.feedlauncher.app.ui.screens.DisplayModes.pickerOpen || state.isMenuOpen || openArticle != null || openRecipe != null ||
                 isFullAudioPlayerOpen || pendingSaveArticle != null || state.isWeatherOpen)
         }
         androidx.compose.runtime.SideEffect {
-            com.feedlauncher.app.ui.screens.DesktopVideo.suppressed = state.isMenuOpen || openArticle != null ||
+            com.feedlauncher.app.ui.screens.DesktopVideo.suppressed = com.feedlauncher.app.ui.screens.DisplayModes.pickerOpen || state.isMenuOpen || openArticle != null ||
                 openRecipe != null || isFullAudioPlayerOpen || pendingSaveArticle != null || state.isWeatherOpen
         }
 
@@ -409,6 +409,7 @@ fun FeedLauncherDesktopApp() {
                         )
                     }
 
+                    com.feedlauncher.app.ui.screens.DisplayModePickerOverlay()
                     GamepadOverlay()
                 }
             }
