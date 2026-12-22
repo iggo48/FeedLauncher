@@ -9,6 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Image
 import com.feedlauncher.app.ui.theme.ThemeAccent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -546,6 +547,12 @@ fun ChannelsScreen(
                                         },
                                     contentAlignment = Alignment.Center
                                 ) {
+                                    if (accent.id == com.feedlauncher.app.ui.theme.WALLPAPER_ACCENT && !chosen) {
+                                        Icon(
+                                            Icons.Filled.Image, contentDescription = stringResource(R.string.settings_accent_wallpaper),
+                                            tint = if (shown.luminance() > 0.55f) Color(0xFF101114) else Color.White, modifier = Modifier.size(18.dp)
+                                        )
+                                    }
                                     if (entry == null && !chosen) {
                                         Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.settings_accent_custom), tint = Color.White, modifier = Modifier.size(18.dp))
                                     }

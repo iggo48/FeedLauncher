@@ -144,6 +144,9 @@ internal val AmoledColors = darkColorScheme(
 /** Accent colours offered in Settings (the first one is the default monochrome look). */
 data class ThemeAccent(val id: String, val color: Color)
 
+/** The accent that follows the wallpaper (its colour comes from [WallpaperAccent]). */
+const val WALLPAPER_ACCENT = "wallpaper"
+
 val ThemeAccents = listOf(
     ThemeAccent("graphite", Color(0xFF16181D)),
     ThemeAccent("blue", Color(0xFF1877F2)),
@@ -156,12 +159,13 @@ val ThemeAccents = listOf(
     ThemeAccent("orange", Color(0xFFEA580C)),
     ThemeAccent("red", Color(0xFFDC2626)),
     ThemeAccent("pink", Color(0xFFDB2777)),
-    ThemeAccent("violet", Color(0xFF7C3AED))
+    ThemeAccent("violet", Color(0xFF7C3AED)),
+    ThemeAccent(WALLPAPER_ACCENT, Color(0xFF16181D))
 )
 
 /** The colour an accent is shown with on the given mode (on dark backgrounds the colours are lifted; graphite turns near-white). */
 fun accentColorFor(id: String, mode: AppThemeMode): Color {
-    val custom = parseCustomAccent(id)
+    val custom = parseCustomAccent(id) ?: if (id == WALLPAPER_ACCENT) (WallpaperAccent.color ?: Color(0xFF16181D)) else null
     val base = custom?.let { ThemeAccent(id, it) } ?: (ThemeAccents.firstOrNull { it.id == id } ?: ThemeAccents.first())
     if (mode == AppThemeMode.CLEAN) return base.color
     return if (base.id == "graphite") Color(0xFFE6E8EC) else androidx.compose.ui.graphics.lerp(base.color, Color.White, 0.22f)
@@ -264,7 +268,13 @@ fun FeedLauncherTheme(
     accentId: String = "graphite",
     content: @Composable () -> Unit
 ) {
-    val scheme = remember(themeMode, accentId) { themeColorScheme(themeMode, accentId) }
+    // "from the wallpaper": the colour is worked out from the current wallpaper and again whenever it changes
+    val context = androidx.compose.ui.platform.LocalContext.current
+    androidx.compose.runtime.LaunchedEffect(WallpaperAccent.version) {
+        WallpaperAccent.refresh(context)      // always, so the palette can show the colour of the current wallpaper
+    }
+    val wallpaperColor = WallpaperAccent.color
+    val scheme = remember(themeMode, accentId, wallpaperColor) { themeColorScheme(themeMode, accentId) }
 
     // Set before the content composes so every RoundedCornerShape(...) below sees the right scale.
     ThemeCornerScale = 1.7f

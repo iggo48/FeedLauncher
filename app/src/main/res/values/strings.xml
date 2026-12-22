@@ -673,4 +673,25 @@
     <string name="settings_accent_title">Accent colour</string>
     <string name="settings_accent_custom">Custom colour</string>
     <string name="settings_accent_apply">Apply</string>
+    <string name="wp_browse_title">Browse wallpapers</string>
+    <string name="wp_search_hint">Search wallpapers</string>
+    <string name="wp_sort_popular">Popular</string>
+    <string name="wp_sort_latest">Latest</string>
+    <string name="wp_sort_random">Random</string>
+    <string name="wp_topic_nature">Nature</string>
+    <string name="wp_topic_space">Space</string>
+    <string name="wp_topic_city">City</string>
+    <string name="wp_topic_abstract">Abstract</string>
+    <string name="wp_topic_minimal">Minimal</string>
+    <string name="wp_topic_dark">Dark</string>
+    <string name="wp_topic_animals">Animals</string>
+    <string name="wp_topic_cars">Cars</string>
+    <string name="wp_topic_mountains">Mountains</string>
+    <string name="wp_load_failed">Could not load wallpapers - check the connection</string>
+    <string name="wp_retry">Try again</string>
+    <string name="wp_no_results">Nothing found</string>
+    <string name="wp_apply_failed">Could not download that picture - try another one</string>
+    <string name="wp_credit">Pictures from wallhaven.cc (safe-for-work only)</string>
+    <string name="wp_open_browser">Browse wallpapers online</string>
+    <string name="settings_accent_wallpaper">Accent from the wallpaper</string>
 </resources>

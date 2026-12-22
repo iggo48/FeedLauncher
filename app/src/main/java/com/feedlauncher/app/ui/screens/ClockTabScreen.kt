@@ -467,6 +467,62 @@ suspend fun extractCustomWallpaperAmbientPalette(
     }
 }
 
+/**
+ * The accent colour that goes with a wallpaper: a built-in one gives its own accent; for a custom picture it is the most
+ * "colourful" hue of the image (weighted by saturation), brightened a little so it stays readable. Null when the picture
+ * has no colour to speak of (black and white).
+ */
+suspend fun resolveWallpaperAccent(wallpaperId: String, customPath: String?): Color? = withContext(Dispatchers.IO) {
+    if (wallpaperId != "custom" || customPath.isNullOrBlank()) {
+        return@withContext (BuiltInWallpapers.firstOrNull { it.id == wallpaperId } ?: BuiltInWallpapers.first()).accentColor
+    }
+    try {
+        val f = File(customPath)
+        if (!f.exists()) return@withContext null
+        val boundsOpts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(customPath, boundsOpts)
+        var sample = 1
+        while (maxOf(boundsOpts.outWidth, boundsOpts.outHeight) / sample > 160) sample *= 2
+        val bmp = BitmapFactory.decodeFile(customPath, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return@withContext null
+        val buckets = 12
+        val weight = DoubleArray(buckets)
+        val sums = Array(buckets) { DoubleArray(3) }
+        val stepX = (bmp.width / 80).coerceAtLeast(1)
+        val stepY = (bmp.height / 80).coerceAtLeast(1)
+        var y = 0
+        while (y < bmp.height) {
+            var x = 0
+            while (x < bmp.width) {
+                val px = bmp.getPixel(x, y)
+                val r = ((px shr 16) and 0xFF) / 255.0; val g = ((px shr 8) and 0xFF) / 255.0; val b = (px and 0xFF) / 255.0
+                val mx = maxOf(r, g, b); val mn = minOf(r, g, b); val d = mx - mn
+                if (d > 0.0 && mx > 0.2) {
+                    val sat = d / mx
+                    var h = when (mx) { r -> ((g - b) / d) % 6.0; g -> (b - r) / d + 2.0; else -> (r - g) / d + 4.0 } * 60.0
+                    if (h < 0) h += 360.0
+                    val w = sat * sat * mx           // vivid, bright pixels count the most
+                    val i = ((h / 360.0) * buckets).toInt().coerceIn(0, buckets - 1)
+                    weight[i] += w; sums[i][0] += r * w; sums[i][1] += g * w; sums[i][2] += b * w
+                }
+                x += stepX
+            }
+            y += stepY
+        }
+        bmp.recycle()
+        val best = weight.indices.maxByOrNull { weight[it] } ?: return@withContext null
+        if (weight[best] < 1.0) return@withContext null
+        val r = sums[best][0] / weight[best]; val g = sums[best][1] / weight[best]; val b = sums[best][2] / weight[best]
+        // keep it a clear accent: not too dark and not washed out
+        val mx = maxOf(r, g, b); val mn = minOf(r, g, b); val d = mx - mn
+        var h = if (d == 0.0) 0.0 else when (mx) { r -> ((g - b) / d) % 6.0; g -> (b - r) / d + 2.0; else -> (r - g) / d + 4.0 } * 60.0
+        if (h < 0) h += 360.0
+        val sat = if (mx == 0.0) 0.0 else d / mx
+        Color.hsv(h.toFloat(), sat.toFloat().coerceIn(0.55f, 1f), mx.toFloat().coerceIn(0.6f, 0.92f))
+    } catch (_: Exception) {
+        null
+    }
+}
+
 private val StarSeedCoords = listOf(
     Triple(0.08f, 0.12f, 1.8f), Triple(0.18f, 0.24f, 1.2f), Triple(0.27f, 0.08f, 2.2f),
     Triple(0.35f, 0.19f, 1.1f), Triple(0.46f, 0.11f, 1.6f), Triple(0.58f, 0.07f, 2.0f),
@@ -520,6 +576,18 @@ fun ClockTabScreen(
     var randomFailed by remember { mutableStateOf(false) }
     var windowPortrait by remember { mutableStateOf(true) }
     val scope = rememberCoroutineScope()
+    var showWallpaperBrowser by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(selectedWallpaperId, customWallpaperPath, customImageVersion) {
+        com.feedlauncher.app.ui.theme.WallpaperAccent.version++
+    }
+    fun applyCustomWallpaperFile(dest: File) {
+        customWallpaperPath = dest.absolutePath
+        selectedWallpaperId = "custom"
+        customImageVersion++
+        prefs.saveClockCustomWallpaperPath(dest.absolutePath)
+        prefs.saveClockWallpaperId("custom")
+        onClockSettingsChanged()
+    }
     val fetchRandomWallpaper: () -> Unit = {
         if (!isFetchingRandom) {
             isFetchingRandom = true
@@ -528,12 +596,7 @@ fun ClockTabScreen(
                 val dest = File(context.filesDir, "clock_custom_wallpaper.jpg")
                 val ok = com.feedlauncher.app.util.downloadRandomWallpaper(dest, windowPortrait)
                 if (ok) {
-                    customWallpaperPath = dest.absolutePath
-                    selectedWallpaperId = "custom"
-                    customImageVersion++
-                    prefs.saveClockCustomWallpaperPath(dest.absolutePath)
-                    prefs.saveClockWallpaperId("custom")
-                    onClockSettingsChanged()
+                    applyCustomWallpaperFile(dest)
                 } else {
                     randomFailed = true
                 }
@@ -966,6 +1029,19 @@ fun ClockTabScreen(
         }
     }
 
+    if (showWallpaperBrowser) {
+        WallpaperBrowserDialog(
+            portrait = windowPortrait,
+            onDismiss = { showWallpaperBrowser = false },
+            onChoose = { hit ->
+                val dest = File(context.filesDir, "clock_custom_wallpaper.jpg")
+                val ok = com.feedlauncher.app.util.downloadWallpaper(hit.full, dest)
+                if (ok) applyCustomWallpaperFile(dest)
+                ok
+            }
+        )
+    }
+
     if (showCustomizeSheet) {
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(
@@ -1064,6 +1140,16 @@ fun ClockTabScreen(
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(stringResource(R.string.clock_pick_gallery), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         }
+                    }
+
+                    OutlinedButton(
+                        onClick = { showCustomizeSheet = false; showWallpaperBrowser = true },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Icon(imageVector = Icons.Filled.Search, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(stringResource(R.string.wp_open_browser), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     }
 
                     LazyRow(

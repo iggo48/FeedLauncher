@@ -673,4 +673,25 @@
     <string name="settings_accent_title">Kolor akcentu</string>
     <string name="settings_accent_custom">Własny kolor</string>
     <string name="settings_accent_apply">Zastosuj</string>
+    <string name="wp_browse_title">Przeglądaj tapety</string>
+    <string name="wp_search_hint">Szukaj tapet</string>
+    <string name="wp_sort_popular">Popularne</string>
+    <string name="wp_sort_latest">Najnowsze</string>
+    <string name="wp_sort_random">Losowe</string>
+    <string name="wp_topic_nature">Przyroda</string>
+    <string name="wp_topic_space">Kosmos</string>
+    <string name="wp_topic_city">Miasto</string>
+    <string name="wp_topic_abstract">Abstrakcja</string>
+    <string name="wp_topic_minimal">Minimalizm</string>
+    <string name="wp_topic_dark">Ciemne</string>
+    <string name="wp_topic_animals">Zwierzęta</string>
+    <string name="wp_topic_cars">Auta</string>
+    <string name="wp_topic_mountains">Góry</string>
+    <string name="wp_load_failed">Nie udało się załadować tapet - sprawdź połączenie</string>
+    <string name="wp_retry">Spróbuj ponownie</string>
+    <string name="wp_no_results">Nic nie znaleziono</string>
+    <string name="wp_apply_failed">Nie udało się pobrać tego obrazu - wybierz inny</string>
+    <string name="wp_credit">Obrazy z wallhaven.cc (tylko bezpieczne treści)</string>
+    <string name="wp_open_browser">Przeglądaj tapety online</string>
+    <string name="settings_accent_wallpaper">Akcent z tapety</string>
 </resources>

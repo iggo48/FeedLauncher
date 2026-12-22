@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.30.0
+- Wallpaper catalogue: "Browse wallpapers online" in the clock / wallpaper sheet opens a searchable catalogue (wallhaven.cc, safe-for-work only): search box, Popular / Latest / Random, topic chips, endless scrolling; tall pictures on a phone, wide ones on the desktop. Tap a picture to use it.
+- New accent "from the wallpaper" in the palette: the theme accent follows the colour of the current wallpaper (a built-in one gives its accent, a picture its most vivid hue) and changes with it.
+
 ## 1.29.1
 - The custom colour picker is a rainbow wheel (angle = hue, distance from the centre = saturation) with a brightness slider and a #RRGGBB field.
 
