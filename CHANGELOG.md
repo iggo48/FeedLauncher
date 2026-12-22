@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.25.3
+- Discs (desktop): the PlayStation model is taller, its lid and the disc drive are bigger, and OPEN now sits level with POWER.
+
 ## 1.25.2
 - Discs (desktop): the PlayStation model again, closer to the photos: a box with a flat front panel (memory card slots 1 and 2 with the controller ports under them), two tall side blocks with POWER / RESET and OPEN near their fronts, a lower middle with a smaller round lid. The disc is smaller than the lid, so it no longer shows from under the shut lid.
 

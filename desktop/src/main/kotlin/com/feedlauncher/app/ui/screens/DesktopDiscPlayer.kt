@@ -141,11 +141,11 @@ internal fun DiscPlayerScene(
     LaunchedEffect(console) { if (fade.value < 1f || console) { fade.snapTo(0f); fade.animateTo(1f, tween(450)) } }
     val W = if (console) 356f else W_CD
     val D = if (console) 253f else D_CD
-    val H = if (console) 94f else H_CD
+    val H = if (console) 108f else H_CD
     val zc = if (console) -14f else 0f           // the level of the platter's surround (the PlayStation's middle part is lower than its sides)
-    val lidR = if (console) 74f else 87f                               // the PlayStation's round lid
+    val lidR = if (console) 84f else 87f                               // the PlayStation's round lid
     val lidD = if (console) 2 * lidR else D_CD   // how deep the lid is (hinge to far edge)
-    val hingeY = if (console) 100f - lidR else 0f
+    val hingeY = if (console) 104f - lidR else 0f
     val lidBaseZ = if (console) -6f else 0f      // the PlayStation's lid: its top, a little above the floor it sits on
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current.density
@@ -191,7 +191,7 @@ internal fun DiscPlayerScene(
         val uy = Vec(0f, 1f, 0f)
         val uz = Vec(0f, 0f, -1f)
         val pcx = W * 0.5f
-        val pcy = if (console) 100f else D * 0.5f
+        val pcy = if (console) 104f else D * 0.5f
 
         // soft shadow under the box
         for (i in 0 until 9) {
@@ -288,7 +288,7 @@ internal fun DiscPlayerScene(
             plane(Vec(W - wingW, 0f, 0f), ux, uy) {
                 drawRoundRect(Brush.linearGradient(topColors, Offset.Zero, Offset(wingW, D)), Offset.Zero, Size(wingW, D), CornerRadius(12f))
                 drawRoundRect(Color.White.copy(alpha = 0.5f), Offset.Zero, Size(wingW, D), CornerRadius(12f), style = Stroke(1.4f))
-                val oc = Offset(wingW * 0.5f, 172f)
+                val oc = Offset(wingW * 0.5f, 203f)
                 drawCircle(Color.Black.copy(alpha = 0.22f), 27f, oc + Offset(2f, 2f))
                 drawCircle(Brush.radialGradient(listOf(Color(0xFFBBBBB9), Color(0xFFA2A2A0)), oc, 26f), 26f, oc)
                 drawCircle(Color(0xFF6E6E6D), 26f, oc, style = Stroke(1.2f))
@@ -432,11 +432,11 @@ internal fun DiscPlayerScene(
             val a = shown.value
             if (lift.value > 0.02f) {
                 plane(Vec(pcx, pcy, zc), ux, uy) {
-                    drawCircle(Color.Black.copy(alpha = 0.35f * a * (1f - lift.value)), (if (console) 64f else DISC_R) * (1f + lift.value * 0.15f), Offset.Zero)
+                    drawCircle(Color.Black.copy(alpha = 0.35f * a * (1f - lift.value)), (if (console) 72f else DISC_R) * (1f + lift.value * 0.15f), Offset.Zero)
                 }
             }
             plane(Vec(pcx, pcy, discZ), ux, uy) {
-                val r = if (console) 64f else DISC_R
+                val r = if (console) 72f else DISC_R
                 val disc = Path().apply { addOval(Rect(-r, -r, r, r)) }
                 clipPath(disc) {
                     rotate(angle.floatValue, Offset.Zero) {
