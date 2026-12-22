@@ -187,8 +187,9 @@ internal fun DiscPlayerScene(
     val zc = if (isConsole) -14f else if (isPs2) -4f else 0f           // the level of the platter's surround (the PlayStation's middle part is lower than its sides)
     val lidR = if (isConsole) 102f else 87f                               // the PlayStation's round lid
     val lidD = if (isConsole) 2 * lidR else if (isPs2) D - 22f else D_CD   // how deep the lid is (hinge to far edge)
-    val lidX0 = if (isPs2) W * 0.42f else 0f       // the PlayStation 2's lid is only the right part of the top
-    val pcxM = if (isPs2) lidX0 + (W - lidX0) / 2f else W * 0.5f      // the centre of the disc in the box
+    val ovR = if (isPs2) 10f else 0f                // how far the PlayStation 2's top slab sticks out to the right
+    val lidX0 = 0f                                  // the lid starts at the left edge (the PlayStation 2's top is one plain lid)
+    val pcxM = if (isPs2) W * 0.62f else W * 0.5f      // the centre of the disc in the box
     val pcyM = if (isConsole) 129f else if (isPs2) lidD * 0.5f + 2f else D * 0.5f
     val hingeY = if (isConsole) 129f - lidR else 0f
     val lidBaseZ = if (isConsole) -6f else 0f      // the PlayStation's lid: its top, a little above the floor it sits on
@@ -209,7 +210,7 @@ internal fun DiscPlayerScene(
         // moves in a little while everything is closed
         val top = max(lidBaseZ + lidZ, if (shown.value > 0f) discZ + 10f else 0f).coerceAtLeast(14f)
         var minX = Float.MAX_VALUE; var maxX = -Float.MAX_VALUE; var minY = Float.MAX_VALUE; var maxY = -Float.MAX_VALUE
-        for (cx in floatArrayOf(0f, W)) for (cy in floatArrayOf(0f, D)) for (cz in floatArrayOf(-H - 14f, top)) {
+        for (cx in floatArrayOf(0f, W + ovR)) for (cy in floatArrayOf(0f, D)) for (cz in floatArrayOf(-H - 14f, top)) {
             minX = min(minX, view.x(cx, cy, cz)); maxX = max(maxX, view.x(cx, cy, cz))
             minY = min(minY, view.y(cx, cy, cz)); maxY = max(maxY, view.y(cx, cy, cz))
         }
@@ -420,6 +421,8 @@ internal fun DiscPlayerScene(
             plane(Vec(W, 0f, 0f), uy, uz) {
                 drawRect(Brush.verticalGradient(listOf(Color(0xFF28282C), Color(0xFF0B0B0D)), 0f, H), Offset.Zero, Size(D - ov, H))
                 drawLine(Color.White.copy(alpha = 0.09f), Offset(0f, H * 0.62f), Offset(D - ov, H * 0.62f), 1f)
+            }
+            plane(Vec(W + ovR, 0f, 0f), uy, uz) {
                 drawRect(Brush.verticalGradient(listOf(Color(0xFF303035), Color(0xFF131316)), 0f, lipH), Offset.Zero, Size(D, lipH))
                 drawLine(Color.White.copy(alpha = 0.26f), Offset(0f, 0.8f), Offset(D, 0.8f), 1.4f)
                 drawLine(Color.Black.copy(alpha = 0.5f), Offset(0f, lipH), Offset(D, lipH), 1.2f)
@@ -447,10 +450,9 @@ internal fun DiscPlayerScene(
             }
             // the front of the top slab, with the original colour logo and the tiny RESET / power marks on the lid's lip
             plane(Vec(0f, D, 0f), ux, uz) {
-                drawRect(Brush.verticalGradient(listOf(Color(0xFF34343A), Color(0xFF151518)), 0f, lipH), Offset.Zero, Size(W, lipH))
-                drawLine(Color.White.copy(alpha = 0.26f), Offset(0f, 0.8f), Offset(W, 0.8f), 1.5f)
-                drawLine(Color.Black.copy(alpha = 0.5f), Offset(0f, lipH), Offset(W, lipH), 1.2f)
-                drawLine(Color.White.copy(alpha = 0.18f), Offset(lidX0, 0.8f), Offset(lidX0, lipH), 1f)
+                drawRect(Brush.verticalGradient(listOf(Color(0xFF34343A), Color(0xFF151518)), 0f, lipH), Offset.Zero, Size(W + ovR, lipH))
+                drawLine(Color.White.copy(alpha = 0.26f), Offset(0f, 0.8f), Offset(W + ovR, 0.8f), 1.5f)
+                drawLine(Color.Black.copy(alpha = 0.5f), Offset(0f, lipH), Offset(W + ovR, lipH), 1.2f)
                 psLogo?.let { img ->
                     val lh = lipH * 0.7f
                     val lw = lh * img.width / img.height
@@ -464,18 +466,9 @@ internal fun DiscPlayerScene(
             plane(Vec(0f, 0f, 0f), ux, uy) {
                 drawRoundRect(
                     Brush.linearGradient(listOf(Color(0xFF38383E), Color(0xFF1E1E22)), Offset.Zero, Offset(W, D)),
-                    Offset.Zero, Size(W, D), CornerRadius(6f)
+                    Offset.Zero, Size(W + ovR, D), CornerRadius(6f)
                 )
-                drawRoundRect(Color.White.copy(alpha = 0.12f), Offset.Zero, Size(W, D), CornerRadius(6f), style = Stroke(1.2f))
-                // the stripe
-                val sx0 = lidX0 - 14f
-                drawRect(Color(0xFF0C0C0E), Offset(sx0, 0f), Size(14f, D))
-                drawRect(Color.White.copy(alpha = 0.1f), Offset(sx0, 0f), Size(0.9f, D))
-                drawRect(Color.White.copy(alpha = 0.07f), Offset(lidX0 - 0.9f, 0f), Size(0.9f, D))
-                val mark = measurer.measure("PS2", TextStyle(fontSize = (9f / density).sp, fontWeight = FontWeight.Bold, color = Color(0xFF3A3A42)))
-                withTransform({ rotate(90f, Offset(sx0 + 7f, 34f)) }) {
-                    drawText(mark, topLeft = Offset(sx0 + 7f - mark.size.width / 2f, 34f - mark.size.height / 2f))
-                }
+                drawRoundRect(Color.White.copy(alpha = 0.12f), Offset.Zero, Size(W + ovR, D), CornerRadius(6f), style = Stroke(1.2f))
                 // the well of the platter
                 val c = Offset(pcx, pcy)
                 drawCircle(Brush.radialGradient(listOf(Color(0xFF0B0B0D), Color(0xFF212125)), c, 98f), 98f, c)
@@ -570,16 +563,15 @@ internal fun DiscPlayerScene(
         // the lid: a smoked glass plate hinged on the back edge
         fun drawLid() {
             val p = Path().apply {
-                val a = pt(lidX0, 0f, 0f); val b = pt(W, 0f, 0f); val c = pt(W, lidY, lidZ); val d = pt(lidX0, lidY, lidZ)
+                val a = pt(lidX0, 0f, 0f); val b = pt(W + ovR, 0f, 0f); val c = pt(W + ovR, lidY, lidZ); val d = pt(lidX0, lidY, lidZ)
                 moveTo(a.x, a.y); lineTo(b.x, b.y); lineTo(c.x, c.y); lineTo(d.x, d.y); close()
             }
             val near = pt(lidX0, lidY, lidZ)
-            val far = pt(W, 0f, 0f)
+            val far = pt(W + ovR, 0f, 0f)
             if (isPs2) {
                 // the PlayStation 2's lid is plain, opaque black plastic (its underside is a little darker)
                 val under = lid.value > 0.5f
-                drawPath(p, Brush.linearGradient(if (under) listOf(Color(0xFF1B1B1F), Color(0xFF0B0B0D)) else listOf(Color(0xFF34343A), Color(0xFF1D1D21)), near, far))
-                drawPath(p, Brush.linearGradient(listOf(Color.White.copy(alpha = 0f), Color.White.copy(alpha = 0.1f), Color.White.copy(alpha = 0f)), near, far))
+                drawPath(p, Brush.linearGradient(if (under) listOf(Color(0xFF1B1B1F), Color(0xFF0B0B0D)) else listOf(Color(0xFF2C2C31), Color(0xFF232327)), near, far))
                 drawPath(p, Color.White.copy(alpha = 0.3f), style = Stroke(1.4f))
                 return
             }

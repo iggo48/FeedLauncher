@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.34.2
+- PS2 Slim model: the top is one plain lid across the whole width (no stripe or separate left panel); the top slab sticks out a little to the front and to the right.
+
 ## 1.34.1
 - PS2 Slim model: no memory card flaps, controller ports or USB ports; the top slab now sticks out past the front panel.
 
