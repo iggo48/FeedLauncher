@@ -666,4 +666,5 @@
     <string name="settings_update_token_save">Save</string>
     <string name="settings_update_token_remove">Sign out</string>
     <string name="settings_update_token_hint">Create it at github.com/settings/personal-access-tokens: a fine-grained token for the FeedLauncher repository with read-only access to Actions and Contents. If the gh tool is signed in on this computer, its login is used when no token is saved here.</string>
+    <string name="settings_open_cd">Settings</string>
 </resources>

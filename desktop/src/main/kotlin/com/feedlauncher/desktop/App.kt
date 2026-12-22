@@ -2,6 +2,12 @@ package com.feedlauncher.desktop
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import com.feedlauncher.app.ui.screens.DesktopVideo
@@ -211,6 +217,26 @@ fun FeedLauncherDesktopApp() {
                         )
                     }
 
+
+                    // Settings: a small button in the bottom-left corner of the window, on every tab (the full-screen pages below cover it)
+                    if (!state.isMenuOpen) {
+                        androidx.compose.material3.Surface(
+                            onClick = { vm.openMenu() },
+                            shape = androidx.compose.foundation.shape.CircleShape,
+                            color = androidx.compose.material3.MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
+                            shadowElevation = 3.dp,
+                            modifier = Modifier.align(Alignment.BottomStart).padding(start = 14.dp, bottom = 14.dp).size(42.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                                androidx.compose.material3.Icon(
+                                    androidx.compose.material.icons.Icons.Filled.Settings,
+                                    contentDescription = stringResource(R.string.settings_open_cd),
+                                    tint = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                        }
+                    }
 
                     var showMenuAddFeedDialog by remember { mutableStateOf(false) }
 
