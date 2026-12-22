@@ -642,4 +642,5 @@
     <string name="shelf_tracks">%1$d tracks</string>
     <string name="shelf_unreadable">%1$d sectors could not be read while ripping.</string>
     <string name="shelf_cannot_play">Cannot play %1$s</string>
+    <string name="disc_virtual">Virtual disc (FLAC)</string>
 </resources>

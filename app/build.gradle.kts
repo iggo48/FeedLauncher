@@ -24,8 +24,8 @@ android {
         applicationId = "com.feedlauncher.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 52
-        versionName = "1.24.1"
+        versionCode = 53
+        versionName = "1.24.2"
 
         vectorDrawables {
             useSupportLibrary = true

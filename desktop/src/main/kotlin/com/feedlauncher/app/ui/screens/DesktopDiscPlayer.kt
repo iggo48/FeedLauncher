@@ -196,15 +196,19 @@ internal fun DiscPlayerScene(
             drawRect(Brush.verticalGradient(listOf(Color(0xFF303034), Color(0xFF111113)), 0f, H), size = Size(W, H))
             drawLine(Color.White.copy(alpha = 0.18f), Offset(0f, 0.8f), Offset(W, 0.8f), 1.6f)
             // OLED display
-            drawRoundRect(Color(0xFF050505), Offset(W * 0.30f, 8f), Size(W * 0.27f, 22f), CornerRadius(2f))
+            val dx = W * 0.20f
+            val dw = W * 0.38f
+            drawRoundRect(Color(0xFF050505), Offset(dx, 6f), Size(dw, 26f), CornerRadius(2.5f))
+            drawRoundRect(Color.White.copy(alpha = 0.12f), Offset(dx, 6f), Size(dw, 26f), CornerRadius(2.5f), style = Stroke(0.8f))
             val layout = measurer.measure(
                 readout(),
                 TextStyle(
-                    fontSize = (12.5f / density).sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold,
+                    fontSize = (11f / density).sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold,
                     color = Color(0xFFFFA43A)
                 )
             )
-            drawText(layout, topLeft = Offset(W * 0.30f + 6f, 19f - layout.size.height / 2f))
+            // centred in the display, and never wider than it
+            drawText(layout, topLeft = Offset(dx + ((dw - layout.size.width) / 2f).coerceAtLeast(3f), 19f - layout.size.height / 2f))
             // jacks and buttons
             for (cx in floatArrayOf(0.07f, 0.14f)) {
                 drawCircle(Color(0xFF050506), 4.2f, Offset(W * cx, H * 0.5f))

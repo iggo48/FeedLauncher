@@ -119,25 +119,20 @@ private fun rememberLibraryFolderPicker(onPicked: (File) -> Unit): () -> Unit {
 @Composable
 internal fun ShelfScreen(containerColor: Color) {
     LaunchedEffect(Unit) { withContext(Dispatchers.IO) { RipLibrary.scan() } }
-    val album = ShelfController.current
     Column(modifier = Modifier.fillMaxSize().background(containerColor)) {
-        ShelfHeader(album)
-        if (album == null) ShelfGrid() else ShelfNowPlaying(album, containerColor)
+        ShelfHeader()
+        ShelfGrid()
     }
 }
 
 @Composable
-private fun ShelfHeader(album: ShelfAlbum?) {
+private fun ShelfHeader() {
     val pickFolder = rememberLibraryFolderPicker { RipLibrary.setRoot(it) }
     Row(
         modifier = Modifier.fillMaxWidth().padding(start = 10.dp, end = 6.dp, top = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        if (album != null) {
-            IconButton(onClick = { ShelfController.close() }) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.shelf_back))
-            }
-        } else Spacer(Modifier.width(6.dp))
+        Spacer(Modifier.width(6.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(stringResource(R.string.shelf_title), fontWeight = FontWeight.Bold, fontSize = 18.sp)
             Text(
@@ -237,7 +232,7 @@ private fun AlbumOnShelf(album: ShelfAlbum, onDelete: () -> Unit) {
 }
 
 @Composable
-private fun ShelfNowPlaying(album: ShelfAlbum, containerColor: Color) {
+internal fun ShelfNowPlaying(album: ShelfAlbum, containerColor: Color) {
     // the disc is put into the player a moment after the screen appears, so the loading animation is seen
     var inside by remember(album) { mutableStateOf(false) }
     LaunchedEffect(album) { delay(250); inside = true }

@@ -25,7 +25,7 @@ import kotlin.concurrent.thread
 object ShelfController {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    /** True while the shelf is shown instead of the disc player. */
+    /** True while the shelf (the album picker) is shown instead of the player. */
     var showShelf by mutableStateOf(false)
     var current by mutableStateOf<ShelfAlbum?>(null); private set
     var trackIndex by mutableIntStateOf(0); private set
@@ -46,16 +46,16 @@ object ShelfController {
     @Volatile private var ended = false
     private var ticker: Job? = null
 
-    /** Takes [album] off the shelf and starts it (or only loads it when [autoplay] is false). */
+    /** Takes [album] off the shelf and puts it into the player as a virtual disc, then starts it (or only loads it when [autoplay] is false). */
     fun open(album: ShelfAlbum, autoplay: Boolean = true) {
         DiscController.stopPlayback()
         current = album
-        showShelf = true
+        showShelf = false
         playTrack(0, autoplay = autoplay)
         ensureTicker()
     }
 
-    /** Back to the shelf: the music stops. */
+    /** Ejects the virtual disc: the music stops and the player shows the drive again. */
     fun close() {
         stopSound()
         current = null
@@ -115,11 +115,10 @@ object ShelfController {
         }
     }
 
-    /** The disc player starts: the shelf goes quiet (the album stays open, so it can be continued). */
+    /** A real disc starts playing: the virtual disc is ejected, so the player shows the real one. */
     fun stopForDisc() {
         if (current == null) return
-        stopSound()
-        playing = false; loading = false
+        close()
     }
 
     private fun stopSound() {

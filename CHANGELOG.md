@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.24.2
+- Discs: the shelf only picks an album; it opens in the Player tab as a virtual disc (same player scene, controls and track list) and the eject button returns to the real drive. A real disc starting to play ejects the virtual one.
+- Discs: the player display is bigger and the text is centred in it, so "FLAC 12  01:26" fits.
+
 ## 1.24.1
 - Discs: ripping now downloads the cover even when its address redirects from http to https (Cover Art Archive does), logs why a cover could not be fetched, and falls back to an iTunes cover.
 - Shelf: albums that were ripped without a cover get one looked up in the background (saved as cover.jpg; it is not added inside the FLAC files of an album that was already ripped).

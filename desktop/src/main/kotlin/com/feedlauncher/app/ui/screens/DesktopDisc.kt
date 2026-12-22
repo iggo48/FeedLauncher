@@ -93,6 +93,15 @@ internal fun DiscTabScreen(containerColor: Color) {
         onDispose { DiscController.setVisible(false) }
     }
     if (ShelfController.showShelf) { ShelfScreen(containerColor); return }
+    // an album picked on the shelf sits in the player as a virtual disc until it is ejected
+    val virtual = ShelfController.current
+    if (virtual != null) {
+        Column(modifier = Modifier.fillMaxSize().background(containerColor)) {
+            DiscHeader()
+            ShelfNowPlaying(virtual, containerColor)
+        }
+        return
+    }
     val phase = DiscController.phase
     val meta = DiscController.meta
     val tocNow = DiscController.toc
@@ -153,13 +162,16 @@ private fun DiscHeader() {
     var menu by remember { mutableStateOf(false) }
     val drives = DiscController.drives
     val selected = drives.firstOrNull { it.id == DiscController.selectedDrive }
+    val virtual = ShelfController.current
     Row(
         modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 6.dp, top = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(stringResource(R.string.tab_disc), fontWeight = FontWeight.Bold, fontSize = 18.sp)
-            if (selected != null) {
+            if (virtual != null) {
+                Text(stringResource(R.string.disc_virtual), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            } else if (selected != null) {
                 if (drives.size > 1) {
                     Box {
                         Row(
@@ -182,7 +194,11 @@ private fun DiscHeader() {
         }
         ModeToggle()
         Spacer(Modifier.width(4.dp))
-        if (selected != null) {
+        if (virtual != null) {
+            IconButton(onClick = { ShelfController.close() }) {
+                Icon(Icons.Filled.Eject, contentDescription = stringResource(R.string.disc_eject), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        } else if (selected != null) {
             val tray = DiscController.phase == DiscPhase.TRAY_OPEN
             IconButton(onClick = { DiscController.eject() }) {
                 Icon(

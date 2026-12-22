@@ -642,4 +642,5 @@
     <string name="shelf_tracks">%1$d utworów</string>
     <string name="shelf_unreadable">Podczas zgrywania nie udało się odczytać %1$d sektorów.</string>
     <string name="shelf_cannot_play">Nie można odtworzyć %1$s</string>
+    <string name="disc_virtual">Wirtualna płyta (FLAC)</string>
 </resources>
