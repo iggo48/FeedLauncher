@@ -3,6 +3,8 @@ package android.graphics
 import java.awt.image.BufferedImage
 import java.io.File
 import javax.imageio.ImageIO
+import androidx.compose.ui.graphics.toAwtImage
+import androidx.compose.ui.graphics.toComposeImageBitmap
 
 class Bitmap(internal val image: BufferedImage) {
     val width: Int get() = image.width
@@ -35,7 +37,10 @@ object BitmapFactory {
             }
             return null
         }
-        val img = ImageIO.read(file) ?: return null
+        // ImageIO does not know every JPEG / PNG / WebP flavour (CMYK, progressive variants, WebP): Skia is the fallback
+        val img = (try { ImageIO.read(file) } catch (_: Exception) { null })
+            ?: (try { org.jetbrains.skia.Image.makeFromEncoded(file.readBytes()).toComposeImageBitmap().toAwtImage() } catch (_: Throwable) { null })
+            ?: return null
         val s = (opts?.inSampleSize ?: 1).coerceAtLeast(1)
         if (s == 1) return Bitmap(img)
         val w = (img.width / s).coerceAtLeast(1)

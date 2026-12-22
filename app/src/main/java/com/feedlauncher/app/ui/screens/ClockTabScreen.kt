@@ -98,6 +98,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -523,6 +524,45 @@ suspend fun resolveWallpaperAccent(wallpaperId: String, customPath: String?): Co
     }
 }
 
+/**
+ * A wallpaper picture from a file. It is decoded here (down-sampled to at most ~2500 px) instead of being handed to the
+ * image loader as a file: URL, which came up blank on Windows (a black or white screen). If decoding fails the image
+ * loader is tried with the file itself.
+ */
+@Composable
+internal fun LocalWallpaperImage(path: String, version: Int, contentDescription: String?, modifier: Modifier = Modifier) {
+    var failed by remember(path, version) { mutableStateOf(false) }
+    val bitmap by produceState<ImageBitmap?>(initialValue = null, path, version) {
+        value = withContext(Dispatchers.IO) {
+            try {
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeFile(path, bounds)
+                var sample = 1
+                while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 2500) sample *= 2
+                BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sample })?.asImageBitmap()
+            } catch (_: Throwable) {
+                null
+            }
+        }
+        if (value == null) failed = true
+    }
+    val loaded = bitmap
+    when {
+        loaded != null -> androidx.compose.foundation.Image(
+            bitmap = loaded,
+            contentDescription = contentDescription,
+            contentScale = ContentScale.Crop,
+            modifier = modifier
+        )
+        failed -> AsyncImage(
+            model = File(path),
+            contentDescription = contentDescription,
+            contentScale = ContentScale.Crop,
+            modifier = modifier
+        )
+    }
+}
+
 private val StarSeedCoords = listOf(
     Triple(0.08f, 0.12f, 1.8f), Triple(0.18f, 0.24f, 1.2f), Triple(0.27f, 0.08f, 2.2f),
     Triple(0.35f, 0.19f, 1.1f), Triple(0.46f, 0.11f, 1.6f), Triple(0.58f, 0.07f, 2.0f),
@@ -808,10 +848,10 @@ fun ClockTabScreen(
     ) {
         // 1. Wallpaper Layer
         if (usingCustomWallpaper && customWallpaperPath != null) {
-            AsyncImage(
-                model = "${File(customWallpaperPath!!).toURI()}?v=$customImageVersion",
+            LocalWallpaperImage(
+                path = customWallpaperPath!!,
+                version = customImageVersion,
                 contentDescription = stringResource(R.string.wallpaper_selected_cd),
-                contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
             )
             Box(
@@ -1168,10 +1208,10 @@ fun ClockTabScreen(
                                         onClockSettingsChanged()
                                     }
                                 ) {
-                                    AsyncImage(
-                                        model = "${File(customWallpaperPath!!).toURI()}?v=$customImageVersion",
+                                    LocalWallpaperImage(
+                                        path = customWallpaperPath!!,
+                                        version = customImageVersion,
                                         contentDescription = stringResource(R.string.wallpaper_custom_cd),
-                                        contentScale = ContentScale.Crop,
                                         modifier = Modifier.fillMaxSize()
                                     )
                                 }

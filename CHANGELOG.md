@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.30.1
+- Fix: a custom / downloaded / gallery wallpaper showed as a black or white screen on the desktop. The picture is now decoded by the app itself (down-sampled, with a second decoder for CMYK / WebP files) instead of being loaded through a file: URL; the image loader is only the fallback.
+
 ## 1.30.0
 - Wallpaper catalogue: "Browse wallpapers online" in the clock / wallpaper sheet opens a searchable catalogue (wallhaven.cc, safe-for-work only): search box, Popular / Latest / Random, topic chips, endless scrolling; tall pictures on a phone, wide ones on the desktop. Tap a picture to use it.
 - New accent "from the wallpaper" in the palette: the theme accent follows the colour of the current wallpaper (a built-in one gives its accent, a picture its most vivid hue) and changes with it.
