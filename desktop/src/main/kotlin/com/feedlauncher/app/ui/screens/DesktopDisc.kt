@@ -148,6 +148,7 @@ internal fun DiscTabScreen(containerColor: Color) {
         else -> 0f
     }
     val psxPrint = if (isPsx && psxGame != null) DiscPrint(
+        ps2 = psxGame.ps2,
         title = psxGame.title?.let { shortGameTitle(it) } ?: psxGame.serial,
         serial = psxGame.serial, region = psxGame.region,
         accent = psxGame.accent?.let { Color(it) } ?: Color(0xFF8A8A96)
@@ -168,7 +169,8 @@ internal fun DiscTabScreen(containerColor: Color) {
                     standalone = !placed,
                     waiting = phase == DiscPhase.NO_DISC || phase == DiscPhase.TRAY_OPEN,
                     waitingLabel = stringResource(R.string.disc_insert_label),
-                    console = isPsx,
+                    console = isPsx && psxGame?.ps2 != true,
+                    ps2 = isPsx && psxGame?.ps2 == true,
                     print = psxPrint,
                     // the PlayStation's lid stays open, so the printed disc can be seen turning
                     trayOpen = placed && isPsx && !DiscController.psxLidShut,
@@ -285,11 +287,12 @@ private fun shortGameTitle(name: String): String = name.replace(Regex("\\s*\\((?
 @Composable
 private fun PsxInfoPanel() {
     val game = DiscController.psx ?: return
+    val ps2 = game.ps2
     Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
-        Text(stringResource(R.string.disc_psx_badge), fontSize = 11.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.primary)
+        Text(stringResource(if (ps2) R.string.disc_ps2_badge else R.string.disc_psx_badge), fontSize = 11.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.primary)
         Spacer(Modifier.height(4.dp))
         Text(
-            game.title ?: stringResource(if (DiscController.psxLooking) R.string.disc_psx_lookup else R.string.disc_psx_unknown),
+            game.title ?: stringResource(if (DiscController.psxLooking) R.string.disc_psx_lookup else if (ps2) R.string.disc_ps2_unknown else R.string.disc_psx_unknown),
             fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 3, overflow = TextOverflow.Ellipsis
         )
         Spacer(Modifier.height(2.dp))
@@ -302,15 +305,15 @@ private fun PsxInfoPanel() {
         androidx.compose.material3.Button(
             onClick = { DiscController.playPsx() },
             enabled = !running,
-            modifier = Modifier.gamepadItem(key = "psx_play", a = GamepadAction(R.string.disc_psx_play) { DiscController.playPsx() })
+            modifier = Modifier.gamepadItem(key = "psx_play", a = GamepadAction(if (ps2) R.string.disc_ps2_play else R.string.disc_psx_play) { DiscController.playPsx() })
         ) {
             Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))
-            Text(stringResource(if (running) R.string.disc_psx_running else R.string.disc_psx_play), fontSize = 14.sp)
+            Text(stringResource(if (running) (if (ps2) R.string.disc_ps2_running else R.string.disc_psx_running) else (if (ps2) R.string.disc_ps2_play else R.string.disc_psx_play)), fontSize = 14.sp)
         }
         if (DiscController.psxError != null) {
             Spacer(Modifier.height(8.dp))
-            Text(stringResource(R.string.disc_psx_no_duck), fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
+            Text(stringResource(if (ps2) R.string.disc_ps2_no_emu else R.string.disc_psx_no_duck), fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
         }
     }
 }

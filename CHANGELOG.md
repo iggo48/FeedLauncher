@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.34.0
+- Disc player: PlayStation 2 game discs are recognised (BOOT2 in SYSTEM.CNF). The disc is looked up in the Redump / libretro database (name, box art), drawn with a PlayStation 2 print, put into a new 3D model of the PS2 Slim (left panel, PS2 stripe, lid on the right that closes after the game starts, memory card flaps, controller ports, USB, vents), and "Play in PCSX2" starts the game from the drive.
+
 ## 1.33.2
 - "Insert a disc" screen: only the sample audio CD is shown (the smaller PlayStation disc is gone); it sits where the inserted disc will appear.
 

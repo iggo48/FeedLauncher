@@ -163,9 +163,10 @@ object DiscController {
         psxError = null
         scope.launch {
             val target = if (com.feedlauncher.desktop.platform.Os.isWindows) "\\\\.\\" + drive.trimEnd('\\', '/') else drive
-            val proc = com.feedlauncher.app.data.startEmulator("duckstation", target)
-            if (proc == null) { psxError = "notfound"; DiscLog.log("psx: DuckStation could not be started for $target"); return@launch }
-            DiscLog.log("psx: DuckStation started for $target")
+            val emulator = if (psx?.ps2 == true) "pcsx2" else "duckstation"
+            val proc = com.feedlauncher.app.data.startEmulator(emulator, target)
+            if (proc == null) { psxError = "notfound"; DiscLog.log("psx: $emulator could not be started for $target"); return@launch }
+            DiscLog.log("psx: $emulator started for $target")
             psxRunning = true
             // the lid shuts, then the launcher steps aside for the game
             psxLidShut = true

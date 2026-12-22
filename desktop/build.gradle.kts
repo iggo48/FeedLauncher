@@ -8,7 +8,7 @@ plugins {
 }
 
 group = "com.feedlauncher"
-version = "1.33.2"
+version = "1.34.0"
 
 java {
     sourceCompatibility = JavaVersion.VERSION_17
@@ -118,7 +118,7 @@ compose.desktop {
             // jpackage trims the bundled Java runtime; these modules are needed at runtime (SQLite, HTTPS, XML, ...)
             modules("java.sql", "java.instrument", "java.naming", "java.net.http", "java.management", "jdk.unsupported", "jdk.crypto.ec", "jdk.localedata")
             packageName = "feedlauncher"
-            packageVersion = "1.33.2"
+            packageVersion = "1.34.0"
             description = "FeedLauncher for desktop"
             windows {
                 menuGroup = "FeedLauncher"

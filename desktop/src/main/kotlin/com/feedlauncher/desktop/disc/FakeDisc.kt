@@ -19,6 +19,9 @@ class FakeDisc : DiscBackend {
         if (!name.equals("SYSTEM.CNF", true) || drive != "fake0") return null
         if (p.contains('/') || p.contains('\\')) return DiscFiles.readFromImage(p, name)
         val boot = p.substring(0, 4) + "_" + p.substring(5, 8) + "." + p.substring(8)
+        // FEEDLAUNCHER_FAKE_PS2=1 makes it a PlayStation 2 disc (BOOT2 line)
+        if (System.getenv("FEEDLAUNCHER_FAKE_PS2") == "1")
+            return "BOOT2 = cdrom0:\\$boot;1\r\nVER = 1.00\r\nVMODE = NTSC\r\n".toByteArray(Charsets.ISO_8859_1)
         return "BOOT = cdrom:\\$boot;1\r\nTCB = 4\r\nEVENT = 10\r\nSTACK = 801FFF00\r\n".toByteArray(Charsets.ISO_8859_1)
     }
 

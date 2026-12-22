@@ -56,6 +56,9 @@ import kotlin.math.sin
 private const val W_CD = 300f       // width of the box (the CD player)
 private const val D_CD = 250f       // depth
 private const val H_CD = 38f        // height of the body
+private const val W_PS2 = 330f      // the PlayStation 2 Slim: wide, deep and very flat
+private const val D_PS2 = 218f
+private const val H_PS2 = 40f
 private const val DISC_R = 82f      // radius of a CD in these units
 private const val LIFT = 190f       // how high the disc hovers above the box while it is put in / taken out
 private const val LID_MAX = 66f     // degrees the lid opens
@@ -73,7 +76,7 @@ private class View(yawDeg: Float, pitchDeg: Float) {
 private class Vec(val x: Float, val y: Float, val z: Float)
 
 /** What is printed on a PlayStation 1 disc: the name of the game, its serial and region, and an accent colour taken from its box art. */
-internal class DiscPrint(val title: String, val serial: String, val region: String, val accent: Color)
+internal class DiscPrint(val title: String, val serial: String, val region: String, val accent: Color, val ps2: Boolean = false)
 
 /** The player with its lid, a disc that is lowered into it / lifted out of it, and the disc spinning inside. */
 @Composable
@@ -91,6 +94,8 @@ internal fun DiscPlayerScene(
     readout: () -> String,
     /** Draw a PlayStation 1 instead of the CD player; [print] is drawn on the disc when there is no picture of it ([face]). */
     console: Boolean = false,
+    /** Draw a PlayStation 2 Slim (the disc under its lid, which is the right part of the top). */
+    ps2: Boolean = false,
     print: DiscPrint? = null,
     modifier: Modifier = Modifier
 ) {
@@ -142,7 +147,8 @@ internal fun DiscPlayerScene(
     }
     // the model of the player stays as it was while it fades away, and changes (CD player <-> PlayStation) only when a new one appears
     var isConsole by remember { androidx.compose.runtime.mutableStateOf(console) }
-    LaunchedEffect(standalone, console) { if (!standalone) isConsole = console }
+    var isPs2 by remember { androidx.compose.runtime.mutableStateOf(ps2) }
+    LaunchedEffect(standalone, console, ps2) { if (!standalone) { isConsole = console; isPs2 = ps2 } }
 
     // --- spin: the speed eases between "reading" (fast) and "playing" (slow) ---
     val easedSpeed by animateFloatAsState(speed, animationSpec = tween(1600, easing = FastOutSlowInEasing), label = "discSpeed")
@@ -172,15 +178,18 @@ internal fun DiscPlayerScene(
             filterQuality = FilterQuality.High
         )
     }
-    val W = if (isConsole) 356f else W_CD
-    val D = if (isConsole) 253f else D_CD
-    val H = if (isConsole) 54f else H_CD
+    val W = if (isConsole) 356f else if (isPs2) W_PS2 else W_CD
+    val D = if (isConsole) 253f else if (isPs2) D_PS2 else D_CD
+    val H = if (isConsole) 54f else if (isPs2) H_PS2 else H_CD
     val psLogo = remember {
         try { DiscPlayerLogo::class.java.getResourceAsStream("/ps-logo.png")?.use { androidx.compose.ui.res.loadImageBitmap(it) } } catch (_: Exception) { null }
     }
-    val zc = if (isConsole) -14f else 0f           // the level of the platter's surround (the PlayStation's middle part is lower than its sides)
+    val zc = if (isConsole) -14f else if (isPs2) -4f else 0f           // the level of the platter's surround (the PlayStation's middle part is lower than its sides)
     val lidR = if (isConsole) 102f else 87f                               // the PlayStation's round lid
-    val lidD = if (isConsole) 2 * lidR else D_CD   // how deep the lid is (hinge to far edge)
+    val lidD = if (isConsole) 2 * lidR else if (isPs2) D - 22f else D_CD   // how deep the lid is (hinge to far edge)
+    val lidX0 = if (isPs2) W * 0.42f else 0f       // the PlayStation 2's lid is only the right part of the top
+    val pcxM = if (isPs2) lidX0 + (W - lidX0) / 2f else W * 0.5f      // the centre of the disc in the box
+    val pcyM = if (isConsole) 129f else if (isPs2) lidD * 0.5f + 2f else D * 0.5f
     val hingeY = if (isConsole) 129f - lidR else 0f
     val lidBaseZ = if (isConsole) -6f else 0f      // the PlayStation's lid: its top, a little above the floor it sits on
     val measurer = rememberTextMeasurer()
@@ -207,8 +216,8 @@ internal fun DiscPlayerScene(
         // with no player (device = 0) the camera frames the stage: the disc (or the two sample discs), the floor and the reflection
         val dc = device.value
         if (dc < 0.999f) {
-            val pcx0 = W * 0.5f
-            val pcy0 = if (isConsole) 129f else D * 0.5f
+            val pcx0 = pcxM
+            val pcy0 = pcyM
             val hw = discR * 1.4f
             var dMinX = Float.MAX_VALUE; var dMaxX = -Float.MAX_VALUE; var dMinY = Float.MAX_VALUE; var dMaxY = -Float.MAX_VALUE
             for (px in floatArrayOf(pcx0 - hw, pcx0 + hw)) for (py in floatArrayOf(pcy0 - discR * 1.15f, pcy0 + discR * 2.3f)) {
@@ -248,8 +257,8 @@ internal fun DiscPlayerScene(
         val ux = Vec(1f, 0f, 0f)
         val uy = Vec(0f, 1f, 0f)
         val uz = Vec(0f, 0f, -1f)
-        val pcx = W * 0.5f
-        val pcy = if (isConsole) 129f else D * 0.5f
+        val pcx = pcxM
+        val pcy = pcyM
 
         // the player (everything but the disc) fades in and out as a layer
         fun deviceLayer(block: DrawScope.() -> Unit) {
@@ -402,9 +411,110 @@ internal fun DiscPlayerScene(
             }
         }
 
+        // ---- the PlayStation 2 Slim: a flat black box. Its top is a left panel, a narrow stripe with the PS2 mark and the lid (the right
+        // part), which opens at the back; the front carries the memory card flaps, controller ports, eject button, USB ports and vents ----
+        fun drawPs2Body() {
+            // the right side, with the stepped lip of the lid
+            plane(Vec(W, 0f, 0f), uy, uz) {
+                drawRect(Brush.verticalGradient(listOf(Color(0xFF28282C), Color(0xFF0B0B0D)), 0f, H), Offset.Zero, Size(D, H))
+                drawLine(Color.White.copy(alpha = 0.14f), Offset(0f, H * 0.34f), Offset(D, H * 0.34f), 1f)
+                drawLine(Color.White.copy(alpha = 0.09f), Offset(0f, H * 0.62f), Offset(D, H * 0.62f), 1f)
+                drawLine(Color.White.copy(alpha = 0.24f), Offset(0f, 0.8f), Offset(D, 0.8f), 1.4f)
+            }
+            // the front
+            plane(Vec(0f, D, 0f), ux, uz) {
+                drawRect(Brush.verticalGradient(listOf(Color(0xFF2D2D32), Color(0xFF101012)), 0f, H), Offset.Zero, Size(W, H))
+                drawLine(Color.White.copy(alpha = 0.22f), Offset(0f, 0.8f), Offset(W, 0.8f), 1.5f)
+                // the lid overhangs the front: a dark shadow line and the lip of the lid
+                drawRect(Color.Black.copy(alpha = 0.45f), Offset(lidX0, H * 0.30f), Size(W - lidX0, 1.6f))
+                drawLine(Color.White.copy(alpha = 0.16f), Offset(lidX0, H * 0.30f + 2.4f), Offset(W, H * 0.30f + 2.4f), 0.8f)
+                // the two memory card flaps
+                for (i in 0..1) {
+                    val fx = W * (0.035f + i * 0.172f)
+                    val fw = W * 0.155f
+                    drawRoundRect(Color(0xFF1F1F23), Offset(fx, H * 0.08f), Size(fw, H * 0.30f), CornerRadius(2f))
+                    drawRoundRect(Color.White.copy(alpha = 0.13f), Offset(fx, H * 0.08f), Size(fw, H * 0.30f), CornerRadius(2f), style = Stroke(0.8f))
+                    val t = measurer.measure("MEMORY CARD", TextStyle(fontSize = (3.7f / density).sp, color = Color(0xFF74747C)))
+                    drawText(t, topLeft = Offset(fx + (fw - t.size.width) / 2f, H * 0.23f - t.size.height / 2f))
+                }
+                // the controller ports: two groups of three sockets
+                for (g in 0..1) {
+                    val gx = W * (0.03f + g * 0.178f)
+                    val gw = W * 0.158f
+                    drawRoundRect(Color(0xFF060608), Offset(gx, H * 0.50f), Size(gw, H * 0.40f), CornerRadius(3.5f))
+                    drawRoundRect(Color.White.copy(alpha = 0.12f), Offset(gx, H * 0.50f), Size(gw, H * 0.40f), CornerRadius(3.5f), style = Stroke(0.8f))
+                    for (k in 0..2) {
+                        val cx = gx + gw * (0.17f + k * 0.33f)
+                        for (d in 0..3) drawCircle(Color(0xFF45454C), 0.95f, Offset(cx + (d - 1.5f) * 2.3f, H * 0.70f))
+                    }
+                }
+                // the eject button
+                val ex = W * 0.405f
+                drawRoundRect(Color(0xFF202024), Offset(ex, H * 0.08f), Size(W * 0.085f, H * 0.2f), CornerRadius(2f))
+                drawRoundRect(Color.White.copy(alpha = 0.14f), Offset(ex, H * 0.08f), Size(W * 0.085f, H * 0.2f), CornerRadius(2f), style = Stroke(0.7f))
+                val tri = Path().apply {
+                    val cx = ex + W * 0.0425f; val cy = H * 0.18f
+                    moveTo(cx, cy - 2.4f); lineTo(cx + 3f, cy + 1.2f); lineTo(cx - 3f, cy + 1.2f); close()
+                    moveTo(cx - 3f, cy + 2.3f); lineTo(cx + 3f, cy + 2.3f); lineTo(cx + 3f, cy + 2.9f); lineTo(cx - 3f, cy + 2.9f); close()
+                }
+                drawPath(tri, Color(0xFF5FA2F2))
+                // the two USB ports
+                for (i in 0..1) {
+                    val ux0 = W * (0.47f + i * 0.092f)
+                    drawRoundRect(Color(0xFF3A3A40), Offset(ux0, H * 0.46f), Size(W * 0.075f, H * 0.42f), CornerRadius(1.5f))
+                    drawRoundRect(Color(0xFF050506), Offset(ux0 + 1.6f, H * 0.46f + 1.6f), Size(W * 0.075f - 3.2f, H * 0.42f - 3.2f), CornerRadius(1f))
+                    drawRect(Color(0xFF6A6A72), Offset(ux0 + 3f, H * 0.62f), Size(W * 0.075f - 6f, 1.4f))
+                }
+                // the vents
+                for (i in 0..3) drawRoundRect(Color.Black.copy(alpha = 0.85f), Offset(W * 0.70f, H * 0.44f + i * H * 0.115f), Size(W * 0.17f, 2.4f), CornerRadius(1f))
+                // the IR receiver
+                drawRoundRect(Color(0xFF0B0B0E), Offset(W * 0.925f, H * 0.42f), Size(W * 0.038f, H * 0.36f), CornerRadius(1.5f))
+                drawRoundRect(Color.White.copy(alpha = 0.12f), Offset(W * 0.925f, H * 0.42f), Size(W * 0.038f, H * 0.36f), CornerRadius(1.5f), style = Stroke(0.7f))
+                // the original colour logo on the lip under the lid, and the tiny RESET / power marks
+                psLogo?.let { img ->
+                    val lw = W * 0.034f
+                    val lh = lw * img.height / img.width
+                    drawImage(img, dstOffset = androidx.compose.ui.unit.IntOffset((W * 0.60f).toInt(), (H * 0.085f).toInt()), dstSize = androidx.compose.ui.unit.IntSize(lw.toInt(), lh.toInt()), filterQuality = FilterQuality.High)
+                }
+                val reset = measurer.measure("RESET", TextStyle(fontSize = (3.6f / density).sp, color = Color(0xFF7A7A82)))
+                drawText(reset, topLeft = Offset(W * 0.855f, H * 0.12f))
+                drawCircle(Color(0xFF3BC4B4), 1.1f, Offset(W * 0.94f, H * 0.18f))
+            }
+            // the top: the left panel, the stripe with the PS2 mark and, on the right, the lid's recess with the platter
+            plane(Vec(0f, 0f, 0f), ux, uy) {
+                drawRoundRect(
+                    Brush.linearGradient(listOf(Color(0xFF38383E), Color(0xFF1E1E22)), Offset.Zero, Offset(W, D)),
+                    Offset.Zero, Size(W, D), CornerRadius(6f)
+                )
+                drawRoundRect(Color.White.copy(alpha = 0.12f), Offset.Zero, Size(W, D), CornerRadius(6f), style = Stroke(1.2f))
+                // the stripe
+                val sx0 = lidX0 - 14f
+                drawRect(Color(0xFF0C0C0E), Offset(sx0, 0f), Size(14f, D))
+                drawRect(Color.White.copy(alpha = 0.1f), Offset(sx0, 0f), Size(0.9f, D))
+                drawRect(Color.White.copy(alpha = 0.07f), Offset(lidX0 - 0.9f, 0f), Size(0.9f, D))
+                val mark = measurer.measure("PS2", TextStyle(fontSize = (9f / density).sp, fontWeight = FontWeight.Bold, color = Color(0xFF3A3A42)))
+                withTransform({ rotate(90f, Offset(sx0 + 7f, 34f)) }) {
+                    drawText(mark, topLeft = Offset(sx0 + 7f - mark.size.width / 2f, 34f - mark.size.height / 2f))
+                }
+                // the well of the platter
+                val c = Offset(pcx, pcy)
+                drawCircle(Brush.radialGradient(listOf(Color(0xFF0B0B0D), Color(0xFF212125)), c, 98f), 98f, c)
+                drawCircle(Color.White.copy(alpha = 0.1f), 98f, c, style = Stroke(1.2f))
+                drawCircle(Color.White.copy(alpha = 0.06f), 70f, c, style = Stroke(0.8f))
+                // the laser sled
+                val sled = Path().apply { moveTo(pcx - 8f, pcy + 14f); lineTo(pcx + 50f, pcy + 70f); lineTo(pcx + 62f, pcy + 62f); lineTo(pcx + 8f, pcy + 8f); close() }
+                drawPath(sled, Color(0xFF2B2B30))
+                drawPath(sled, Color.White.copy(alpha = 0.12f), style = Stroke(0.8f))
+                drawCircle(Color(0xFF55555B), 20f, c)
+                drawCircle(Color(0xFF16161A), 14f, c)
+                drawCircle(Color.White.copy(alpha = 0.25f), 20f, c, style = Stroke(1.1f))
+            }
+        }
+
         deviceLayer {
         drawBoxShadow()
         if (isConsole) drawPsxBody()
+        else if (isPs2) drawPs2Body()
         else {
         // right side
         plane(Vec(W, 0f, 0f), uy, uz) {
@@ -480,11 +590,19 @@ internal fun DiscPlayerScene(
         // the lid: a smoked glass plate hinged on the back edge
         fun drawLid() {
             val p = Path().apply {
-                val a = pt(0f, 0f, 0f); val b = pt(W, 0f, 0f); val c = pt(W, lidY, lidZ); val d = pt(0f, lidY, lidZ)
+                val a = pt(lidX0, 0f, 0f); val b = pt(W, 0f, 0f); val c = pt(W, lidY, lidZ); val d = pt(lidX0, lidY, lidZ)
                 moveTo(a.x, a.y); lineTo(b.x, b.y); lineTo(c.x, c.y); lineTo(d.x, d.y); close()
             }
-            val near = pt(0f, lidY, lidZ)
+            val near = pt(lidX0, lidY, lidZ)
             val far = pt(W, 0f, 0f)
+            if (isPs2) {
+                // the PlayStation 2's lid is plain, opaque black plastic (its underside is a little darker)
+                val under = lid.value > 0.5f
+                drawPath(p, Brush.linearGradient(if (under) listOf(Color(0xFF1B1B1F), Color(0xFF0B0B0D)) else listOf(Color(0xFF34343A), Color(0xFF1D1D21)), near, far))
+                drawPath(p, Brush.linearGradient(listOf(Color.White.copy(alpha = 0f), Color.White.copy(alpha = 0.1f), Color.White.copy(alpha = 0f)), near, far))
+                drawPath(p, Color.White.copy(alpha = 0.3f), style = Stroke(1.4f))
+                return
+            }
             drawPath(p, Color(0xFF14181C).copy(alpha = 0.5f - 0.22f * lid.value))
             drawPath(
                 p, Brush.linearGradient(
@@ -522,7 +640,7 @@ internal fun DiscPlayerScene(
                     if (picture) {
                         if (painter != null) {
                             withTransform({ translate(-r, -r) }) { with(painter) { draw(Size(2 * r, 2 * r), alpha = a) } }
-                        } else if (isConsole && print != null) drawPsxDiscPrint(print, r, a, measurer, density)
+                        } else if ((isConsole || isPs2) && print != null) drawPsxDiscPrint(print, r, a, measurer, density)
                     }
                 }
                 // fixed shine, so the rotation can be seen on a plain picture
@@ -613,7 +731,10 @@ internal fun DiscPlayerScene(
 
 /** The printed side of a PlayStation 1 disc, drawn on the disc plane (the centre is (0,0)): black, the PlayStation mark, the title, serial and region. */
 private fun DrawScope.drawPsxDiscPrint(print: DiscPrint, r: Float, a: Float, measurer: androidx.compose.ui.text.TextMeasurer, density: Float) {
-    drawCircle(Brush.radialGradient(listOf(Color(0xFF232327), Color(0xFF08080A)), Offset.Zero, r), r, Offset.Zero, alpha = a)
+    drawCircle(
+        Brush.radialGradient(if (print.ps2) listOf(Color(0xFF1B2A5E), Color(0xFF060A1C)) else listOf(Color(0xFF232327), Color(0xFF08080A)), Offset.Zero, r),
+        r, Offset.Zero, alpha = a
+    )
     drawCircle(print.accent.copy(alpha = 0.9f * a), r * 0.9f, Offset.Zero, style = Stroke(r * 0.05f))
     drawCircle(Color.White.copy(alpha = 0.16f * a), r * 0.8f, Offset.Zero, style = Stroke(0.8f))
     fun line(text: String, size: Float, y: Float, color: Color, bold: Boolean, italic: Boolean = false, maxLines: Int = 1) {
@@ -630,7 +751,7 @@ private fun DrawScope.drawPsxDiscPrint(print: DiscPrint, r: Float, a: Float, mea
         )
         drawText(lay, topLeft = Offset(-lay.size.width / 2f, y - lay.size.height / 2f), alpha = a)
     }
-    line("PlayStation", 9f, -r * 0.62f, Color(0xFFE9E9EE), bold = true, italic = true)
+    line(if (print.ps2) "PlayStation 2" else "PlayStation", 9f, -r * 0.62f, Color(0xFFE9E9EE), bold = true, italic = true)
     line(print.title, 9.5f, -r * 0.14f, Color.White, bold = true, maxLines = 3)
     line(listOf(print.serial, print.region).filter { it.isNotBlank() }.joinToString("  "), 6.5f, r * 0.66f, Color(0xFFB9B9C2), bold = false)
 }

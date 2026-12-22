@@ -711,4 +711,9 @@
     <string name="power_confirm_restart">Uruchomić komputer ponownie teraz? Niezapisana praca w innych programach może zostać utracona.</string>
     <string name="power_confirm_shut_down">Wyłączyć komputer teraz? Niezapisana praca w innych programach może zostać utracona.</string>
     <string name="disc_insert_label">Włóż płytę</string>
+    <string name="disc_ps2_badge">Płyta z grą PlayStation 2</string>
+    <string name="disc_ps2_play">Graj w PCSX2</string>
+    <string name="disc_ps2_running">PCSX2 jest uruchomiony</string>
+    <string name="disc_ps2_unknown">Nieznana gra PlayStation 2</string>
+    <string name="disc_ps2_no_emu">Nie znaleziono PCSX2. Zainstaluj go (albo dodaj do PATH) i spróbuj ponownie.</string>
 </resources>
