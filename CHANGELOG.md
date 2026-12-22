@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.29.1
+- The custom colour picker is a rainbow wheel (angle = hue, distance from the centre = saturation) with a brightness slider and a #RRGGBB field.
+
 ## 1.29.0
 - Accent colour: a "custom colour" swatch at the end of the palette opens a picker (hue / saturation / brightness sliders or a #RRGGBB code) for any colour.
 

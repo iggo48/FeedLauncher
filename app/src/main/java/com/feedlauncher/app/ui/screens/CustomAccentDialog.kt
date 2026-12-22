@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -70,8 +71,9 @@ internal fun CustomAccentDialog(initial: Color, onApply: (Color) -> Unit, onDism
                         .background(color)
                         .border(1.dp, MaterialTheme.colorScheme.outline, androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
                 )
-                SliderRow("H", hue / 360f) { hue = it * 360f; typing = false }
-                SliderRow("S", sat) { sat = it; typing = false }
+                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    ColorWheel(hue, sat, value) { h, sv -> hue = h; sat = sv; typing = false }
+                }
                 SliderRow("V", value) { value = it; typing = false }
                 OutlinedTextField(
                     value = shownHex,
@@ -98,3 +100,53 @@ private fun SliderRow(label: String, value: Float, onChange: (Float) -> Unit) {
         Slider(value = value.coerceIn(0f, 1f), onValueChange = onChange, modifier = Modifier.weight(1f))
     }
 }
+
+/** A rainbow wheel: the angle is the hue, the distance from the centre the saturation; the brightness darkens it. */
+@Composable
+private fun ColorWheel(hue: Float, sat: Float, value: Float, onChange: (hue: Float, sat: Float) -> Unit) {
+    val onChangeNow = androidx.compose.runtime.rememberUpdatedState(onChange)
+    androidx.compose.foundation.Canvas(
+        modifier = Modifier
+            .size(200.dp)
+            .androidx_pointer(onChangeNow)
+    ) {
+        val r = size.minDimension / 2f
+        val c = androidx.compose.ui.geometry.Offset(size.width / 2f, size.height / 2f)
+        drawCircle(
+            brush = androidx.compose.ui.graphics.Brush.sweepGradient(
+                (0..6).map { Color.hsv((it * 60f) % 360f, 1f, 1f) }, center = c
+            ),
+            radius = r, center = c
+        )
+        drawCircle(
+            brush = androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color.White, Color.White.copy(alpha = 0f)), center = c, radius = r),
+            radius = r, center = c
+        )
+        drawCircle(color = Color.Black.copy(alpha = 1f - value.coerceIn(0f, 1f)), radius = r, center = c)
+        // the marker
+        val ang = Math.toRadians(hue.toDouble())
+        val m = androidx.compose.ui.geometry.Offset(
+            c.x + (Math.cos(ang) * sat * r).toFloat(), c.y + (Math.sin(ang) * sat * r).toFloat()
+        )
+        drawCircle(color = Color.White, radius = 11.dp.toPx(), center = m, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3.dp.toPx()))
+        drawCircle(color = Color.Black.copy(alpha = 0.35f), radius = 13.dp.toPx(), center = m, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.dp.toPx()))
+    }
+}
+
+private fun Modifier.androidx_pointer(onChange: androidx.compose.runtime.State<(Float, Float) -> Unit>): Modifier =
+    this.then(Modifier.pointerInput(Unit) {
+        awaitPointerEventScope {
+            while (true) {
+                val change = awaitPointerEvent().changes.firstOrNull() ?: continue
+                if (!change.pressed) continue
+                val r = size.width / 2f
+                val dx = change.position.x - r
+                val dy = change.position.y - size.height / 2f
+                val dist = kotlin.math.hypot(dx, dy)
+                var deg = Math.toDegrees(kotlin.math.atan2(dy.toDouble(), dx.toDouble())).toFloat()
+                if (deg < 0f) deg += 360f
+                onChange.value(deg, (dist / r).coerceIn(0f, 1f))
+                change.consume()
+            }
+        }
+    })
