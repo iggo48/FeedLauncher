@@ -142,10 +142,13 @@ internal fun DiscPlayerScene(
     val W = if (console) 356f else W_CD
     val D = if (console) 253f else D_CD
     val H = if (console) 54f else H_CD
+    val psLogo = remember {
+        try { DiscPlayerLogo::class.java.getResourceAsStream("/ps-logo.png")?.use { androidx.compose.ui.res.loadImageBitmap(it) } } catch (_: Exception) { null }
+    }
     val zc = if (console) -14f else 0f           // the level of the platter's surround (the PlayStation's middle part is lower than its sides)
-    val lidR = if (console) 84f else 87f                               // the PlayStation's round lid
+    val lidR = if (console) 102f else 87f                               // the PlayStation's round lid
     val lidD = if (console) 2 * lidR else D_CD   // how deep the lid is (hinge to far edge)
-    val hingeY = if (console) 104f - lidR else 0f
+    val hingeY = if (console) 129f - lidR else 0f
     val lidBaseZ = if (console) -6f else 0f      // the PlayStation's lid: its top, a little above the floor it sits on
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current.density
@@ -191,7 +194,7 @@ internal fun DiscPlayerScene(
         val uy = Vec(0f, 1f, 0f)
         val uz = Vec(0f, 0f, -1f)
         val pcx = W * 0.5f
-        val pcy = if (console) 104f else D * 0.5f
+        val pcy = if (console) 129f else D * 0.5f
 
         // soft shadow under the box
         for (i in 0 until 9) {
@@ -207,7 +210,7 @@ internal fun DiscPlayerScene(
 
         // ---- the PlayStation 1 (SCPH-1001): two tall side blocks (POWER / RESET and OPEN near their fronts), a lower middle with the round lid,
         // and in front of the lid a sloping panel with the two memory card slots that face up; the controller ports are below it ----
-        val wingW = 84f
+        val wingW = 92f
         val stepZ = -14f            // the level of the middle floor (the lid sits on it); the front is one flat vertical panel
         fun drawPsxBody() {
             val topColors = listOf(Color(0xFFB7B7B5), Color(0xFFA5A5A3))
@@ -224,17 +227,21 @@ internal fun DiscPlayerScene(
             plane(Vec(wingW, 0f, stepZ), ux, uy) {
                 drawRect(Brush.linearGradient(floorColors, Offset.Zero, Offset(cw, D)), Offset.Zero, Size(cw, D))
                 drawRect(Color.Black.copy(alpha = 0.1f), Offset.Zero, Size(cw, 3f))
-                val c = Offset(pcx - wingW, pcy)
-                drawCircle(Color.Black.copy(alpha = 0.2f), lidR + 4f, c)
-                drawCircle(Brush.radialGradient(listOf(Color(0xFF111113), Color(0xFF2A2A2E)), c, lidR - 4f), lidR - 4f, c)
-                drawCircle(Color.White.copy(alpha = 0.12f), lidR - 4f, c, style = Stroke(1.2f))
-                drawCircle(Color(0xFF55555B), 20f, c)
-                drawCircle(Color(0xFF16161A), 14f, c)
             }
             // the inner wall of the left block (faces right), down to the floor and along the sloping panel
             plane(Vec(wingW, 0f, 0f), uy, uz) {
                 drawRect(Brush.verticalGradient(sideColors, 0f, -stepZ), Offset.Zero, Size(D, -stepZ))
                 drawLine(Color.White.copy(alpha = 0.3f), Offset(0f, 0.8f), Offset(D, 0.8f), 1.2f)
+            }
+            // the round recess of the lid: it reaches under the two side blocks, which are cut away around it
+            plane(Vec(0f, 0f, stepZ), ux, uy) {
+                val c = Offset(pcx, pcy)
+                drawCircle(Brush.linearGradient(floorColors, Offset(0f, 0f), Offset(W, D)), lidR + 6f, c)
+                drawCircle(Color.Black.copy(alpha = 0.2f), lidR + 4f, c)
+                drawCircle(Brush.radialGradient(listOf(Color(0xFF111113), Color(0xFF2A2A2E)), c, lidR - 4f), lidR - 4f, c)
+                drawCircle(Color.White.copy(alpha = 0.12f), lidR - 4f, c, style = Stroke(1.2f))
+                drawCircle(Color(0xFF55555B), 20f, c)
+                drawCircle(Color(0xFF16161A), 14f, c)
             }
             // the front: one flat panel; the middle part carries the memory card slots (top row) and the controller ports (below)
             plane(Vec(0f, D, 0f), ux, uz) {
@@ -247,6 +254,7 @@ internal fun DiscPlayerScene(
             }
             // the two side blocks: tops with the buttons near the front (the lid is behind them)
             plane(Vec(0f, 0f, 0f), ux, uy) {
+              clipPath(Path().apply { addOval(androidx.compose.ui.geometry.Rect(Offset(pcx, pcy), lidR + 6f)) }, androidx.compose.ui.graphics.ClipOp.Difference) {
                 drawRoundRect(Brush.linearGradient(topColors, Offset.Zero, Offset(wingW, D)), Offset.Zero, Size(wingW, D), CornerRadius(12f))
                 drawRoundRect(Color.White.copy(alpha = 0.5f), Offset.Zero, Size(wingW, D), CornerRadius(12f), style = Stroke(1.4f))
                 // RESET (small) and POWER (big), both near the front
@@ -264,8 +272,10 @@ internal fun DiscPlayerScene(
                 val power = measurer.measure("POWER", TextStyle(fontSize = (7f / density).sp, fontWeight = FontWeight.Medium, color = Color(0xFF29B39B)))
                 drawText(power, topLeft = Offset(pc.x - power.size.width / 2f, pc.y - power.size.height / 2f))
                 drawRoundRect(Color(0xFF33333A), Offset(pc.x - 2f, 233f), Size(4f, 14f), CornerRadius(1.5f))
+              }
             }
             plane(Vec(W - wingW, 0f, 0f), ux, uy) {
+              clipPath(Path().apply { addOval(androidx.compose.ui.geometry.Rect(Offset(pcx - (W - wingW), pcy), lidR + 6f)) }, androidx.compose.ui.graphics.ClipOp.Difference) {
                 drawRoundRect(Brush.linearGradient(topColors, Offset.Zero, Offset(wingW, D)), Offset.Zero, Size(wingW, D), CornerRadius(12f))
                 drawRoundRect(Color.White.copy(alpha = 0.5f), Offset.Zero, Size(wingW, D), CornerRadius(12f), style = Stroke(1.4f))
                 val oc = Offset(wingW * 0.5f, 203f)
@@ -275,6 +285,7 @@ internal fun DiscPlayerScene(
                 drawCircle(Color.White.copy(alpha = 0.35f), 23f, oc, style = Stroke(0.8f))
                 val open = measurer.measure("OPEN", TextStyle(fontSize = (7.5f / density).sp, fontWeight = FontWeight.Medium, color = Color(0xFF3E7FCB)))
                 drawText(open, topLeft = Offset(oc.x - open.size.width / 2f, oc.y - open.size.height / 2f))
+              }
             }
         }
 
@@ -301,6 +312,16 @@ internal fun DiscPlayerScene(
                 drawCircle(Color.White.copy(alpha = 0.45f), lidR - 0.7f, c, style = Stroke(1.4f))
                 if (up) {
                     drawCircle(Color.Black.copy(alpha = 0.06f), lidR * 0.78f, c, style = Stroke(1f))
+                    // the original lid: SONY above, the PlayStation logo with its wordmark below
+                    val sony = measurer.measure("SONY", TextStyle(fontSize = (12f / density).sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, letterSpacing = 3.sp, color = Color(0xFF3A3A40)))
+                    drawText(sony, topLeft = Offset(c.x - sony.size.width / 2f, c.y - lidR * 0.62f))
+                    psLogo?.let { img ->
+                        val lw = lidR * 0.40f
+                        val lh = lw * img.height / img.width
+                        drawImage(img, dstOffset = androidx.compose.ui.unit.IntOffset((c.x - lw / 2f).toInt(), (c.y + lidR * 0.30f - lh).toInt()), dstSize = androidx.compose.ui.unit.IntSize(lw.toInt(), lh.toInt()), filterQuality = FilterQuality.High)
+                    }
+                    val word = measurer.measure("PlayStation", TextStyle(fontSize = (9f / density).sp, fontWeight = FontWeight.Bold, color = Color(0xFF2B2B30)))
+                    drawText(word, topLeft = Offset(c.x - word.size.width / 2f, c.y + lidR * 0.36f))
                 }
             }
         }
@@ -404,11 +425,11 @@ internal fun DiscPlayerScene(
             val a = shown.value
             if (lift.value > 0.02f) {
                 plane(Vec(pcx, pcy, zc), ux, uy) {
-                    drawCircle(Color.Black.copy(alpha = 0.35f * a * (1f - lift.value)), (if (console) 72f else DISC_R) * (1f + lift.value * 0.15f), Offset.Zero)
+                    drawCircle(Color.Black.copy(alpha = 0.35f * a * (1f - lift.value)), (if (console) 84f else DISC_R) * (1f + lift.value * 0.15f), Offset.Zero)
                 }
             }
             plane(Vec(pcx, pcy, discZ), ux, uy) {
-                val r = if (console) 72f else DISC_R
+                val r = if (console) 84f else DISC_R
                 val disc = Path().apply { addOval(Rect(-r, -r, r, r)) }
                 clipPath(disc) {
                     rotate(angle.floatValue, Offset.Zero) {
@@ -481,3 +502,5 @@ private fun DrawScope.drawPsxDiscPrint(print: DiscPrint, r: Float, a: Float, mea
     line(print.title, 9.5f, -r * 0.14f, Color.White, bold = true, maxLines = 3)
     line(listOf(print.serial, print.region).filter { it.isNotBlank() }.joinToString("  "), 6.5f, r * 0.66f, Color(0xFFB9B9C2), bold = false)
 }
+
+private object DiscPlayerLogo

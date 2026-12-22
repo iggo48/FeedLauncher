@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.25.5
+- Discs (desktop): the PlayStation lid is much bigger, reaches into the two side blocks (they are cut away round it, as on the real console) and sits nearer the front; the lid carries the original SONY text and the colour PlayStation logo again.
+
 ## 1.25.4
 - Discs (desktop): a minimal PlayStation model: half as tall, with no memory card slots or controller ports and no SONY / PlayStation logos on the lid.
 
