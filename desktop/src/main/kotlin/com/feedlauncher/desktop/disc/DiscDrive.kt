@@ -61,6 +61,8 @@ interface DiscBackend {
     fun open(drive: String, toc: Toc): DiscPlayer
     /** A reader of raw audio sectors, or null when this platform / drive cannot do that. */
     fun openReader(drive: String): SectorReader? = null
+    /** A file from the root directory of the (data) disc in [drive], for recognising game discs; null when it cannot be read. */
+    fun readRootFile(drive: String, name: String): ByteArray? = DiscFiles.readRootFile(drive, name)
 }
 
 fun createDiscBackend(): DiscBackend = when {

@@ -1,0 +1,167 @@
+package com.feedlauncher.desktop.disc
+
+import com.feedlauncher.desktop.platform.AppDirs
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+
+/** A PlayStation 1 game disc: [serial] like "SCUS-94163", the region it was made for and (once looked up) its name and box art. */
+data class PsxGame(val serial: String, val region: String, val title: String? = null, val coverUrl: String? = null, val accent: Int? = null)
+
+object PsxDetect {
+    private val serialRe = Regex("([A-Z]{4})[_-](\\d{3})\\.?(\\d{2})")
+
+    /** Region of a game from the first letters of its serial. */
+    fun regionOf(serial: String): String = when (serial.take(4)) {
+        "SLUS", "SCUS", "PAPX" -> "USA"
+        "SLES", "SCES", "SCED", "SLED" -> "Europe"
+        "SLPS", "SLPM", "SCPS", "SCPM", "SIPS", "PCPX", "PBPX", "ESPM" -> "Japan"
+        else -> ""
+    }
+
+    /** The PlayStation 1 serial of the SYSTEM.CNF text, or null (also null for PlayStation 2 discs, which use BOOT2). */
+    fun serialFrom(systemCnf: String): String? {
+        val boot = systemCnf.lineSequence().map { it.trim() }.firstOrNull { it.uppercase().replace(" ", "").startsWith("BOOT=") } ?: return null
+        val m = serialRe.find(boot.uppercase()) ?: return null
+        return "${m.groupValues[1]}-${m.groupValues[2]}${m.groupValues[3]}"
+    }
+
+    /** Reads SYSTEM.CNF of the disc and returns the game when it is a PlayStation 1 disc. */
+    fun detect(backend: DiscBackend, drive: String): PsxGame? {
+        val bytes = try { backend.readRootFile(drive, "SYSTEM.CNF") } catch (e: Throwable) { DiscLog.log("psx: reading SYSTEM.CNF failed: $e"); null }
+        if (bytes == null) { DiscLog.log("psx: no SYSTEM.CNF on the disc in $drive"); return null }
+        val serial = serialFrom(String(bytes, Charsets.ISO_8859_1))
+        if (serial == null) { DiscLog.log("psx: SYSTEM.CNF is not a PlayStation 1 one: " + String(bytes, Charsets.ISO_8859_1).take(80).replace('\n', ' ')); return null }
+        DiscLog.log("psx: game disc $serial")
+        return PsxGame(serial, regionOf(serial))
+    }
+}
+
+/** Names of PlayStation 1 games by serial (from the libretro / Redump database, cached on disk), and where their box art lives. */
+object PsxDb {
+    private const val DAT = "https://raw.githubusercontent.com/libretro/libretro-database/master/metadat/redump/Sony%20-%20PlayStation.dat"
+    private const val UA = "FeedLauncher ( https://github.com/iggo48/FeedLauncher )"
+    private val cacheFile get() = File(AppDirs.cacheDir, "psx-games.tsv")
+    @Volatile private var index: Map<String, String>? = null
+
+    /** The "(USA)"-style full name of the game with [serial], or null when the database does not know it (or cannot be fetched). */
+    @Synchronized
+    fun nameFor(serial: String): String? {
+        val map = index ?: load().also { index = it }
+        return map[serial]
+    }
+
+    private fun load(): Map<String, String> {
+        val f = cacheFile
+        val stale = !f.isFile || System.currentTimeMillis() - f.lastModified() > 90L * 24 * 3600 * 1000
+        if (stale) try { download(f) } catch (e: Exception) { DiscLog.log("psx: cannot download the game database: $e") }
+        return try {
+            if (!f.isFile) emptyMap() else f.readLines().mapNotNull { l -> l.split('\t').takeIf { it.size == 2 }?.let { it[0] to it[1] } }.toMap()
+        } catch (e: Exception) { DiscLog.log("psx: cannot read the game database: $e"); emptyMap() }
+    }
+
+    private fun download(target: File) {
+        val c = URL(DAT).openConnection() as HttpURLConnection
+        c.connectTimeout = 15000; c.readTimeout = 60000
+        c.setRequestProperty("User-Agent", UA)
+        if (c.responseCode != 200) throw java.io.IOException("HTTP ${c.responseCode}")
+        val out = LinkedHashMap<String, String>()
+        var name: String? = null
+        c.inputStream.bufferedReader(Charsets.UTF_8).useLines { lines ->
+            for (line in lines) {
+                // game-level fields have one tab of indent; the rom line carries its own copies
+                if (line.startsWith("\tname \"")) name = line.removePrefix("\tname \"").removeSuffix("\"")
+                else if (line.startsWith("\tserial \"")) {
+                    val n = name ?: continue
+                    for (s in line.removePrefix("\tserial \"").removeSuffix("\"").split(',')) {
+                        val t = s.trim()
+                        // "SCUS-94163-0" is the same disc as "SCUS-94163"
+                        val base = if (Regex("^[A-Z]{4}-\\d{5}-\\d+$").matches(t)) t.substringBeforeLast('-') else t
+                        if (base.isNotEmpty()) out.putIfAbsent(base, n)
+                    }
+                }
+            }
+        }
+        if (out.size < 1000) throw java.io.IOException("the database looks empty (${out.size})")
+        val tmp = File(target.path + ".part")
+        tmp.writeText(out.entries.joinToString("\n") { it.key + "\t" + it.value })
+        if (!tmp.renameTo(target)) { target.delete(); tmp.renameTo(target) }
+        DiscLog.log("psx: game database saved (${out.size} serials)")
+    }
+
+    /** The libretro thumbnail file name of a game name: these characters are replaced by an underscore. */
+    private fun thumbName(name: String) = name.replace(Regex("[&*/:`<>?\\\\|]"), "_")
+
+    private fun enc(s: String) = URLEncoder.encode(s, "UTF-8").replace("+", "%20")
+
+    /** The first box art (or title screen / screenshot, when there is no box) that exists for [name], or null. */
+    fun coverFor(name: String): String? {
+        val file = enc(thumbName(name)) + ".png"
+        for (kind in listOf("Named_Boxarts", "Named_Titles", "Named_Snaps")) {
+            val urls = listOf(
+                "https://raw.githubusercontent.com/libretro-thumbnails/Sony_-_PlayStation/master/$kind/$file",
+                "https://thumbnails.libretro.com/Sony%20-%20PlayStation/$kind/$file"
+            )
+            for (u in urls) if (exists(u)) return u
+        }
+        DiscLog.log("psx: no picture for \"$name\"")
+        return null
+    }
+
+    private fun exists(url: String): Boolean = try {
+        val c = URL(url).openConnection() as HttpURLConnection
+        c.requestMethod = "HEAD"; c.connectTimeout = 8000; c.readTimeout = 8000
+        c.setRequestProperty("User-Agent", UA)
+        c.responseCode == 200
+    } catch (_: Exception) { false }
+
+    /** Name and picture of the game, as far as they can be found. */
+    fun resolve(game: PsxGame): PsxGame {
+        val name = nameFor(game.serial)
+        if (name == null) { DiscLog.log("psx: ${game.serial} is not in the game database"); return game }
+        // the file name carries the region and disc number ("Final Fantasy VII (USA) (Disc 1)"): shown as it is, the box art uses it
+        val url = coverFor(name)
+        val local = url?.let { cached(it, game.serial) }
+        return game.copy(title = name, coverUrl = local ?: url, accent = local?.let { accentOf(File(it)) })
+    }
+
+    /** The most colourful tone of the picture (ARGB), for the accent on the printed disc; null when the picture cannot be read. */
+    private fun accentOf(file: File): Int? = try {
+        val img = javax.imageio.ImageIO.read(file) ?: return null
+        var sr = 0.0; var sg = 0.0; var sb = 0.0; var sw = 0.0
+        val n = 32
+        for (yy in 0 until n) for (xx in 0 until n) {
+            val rgb = img.getRGB(xx * img.width / n, yy * img.height / n)
+            val r = (rgb shr 16 and 0xFF) / 255.0; val g = (rgb shr 8 and 0xFF) / 255.0; val b = (rgb and 0xFF) / 255.0
+            val mx = maxOf(r, g, b); val mn = minOf(r, g, b)
+            val sat = if (mx == 0.0) 0.0 else (mx - mn) / mx
+            val w = sat * sat * mx           // vivid and not too dark
+            sr += r * w; sg += g * w; sb += b * w; sw += w
+        }
+        if (sw < 1e-6) null else {
+            // keep it bright enough to show on a black disc
+            var r = sr / sw; var g = sg / sw; var b = sb / sw
+            val mx = maxOf(r, g, b, 0.01)
+            val lift = if (mx < 0.75) 0.75 / mx else 1.0
+            r = minOf(1.0, r * lift); g = minOf(1.0, g * lift); b = minOf(1.0, b * lift)
+            (0xFF shl 24) or ((r * 255).toInt() shl 16) or ((g * 255).toInt() shl 8) or (b * 255).toInt()
+        }
+    } catch (_: Exception) { null }
+
+    /** The picture is kept on disk (one file per game), so the next time the disc is put in it shows up at once, offline too. */
+    private fun cached(url: String, serial: String): String? {
+        val file = File(File(AppDirs.cacheDir, "psx-covers").also { it.mkdirs() }, "$serial.png")
+        if (file.isFile && file.length() > 0) return file.absolutePath
+        return try {
+            val c = URL(url).openConnection() as HttpURLConnection
+            c.connectTimeout = 10000; c.readTimeout = 30000
+            c.setRequestProperty("User-Agent", UA)
+            if (c.responseCode != 200) return null
+            val bytes = c.inputStream.use { it.readBytes() }
+            if (bytes.size < 100) return null
+            file.writeBytes(bytes)
+            file.absolutePath
+        } catch (e: Exception) { DiscLog.log("psx: cannot download the picture: $e"); null }
+    }
+}

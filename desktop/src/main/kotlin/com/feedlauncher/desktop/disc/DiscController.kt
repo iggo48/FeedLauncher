@@ -13,7 +13,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /** What the disc screen shows. */
-enum class DiscPhase { NO_DRIVE, TRAY_OPEN, NO_DISC, LOADING, READY, DATA_DISC, ERROR }
+enum class DiscPhase { NO_DRIVE, TRAY_OPEN, NO_DISC, LOADING, READY, DATA_DISC, PSX_GAME, ERROR }
 
 /**
  * State + logic of the disc player tab. A singleton so the music keeps playing when the user changes tabs. Drive polling
@@ -33,6 +33,14 @@ object DiscController {
     var metaSaved by mutableStateOf(false); private set
     /** Why the album was not found (last line of the lookup log), for the screen. */
     var lookupNote by mutableStateOf<String?>(null); private set
+    /** The PlayStation 1 game in the drive while the phase is PSX_GAME (its name and box art arrive a moment later). */
+    var psx by mutableStateOf<PsxGame?>(null); private set
+    var psxLooking by mutableStateOf(false); private set
+    /** True while the emulator that was started from here is running. */
+    var psxRunning by mutableStateOf(false); private set
+    var psxError by mutableStateOf<String?>(null); private set
+    /** The PlayStation's lid is shut (clicking the console toggles it); by default it stays open so the printed disc can be seen. */
+    var psxLidShut by mutableStateOf(false)
     var currentTrack by mutableStateOf<TocTrack?>(null); private set
     var playing by mutableStateOf(false); private set
     var positionMs by mutableLongStateOf(0L); private set
@@ -83,6 +91,7 @@ object DiscController {
 
     private fun resetDisc() {
         toc = null; meta = null; metaLoading = false; metaSaved = false; currentTrack = null; loadedKey = null; positionMs = 0
+        psx = null; psxLooking = false; psxError = null; psxLidShut = false
     }
 
     private fun refreshDrive(force: Boolean = false) {
@@ -112,8 +121,9 @@ object DiscController {
                 DriveStatus.TRAY_OPEN -> { stopPlayback(); resetDisc(); armedForAutoplay = true; phase = DiscPhase.TRAY_OPEN }
                 DriveStatus.NO_DISC -> { stopPlayback(); resetDisc(); armedForAutoplay = true; phase = DiscPhase.NO_DISC }
                 DriveStatus.NOT_READY -> if (phase != DiscPhase.READY) { armedForAutoplay = true; phase = DiscPhase.LOADING }
-                DriveStatus.DATA -> { stopPlayback(); resetDisc(); phase = DiscPhase.DATA_DISC }
-                DriveStatus.AUDIO -> if (force || phase != DiscPhase.READY || toc == null) loadDisc(sel) else if (player == null && ++swapTick % 3 == 0) {
+                DriveStatus.DATA -> if (force || (phase != DiscPhase.DATA_DISC && phase != DiscPhase.PSX_GAME)) { stopPlayback(); resetDisc(); loadDataDisc(sel) }
+                DriveStatus.AUDIO -> if (phase == DiscPhase.PSX_GAME && !force) { /* a mixed-mode game disc that is already recognised */ }
+                    else if (force || phase != DiscPhase.READY || toc == null) loadDisc(sel) else if (player == null && ++swapTick % 3 == 0) {
                     // a disc put in while the drive still reported "audio" (quick swap): look at the table of contents
                     val t = backend.readToc(sel)
                     if (t != null && t.audioTracks.isNotEmpty() && tocKey(t) != loadedKey) loadDisc(sel)
@@ -125,10 +135,58 @@ object DiscController {
         }
     }
 
+    /** A disc with data only: a PlayStation 1 game when its SYSTEM.CNF says so, else just a data disc. */
+    private fun loadDataDisc(drive: String) {
+        phase = DiscPhase.LOADING
+        val started = System.currentTimeMillis()
+        val game = PsxDetect.detect(backend, drive)
+        val rest = 1500 - (System.currentTimeMillis() - started)
+        if (rest > 0) Thread.sleep(rest)
+        if (game == null) { phase = DiscPhase.DATA_DISC; return }
+        showPsx(game)
+    }
+
+    private fun showPsx(game: PsxGame) {
+        psx = game; psxError = null; psxLooking = true
+        phase = DiscPhase.PSX_GAME
+        // the name and box art come from the internet: the screen is shown first
+        scope.launch {
+            val full = try { PsxDb.resolve(game) } catch (e: Throwable) { DiscLog.log("psx: lookup failed: $e"); game }
+            if (psx?.serial == game.serial) { psx = full; psxLooking = false }
+        }
+    }
+
+    /** Starts the game in the disc drive in DuckStation. */
+    fun playPsx() {
+        val drive = selectedDrive ?: return
+        if (psxRunning) return
+        psxError = null
+        scope.launch {
+            val target = if (com.feedlauncher.desktop.platform.Os.isWindows) "\\\\.\\" + drive.trimEnd('\\', '/') else drive
+            val proc = com.feedlauncher.app.data.startEmulator("duckstation", target)
+            if (proc == null) { psxError = "notfound"; DiscLog.log("psx: DuckStation could not be started for $target"); return@launch }
+            DiscLog.log("psx: DuckStation started for $target")
+            psxRunning = true
+            try { proc.waitFor() } catch (_: Exception) {}
+            psxRunning = false
+        }
+    }
+
     private fun loadDisc(drive: String) {
         phase = DiscPhase.LOADING
         val started = System.currentTimeMillis()
         val t = backend.readToc(drive)
+        // a disc whose first track is data may be a PlayStation 1 game (with music tracks behind the data)
+        if (t != null && t.tracks.firstOrNull()?.isAudio == false) {
+            val game = PsxDetect.detect(backend, drive)
+            if (game != null) {
+                stopPlayback(); resetDisc()
+                val rest = 1500 - (System.currentTimeMillis() - started)
+                if (rest > 0) Thread.sleep(rest)
+                showPsx(game)
+                return
+            }
+        }
         if (t == null || t.audioTracks.isEmpty()) { DiscLog.log("could not read the table of contents of $drive"); phase = DiscPhase.ERROR; return }
         // let the "reading disc" animation be seen for a moment even when the drive answers at once
         val rest = 1500 - (System.currentTimeMillis() - started)
@@ -201,15 +259,30 @@ object DiscController {
         val st = p.state
         if (st != lastPlayerState) { lastPlayerState = st; DiscLog.trace("player state -> $st") }
         when (st) {
-            PlayerState.PLAYING -> { playing = true; positionMs = p.positionMs }
-            PlayerState.PAUSED -> { playing = false; positionMs = p.positionMs }
-            PlayerState.ENDED -> {
-                // the state stays "ended" until the next track really started: advance once, not on every tick
-                val now = System.currentTimeMillis()
-                if (now - lastAdvance > 2500) { lastAdvance = now; next(auto = true) }
+            PlayerState.PLAYING -> {
+                playing = true; positionMs = p.positionMs
+                // the drive normally reports "ended", but not every drive / driver does: the track is over when its position gets to its end
+                val len = currentTrack?.let { toc?.lengthMs(it) } ?: 0L
+                if (len > 0 && positionMs >= len - 300) advanceAfterEnd("position ${positionMs} of ${len} ms")
             }
-            PlayerState.STOPPED -> { if (playing) problem = DiscLog.last; playing = false }
+            PlayerState.PAUSED -> { playing = false; positionMs = p.positionMs }
+            PlayerState.ENDED -> advanceAfterEnd("player state ENDED")
+            PlayerState.STOPPED -> {
+                val len = currentTrack?.let { toc?.lengthMs(it) } ?: 0L
+                // stopped on its own within the last seconds of the track: it played to its end
+                if (playing && len > 0 && positionMs >= len - 5000) advanceAfterEnd("stopped at ${positionMs} of ${len} ms")
+                else { if (playing) problem = DiscLog.last; playing = false }
+            }
         }
+    }
+
+    /** The track played to its end: start the next one, once (the player keeps reporting the end until the next track has really started). */
+    private fun advanceAfterEnd(why: String) {
+        val now = System.currentTimeMillis()
+        if (now - lastAdvance <= 2500) return
+        lastAdvance = now
+        DiscLog.log("track ${currentTrack?.number} is over ($why): next track")
+        next(auto = true)
     }
 
     private fun ensurePlayer(): DiscPlayer? {

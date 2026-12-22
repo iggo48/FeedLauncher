@@ -98,6 +98,19 @@ private fun splitCommand(text: String): List<String> =
         m.groups[1]?.value ?: m.groups[2]?.value ?: m.groupValues[3]
     }.toList()
 
+/** Starts [emulatorId] on [target] (an image file or a disc drive). Returns the running process, or null when no way of starting it worked. */
+internal fun startEmulator(emulatorId: String, target: String): Process? {
+    for (c in commandsFor(emulatorId, target, null)) {
+        if (c.flatpakApp != null && !flatpakInstalled(c.flatpakApp)) continue
+        try {
+            return ProcessBuilder(c.args).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start()
+        } catch (_: Exception) {
+            // not installed under this name: try the next way
+        }
+    }
+    return null
+}
+
 /** Starts [rom] in the emulator chosen for its console. Returns an error message, or null on success. */
 internal fun launchRom(context: Context, rom: RomEntry): String? {
     if (!File(rom.path).isFile) return context.getString(R.string.roms_err_missing_file)

@@ -643,4 +643,10 @@
     <string name="shelf_unreadable">%1$d sectors could not be read while ripping.</string>
     <string name="shelf_cannot_play">Cannot play %1$s</string>
     <string name="disc_virtual">Virtual disc (FLAC)</string>
+    <string name="disc_psx_badge">PlayStation game disc</string>
+    <string name="disc_psx_play">Play in DuckStation</string>
+    <string name="disc_psx_running">DuckStation is running</string>
+    <string name="disc_psx_lookup">Looking up the game…</string>
+    <string name="disc_psx_unknown">Unknown PlayStation game</string>
+    <string name="disc_psx_no_duck">DuckStation was not found. Install it (or put it on the PATH) and try again.</string>
 </resources>

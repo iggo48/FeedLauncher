@@ -108,10 +108,20 @@ internal fun DiscTabScreen(containerColor: Color) {
     val spinning = phase == DiscPhase.LOADING
     val speed = when {
         spinning -> SPEED_LOADING
-        DiscController.playing -> SPEED_PLAYING
+        DiscController.playing || DiscController.psxRunning -> SPEED_PLAYING
         else -> 0f
     }
-    val face = meta?.printUrl ?: meta?.coverUrl
+    val isPsx = phase == DiscPhase.PSX_GAME
+    val face = if (isPsx) null else meta?.printUrl ?: meta?.coverUrl
+    val psxGame = DiscController.psx
+    val psxPrint = if (isPsx && psxGame != null) DiscPrint(
+        title = psxGame.title?.let { shortGameTitle(it) } ?: psxGame.serial,
+        serial = psxGame.serial, region = psxGame.region,
+        accent = psxGame.accent?.let { Color(it) } ?: Color(0xFF8A8A96)
+    ) else null
+    val info: @Composable () -> Unit = {
+        if (isPsx) PsxInfoPanel() else DiscInfoPanel(tocNow != null && phase == DiscPhase.READY)
+    }
 
     Column(modifier = Modifier.fillMaxSize().background(containerColor)) {
         DiscHeader()
@@ -121,8 +131,12 @@ internal fun DiscTabScreen(containerColor: Color) {
             val disc: @Composable () -> Unit = {
                 DiscPlayerScene(
                     face = face,
-                    discInside = phase == DiscPhase.LOADING || phase == DiscPhase.READY || phase == DiscPhase.DATA_DISC,
-                    trayOpen = phase == DiscPhase.TRAY_OPEN,
+                    discInside = phase == DiscPhase.LOADING || phase == DiscPhase.READY || phase == DiscPhase.DATA_DISC || isPsx,
+                    console = isPsx,
+                    print = psxPrint,
+                    caseArt = if (isPsx) psxGame?.coverUrl else null,
+                    // the PlayStation's lid stays open, so the printed disc can be seen turning
+                    trayOpen = phase == DiscPhase.TRAY_OPEN || (isPsx && !DiscController.psxLidShut),
                     ghost = phase == DiscPhase.NO_DRIVE || phase == DiscPhase.ERROR,
                     speed = speed,
                     readout = {
@@ -131,26 +145,30 @@ internal fun DiscTabScreen(containerColor: Color) {
                             DiscPhase.READY -> if (cur != null) "CD %d  %02d:%02d".format(cur.number, DiscController.positionMs / 60000, DiscController.positionMs / 1000 % 60) else "CD"
                             DiscPhase.LOADING -> "READING"
                             DiscPhase.TRAY_OPEN -> "OPEN"
+                            DiscPhase.PSX_GAME -> DiscController.psx?.serial ?: "PS1"
                             DiscPhase.DATA_DISC -> "DATA"
                             DiscPhase.ERROR -> "ERROR"
                             DiscPhase.NO_DRIVE -> "- - -"
                             else -> "NO DISC"
                         }
                     },
-                    modifier = if (wide) Modifier.fillMaxSize() else Modifier.fillMaxWidth().height(260.dp)
+                    modifier = (if (wide) Modifier.fillMaxSize() else Modifier.fillMaxWidth().height(260.dp)).let {
+                        // a click on the PlayStation shuts / opens its lid
+                        if (isPsx) it.clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { DiscController.psxLidShut = !DiscController.psxLidShut } else it
+                    }
                 )
             }
             if (wide) {
                 Row(modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
                     Box(modifier = Modifier.weight(1f).fillMaxSize(), contentAlignment = Alignment.Center) { disc() }
-                    Box(modifier = Modifier.weight(1f).fillMaxSize()) { DiscInfoPanel(tocNow != null && phase == DiscPhase.READY) }
+                    Box(modifier = Modifier.weight(1f).fillMaxSize()) { info() }
                 }
             } else {
                 Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Spacer(Modifier.height(8.dp))
                     disc()
                     Spacer(Modifier.height(12.dp))
-                    Box(modifier = Modifier.weight(1f).fillMaxWidth()) { DiscInfoPanel(tocNow != null && phase == DiscPhase.READY) }
+                    Box(modifier = Modifier.weight(1f).fillMaxWidth()) { info() }
                 }
             }
         }
@@ -221,6 +239,43 @@ private fun DiscHeader() {
         }
         IconButton(onClick = { DiscController.refresh() }) {
             Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.disc_refresh_cd), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/** "Final Fantasy VII (USA) (Disc 1)" -> "Final Fantasy VII (Disc 1)": the region tags are not on the disc. */
+private fun shortGameTitle(name: String): String = name.replace(Regex("\\s*\\((?!Disc )[^)]*\\)"), "").trim().ifEmpty { name }
+
+/** A PlayStation 1 game disc: its name, region and serial, and the way to play it in DuckStation. */
+@Composable
+private fun PsxInfoPanel() {
+    val game = DiscController.psx ?: return
+    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
+        Text(stringResource(R.string.disc_psx_badge), fontSize = 11.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.primary)
+        Spacer(Modifier.height(4.dp))
+        Text(
+            game.title ?: stringResource(if (DiscController.psxLooking) R.string.disc_psx_lookup else R.string.disc_psx_unknown),
+            fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 3, overflow = TextOverflow.Ellipsis
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            listOf(game.region, game.serial).filter { it.isNotBlank() }.joinToString(" · "),
+            fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(20.dp))
+        val running = DiscController.psxRunning
+        androidx.compose.material3.Button(
+            onClick = { DiscController.playPsx() },
+            enabled = !running,
+            modifier = Modifier.gamepadItem(key = "psx_play", a = GamepadAction(R.string.disc_psx_play) { DiscController.playPsx() })
+        ) {
+            Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(if (running) R.string.disc_psx_running else R.string.disc_psx_play), fontSize = 14.sp)
+        }
+        if (DiscController.psxError != null) {
+            Spacer(Modifier.height(8.dp))
+            Text(stringResource(R.string.disc_psx_no_duck), fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
         }
     }
 }
