@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.36.4
+- Disc player: the disc log now shows the exact command the emulator was started with and what the emulator printed (errors that appear nowhere else), and no longer repeats the same disc table every second and a half.
+
 ## 1.36.3
 - Disc player: PlayStation 2 games from the disc drive start in PCSX2 again on Windows ("Requested filename \\.\F: does not exist"): the drive is now given to PCSX2 as a disc source (-disc F:) instead of a file path.
 

@@ -128,7 +128,19 @@ internal fun startEmulator(emulatorId: String, target: String): Process? {
     for (c in commandsFor(emulatorId, target, null)) {
         if (c.flatpakApp != null && !flatpakInstalled(c.flatpakApp)) continue
         try {
-            return ProcessBuilder(c.args).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start()
+            val p = ProcessBuilder(c.args).redirectErrorStream(true).start()
+            com.feedlauncher.desktop.disc.DiscLog.log("emulator command: " + c.args.joinToString(" ") { if (' ' in it) "\"$it\"" else it })
+            // what the emulator says goes to the disc log (an error that shows nowhere else), and the pipe is kept drained
+            Thread {
+                try {
+                    var n = 0
+                    p.inputStream.bufferedReader().forEachLine { line ->
+                        if (n++ < 80 && line.isNotBlank()) com.feedlauncher.desktop.disc.DiscLog.trace("emulator: " + line.take(300))
+                    }
+                    com.feedlauncher.desktop.disc.DiscLog.trace("emulator ended with code " + p.waitFor())
+                } catch (_: Exception) {}
+            }.apply { isDaemon = true; start() }
+            return p
         } catch (_: Exception) {
             // not installed under this name: try the next way
         }

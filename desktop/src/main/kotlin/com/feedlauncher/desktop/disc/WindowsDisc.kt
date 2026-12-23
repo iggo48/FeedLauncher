@@ -116,7 +116,7 @@ class WindowsDisc : DiscBackend {
             if (number == 0xAA) leadOut = frames else tracks += TocTrack(number, frames, (control and 4) == 0)
         }
         if (tracks.isEmpty() || leadOut <= 0) return null
-        DiscLog.trace("TOC (ioctl): " + tracks.joinToString { "${it.number}@${it.startFrame}" } + " leadout=$leadOut")
+        DiscLog.traceChanged("TOC (ioctl): " + tracks.joinToString { "${it.number}@${it.startFrame}" } + " leadout=$leadOut")
         return Toc(tracks.sortedBy { it.number }, leadOut)
     }
 

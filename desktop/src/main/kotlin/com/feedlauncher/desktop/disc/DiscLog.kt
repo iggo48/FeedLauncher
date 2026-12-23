@@ -11,6 +11,15 @@ object DiscLog {
     /** Like [log] but does not become the "last problem" shown on the screen: for the normal flow of commands. */
     fun trace(message: String) = write(message)
 
+    private var lastRepeated: String? = null
+
+    /** Like [trace], but a line identical to the one before is not written again (polling the same disc over and over). */
+    fun traceChanged(message: String) {
+        if (message == lastRepeated) return
+        lastRepeated = message
+        write(message)
+    }
+
     /** The end of the log plus a few lines about the machine, for pasting into a bug report. */
     fun diagnostics(lines: Int = 160): String {
         val tail = try { file.readLines().takeLast(lines).joinToString("\n") } catch (_: Exception) { "(no log)" }
