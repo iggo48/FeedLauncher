@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.36.6
+- Disc player: PCSX2 gets the disc drive as `F:\` (the form of its own drive list) - with `F:` it cut off the colon and failed with "Failed to open CDVD F:: Win32 Error 2".
+
 ## 1.36.5
 - Disc player: PlayStation 2 discs finally start in PCSX2 on Windows. The drive was still handed over as a file path (`-- \\.\F:`, "Requested filename does not exist") because the drive pattern did not match the `\\.\` prefix; it is now `-batch -disc F:`.
 

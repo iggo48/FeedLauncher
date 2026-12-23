@@ -97,9 +97,9 @@ private fun commandsForAuto(emulatorId: String, rom: String, core: String?): Lis
     "dolphin" -> nat(listOf("dolphin-emu", "Dolphin"), listOf("Dolphin-x64", "Dolphin", "Dolphin Emulator"), "-b", "-e", rom) +
         flat("org.DolphinEmu.dolphin-emu", "-b", "-e", rom)
     "pcsx2" -> {
-        // a disc drive (F: / F:\\ / \\.\F: / /dev/sr0) is a source of its own for PCSX2 (-disc, drive without the \\.\ prefix); a file is the boot path
+        // a disc drive (F: / F:\\ / \\.\F: / /dev/sr0) is a source of its own for PCSX2 (-disc, in the form of its drive list: F:\\, which PCSX2 turns into \\.\F: itself); a file is the boot path
         val bare = rom.removePrefix("\\\\.\\")   // \\.\F: -> F:
-        val drive = bare.takeIf { Regex("""^[A-Za-z]:\\?$""").matches(it) }?.take(2) ?: rom.takeIf { it.startsWith("/dev/") }
+        val drive = bare.takeIf { Regex("""^[A-Za-z]:\\?$""").matches(it) }?.take(2)?.plus("\\") ?: rom.takeIf { it.startsWith("/dev/") }
         val args = if (drive != null) arrayOf("-batch", "-disc", drive) else arrayOf("-batch", "--", rom)
         nat(listOf("pcsx2-qt", "pcsx2"), listOf("PCSX2", "PCSX2 Nightly", "PCSX2-Qt"), *args) + flat("net.pcsx2.PCSX2", *args)
     }
