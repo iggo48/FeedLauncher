@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.36.5
+- Disc player: PlayStation 2 discs finally start in PCSX2 on Windows. The drive was still handed over as a file path (`-- \\.\F:`, "Requested filename does not exist") because the drive pattern did not match the `\\.\` prefix; it is now `-batch -disc F:`.
+
 ## 1.36.4
 - Disc player: the disc log now shows the exact command the emulator was started with and what the emulator printed (errors that appear nowhere else), and no longer repeats the same disc table every second and a half.
 

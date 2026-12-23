@@ -174,7 +174,9 @@ object DiscController {
         if (psxRunning) return
         psxError = null
         scope.launch {
-            val target = if (com.feedlauncher.desktop.platform.Os.isWindows) "\\\\.\\" + drive.trimEnd('\\', '/') else drive
+            // FEEDLAUNCHER_FAKE_TARGET: tests the Windows-style drive path on any system
+            val target = System.getenv("FEEDLAUNCHER_FAKE_TARGET")?.takeIf { it.isNotBlank() }
+                ?: if (com.feedlauncher.desktop.platform.Os.isWindows) "\\\\.\\" + drive.trimEnd('\\', '/') else drive
             val emulator = if (psx?.ps2 == true) "pcsx2" else "duckstation"
             val proc = com.feedlauncher.app.data.startEmulator(emulator, target)
             if (proc == null) { psxError = "notfound"; DiscLog.log("psx: $emulator could not be started for $target"); return@launch }
