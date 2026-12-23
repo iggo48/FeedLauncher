@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.36.3
+- Disc player: PlayStation 2 games from the disc drive start in PCSX2 again on Windows ("Requested filename \\.\F: does not exist"): the drive is now given to PCSX2 as a disc source (-disc F:) instead of a file path.
+
 ## 1.36.2
 - Disc player: PlayStation 2 games now get the real printed disc (European, American and Japanese) from the PS1-PS2-DISC-ART collection, found by the serial number from the disc; the drawn disc is only the fallback.
 - Disc player: "Choose disc print…" lets you pick your own picture of the disc for the game in the drive (kept for that game, "Reset print" brings the automatic one back).
