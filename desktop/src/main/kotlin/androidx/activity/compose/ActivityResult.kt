@@ -23,12 +23,26 @@ fun <I, O> rememberLauncherForActivityResult(
     return remember {
         ManagedActivityResultLauncher<I, O> { _ ->
             Thread {
-                val dialog = FileDialog(null as Frame?, "Choose image", FileDialog.LOAD)
-                dialog.isVisible = true
-                val name = dialog.file
+                var picked: Uri? = null
+                try {
+                    // Owned by the app window, so the chooser opens in front of it (also when the window is full screen).
+                    val owner = Frame.getFrames().firstOrNull { it.isShowing }
+                    val dialog = FileDialog(owner, "Choose image", FileDialog.LOAD)
+                    // Windows: a file-type pattern in the name box limits the list to pictures (JPG, PNG, ...).
+                    if (System.getProperty("os.name").orEmpty().startsWith("Windows")) dialog.file = "*.jpg;*.jpeg;*.jfif;*.png;*.webp;*.bmp;*.gif"
+                    // the launcher is always on top in fullscreen: step back while the chooser is open
+                    com.feedlauncher.app.ui.screens.DesktopWindowState.whileTopmostSuspended { dialog.isVisible = true }
+                    val name = dialog.file
+                    if (name != null && !name.contains('*')) {
+                        picked = Uri.fromFile(File(dialog.directory.orEmpty(), name))
+                        com.feedlauncher.desktop.disc.DiscLog.log("file chooser: picked ${File(dialog.directory.orEmpty(), name)}")
+                    }
+                } catch (e: Throwable) {
+                    com.feedlauncher.desktop.disc.DiscLog.log("file chooser failed: $e")
+                }
                 @Suppress("UNCHECKED_CAST")
-                val result = if (name == null) null else Uri.fromFile(File(dialog.directory, name))
-                javax.swing.SwingUtilities.invokeLater { callback.value(result as O) }
+                val result = picked as O
+                javax.swing.SwingUtilities.invokeLater { callback.value(result) }
             }.start()
         }
     }

@@ -8,7 +8,7 @@ plugins {
 }
 
 group = "com.feedlauncher"
-version = "1.3.0"
+version = "1.36.6"
 
 java {
     sourceCompatibility = JavaVersion.VERSION_17
@@ -29,6 +29,17 @@ val sharedExcludes = listOf(
     "**/util/PodcastAudioPlayer.kt",
     "**/util/IcoDecoder.kt",
     "**/screens/AppDrawer.kt",
+    "**/gamepad/AndroidGamepad.kt",
+    "**/data/GameLibrary.kt",
+    "**/data/PlatformRoms.kt",
+    "**/screens/PlatformRomSettings.kt",
+    "**/screens/PlatformDisc.kt",
+    "**/screens/PlatformUpdate.kt",
+    "**/screens/PlatformAutostart.kt",
+    "**/screens/PlatformDisplayMode.kt",
+    "**/screens/PlatformScrollbar.kt",
+    "**/screens/PlatformVideo.kt",
+    "**/screens/PlatformWindow.kt",
     "**/screens/PodcastsWebPlayers.kt"
 )
 sourceSets.main {
@@ -44,10 +55,16 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("org.jsoup:jsoup:1.18.1")
     implementation("org.json:json:20240303")
+    // built-in MP3 decoding for podcasts when mpv is not installed
+    implementation("com.googlecode.soundlibs:mp3spi:1.9.5.4")
+    implementation("net.java.dev.jna:jna:5.14.0")
     implementation("org.xerial:sqlite-jdbc:3.46.1.3")
     implementation("io.coil-kt.coil3:coil-compose:3.0.4")
     implementation("io.coil-kt.coil3:coil-network-okhttp:3.0.4")
     implementation("io.coil-kt.coil3:coil-svg:3.0.4")
+    // FLAC: ripping audio CDs to lossless files and playing them from the shelf
+    implementation("net.sourceforge.javaflacencoder:java-flac-encoder:0.3.7")
+    implementation("org.jflac:jflac-codec:1.5.2")
 }
 
 // --- Android string resources -> R.string ids + bundled XML -------------------------------------
@@ -76,9 +93,19 @@ val generateR by tasks.registering {
         }
     }
 }
+// the version number as a resource, so the app knows which version it is (self-update)
+val generatedVersionDir = layout.buildDirectory.dir("generated/versionres")
+val generateVersion by tasks.registering {
+    val v = project.version.toString()
+    inputs.property("version", v)
+    outputs.dir(generatedVersionDir)
+    doLast { generatedVersionDir.get().asFile.also { it.mkdirs() }.resolve("version.txt").writeText(v) }
+}
+tasks.named("processResources") { dependsOn(generateVersion) }
 sourceSets.main {
     kotlin.srcDir(generatedRDir)
     resources.srcDir(generatedResDir)
+    resources.srcDir(generatedVersionDir)
 }
 tasks.named("compileKotlin") { dependsOn(generateR) }
 tasks.named("processResources") { dependsOn(generateR) }
@@ -87,12 +114,20 @@ compose.desktop {
     application {
         mainClass = "com.feedlauncher.desktop.MainKt"
         nativeDistributions {
-            targetFormats(TargetFormat.Deb, TargetFormat.AppImage)
+            // Linux: deb / AppImage; Windows: MSI + a portable app folder (createDistributable)
+            targetFormats(TargetFormat.Deb, TargetFormat.AppImage, TargetFormat.Msi)
             // jpackage trims the bundled Java runtime; these modules are needed at runtime (SQLite, HTTPS, XML, ...)
             modules("java.sql", "java.instrument", "java.naming", "java.net.http", "java.management", "jdk.unsupported", "jdk.crypto.ec", "jdk.localedata")
             packageName = "feedlauncher"
-            packageVersion = "1.3.0"
+            packageVersion = "1.36.6"
             description = "FeedLauncher for desktop"
+            windows {
+                menuGroup = "FeedLauncher"
+                shortcut = true
+                dirChooser = true
+                perUserInstall = true
+                upgradeUuid = "6f1d2a0e-4c7b-4a52-9d0e-3f6a1b8c5e21"
+            }
         }
     }
 }

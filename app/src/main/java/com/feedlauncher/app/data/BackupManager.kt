@@ -85,6 +85,7 @@ object BackupManager {
                     put("id", b.id)
                     put("name", b.name)
                     put("createdAtSeconds", b.createdAtSeconds)
+                    put("type", b.type.name)
                 })
             }
             put("boards", boardsArr)
@@ -128,6 +129,7 @@ object BackupManager {
                     put("totalTime", r.totalTime)
                     put("servings", r.servings)
                     put("addedAtSeconds", r.addedAtSeconds)
+                    put("boardId", r.boardId.orEmpty())
                     put("ingredients", JSONArray().apply {
                         r.ingredients.forEach { ing ->
                             put(JSONObject().apply {
@@ -273,7 +275,14 @@ object BackupManager {
             val id = obj.optString("id")
             val name = obj.optString("name")
             if (id.isNotBlank() && name.isNotBlank()) {
-                boards.add(SavedBoard(id = id, name = name, createdAtSeconds = obj.optLong("createdAtSeconds", 0L)))
+                boards.add(
+                    SavedBoard(
+                        id = id,
+                        name = name,
+                        createdAtSeconds = obj.optLong("createdAtSeconds", 0L),
+                        type = runCatching { BoardType.valueOf(obj.optString("type")) }.getOrDefault(BoardType.ARTICLES)
+                    )
+                )
             }
         }
 
@@ -341,7 +350,8 @@ object BackupManager {
                     ingredients = ingredients,
                     steps = steps,
                     checkedIngredients = checked,
-                    addedAtSeconds = obj.optLong("addedAtSeconds", System.currentTimeMillis() / 1000L)
+                    addedAtSeconds = obj.optLong("addedAtSeconds", System.currentTimeMillis() / 1000L),
+                    boardId = obj.optString("boardId").takeIf { it.isNotBlank() }
                 )
             )
         }

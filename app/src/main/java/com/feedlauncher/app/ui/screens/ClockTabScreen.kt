@@ -1,6 +1,9 @@
 package com.feedlauncher.app.ui.screens
 
 import com.feedlauncher.app.R
+import com.feedlauncher.app.data.WeatherData
+import com.feedlauncher.app.data.WeatherLocation
+import com.feedlauncher.app.ui.MAX_FAVORITE_APPS
 import androidx.compose.ui.res.stringResource
 import android.content.BroadcastReceiver
 import android.content.ComponentName
@@ -51,7 +54,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.feedlauncher.app.ui.theme.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -63,12 +66,16 @@ import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -89,17 +96,21 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import com.feedlauncher.app.ui.theme.LocalWindowHeight
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
@@ -154,6 +165,21 @@ data class InstalledLauncherApp(
     val label: String,
     val icon: ImageBitmap?
 )
+
+/** Calls [onRightClick] when a mouse's secondary button is pressed (desktop: opens the wallpaper & clock sheet). */
+private fun Modifier.onRightClick(enabled: Boolean, onRightClick: () -> Unit): Modifier =
+    pointerInput(enabled) {
+        if (!enabled) return@pointerInput
+        awaitPointerEventScope {
+            while (true) {
+                val event = awaitPointerEvent()
+                if (event.type == androidx.compose.ui.input.pointer.PointerEventType.Press && event.buttons.isSecondaryPressed) {
+                    event.changes.forEach { it.consume() }
+                    onRightClick()
+                }
+            }
+        }
+    }
 
 private enum class ClockStyleOption(val id: String, val labelRes: Int) {
     STACKED("STACKED", R.string.clock_style_stacked),
@@ -440,6 +466,101 @@ suspend fun extractCustomWallpaperAmbientPalette(
     }
 }
 
+/**
+ * The accent colour that goes with a wallpaper: a built-in one gives its own accent; for a custom picture it is the most
+ * "colourful" hue of the image (weighted by saturation), brightened a little so it stays readable. Null when the picture
+ * has no colour to speak of (black and white).
+ */
+suspend fun resolveWallpaperAccent(wallpaperId: String, customPath: String?): Color? = withContext(Dispatchers.IO) {
+    if (wallpaperId != "custom" || customPath.isNullOrBlank()) {
+        return@withContext (BuiltInWallpapers.firstOrNull { it.id == wallpaperId } ?: BuiltInWallpapers.first()).accentColor
+    }
+    try {
+        val f = File(customPath)
+        if (!f.exists()) return@withContext null
+        val boundsOpts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(customPath, boundsOpts)
+        var sample = 1
+        while (maxOf(boundsOpts.outWidth, boundsOpts.outHeight) / sample > 160) sample *= 2
+        val bmp = BitmapFactory.decodeFile(customPath, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return@withContext null
+        val buckets = 12
+        val weight = DoubleArray(buckets)
+        val sums = Array(buckets) { DoubleArray(3) }
+        val stepX = (bmp.width / 80).coerceAtLeast(1)
+        val stepY = (bmp.height / 80).coerceAtLeast(1)
+        var y = 0
+        while (y < bmp.height) {
+            var x = 0
+            while (x < bmp.width) {
+                val px = bmp.getPixel(x, y)
+                val r = ((px shr 16) and 0xFF) / 255.0; val g = ((px shr 8) and 0xFF) / 255.0; val b = (px and 0xFF) / 255.0
+                val mx = maxOf(r, g, b); val mn = minOf(r, g, b); val d = mx - mn
+                if (d > 0.0 && mx > 0.2) {
+                    val sat = d / mx
+                    var h = when (mx) { r -> ((g - b) / d) % 6.0; g -> (b - r) / d + 2.0; else -> (r - g) / d + 4.0 } * 60.0
+                    if (h < 0) h += 360.0
+                    val w = sat * sat * mx           // vivid, bright pixels count the most
+                    val i = ((h / 360.0) * buckets).toInt().coerceIn(0, buckets - 1)
+                    weight[i] += w; sums[i][0] += r * w; sums[i][1] += g * w; sums[i][2] += b * w
+                }
+                x += stepX
+            }
+            y += stepY
+        }
+        bmp.recycle()
+        val best = weight.indices.maxByOrNull { weight[it] } ?: return@withContext null
+        if (weight[best] < 1.0) return@withContext null
+        val r = sums[best][0] / weight[best]; val g = sums[best][1] / weight[best]; val b = sums[best][2] / weight[best]
+        // keep it a clear accent: not too dark and not washed out
+        val mx = maxOf(r, g, b); val mn = minOf(r, g, b); val d = mx - mn
+        var h = if (d == 0.0) 0.0 else when (mx) { r -> ((g - b) / d) % 6.0; g -> (b - r) / d + 2.0; else -> (r - g) / d + 4.0 } * 60.0
+        if (h < 0) h += 360.0
+        val sat = if (mx == 0.0) 0.0 else d / mx
+        Color.hsv(h.toFloat(), sat.toFloat().coerceIn(0.55f, 1f), mx.toFloat().coerceIn(0.6f, 0.92f))
+    } catch (_: Exception) {
+        null
+    }
+}
+
+/**
+ * A wallpaper picture from a file. It is decoded here (down-sampled to at most ~2500 px) instead of being handed to the
+ * image loader as a file: URL, which came up blank on Windows (a black or white screen). If decoding fails the image
+ * loader is tried with the file itself.
+ */
+@Composable
+internal fun LocalWallpaperImage(path: String, version: Int, contentDescription: String?, modifier: Modifier = Modifier) {
+    var failed by remember(path, version) { mutableStateOf(false) }
+    val bitmap by produceState<ImageBitmap?>(initialValue = null, path, version) {
+        value = withContext(Dispatchers.IO) {
+            try {
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeFile(path, bounds)
+                var sample = 1
+                while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 2500) sample *= 2
+                BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sample })?.asImageBitmap()
+            } catch (_: Throwable) {
+                null
+            }
+        }
+        if (value == null) failed = true
+    }
+    val loaded = bitmap
+    when {
+        loaded != null -> androidx.compose.foundation.Image(
+            bitmap = loaded,
+            contentDescription = contentDescription,
+            contentScale = ContentScale.Crop,
+            modifier = modifier
+        )
+        failed -> AsyncImage(
+            model = File(path),
+            contentDescription = contentDescription,
+            contentScale = ContentScale.Crop,
+            modifier = modifier
+        )
+    }
+}
+
 private val StarSeedCoords = listOf(
     Triple(0.08f, 0.12f, 1.8f), Triple(0.18f, 0.24f, 1.2f), Triple(0.27f, 0.08f, 2.2f),
     Triple(0.35f, 0.19f, 1.1f), Triple(0.46f, 0.11f, 1.6f), Triple(0.58f, 0.07f, 2.0f),
@@ -468,7 +589,14 @@ fun ClockTabScreen(
     appDrawerEnabled: Boolean = AppDrawerSupported,
     nowPlayingTitle: String? = null,
     isNowPlaying: Boolean = false,
-    onNowPlayingClick: () -> Unit = {}
+    onNowPlayingClick: () -> Unit = {},
+    weatherLocation: WeatherLocation? = null,
+    weather: WeatherData? = null,
+    weatherFahrenheit: Boolean = false,
+    isWeatherLoading: Boolean = false,
+    onWeatherClick: () -> Unit = {},
+    favoriteApps: List<String> = emptyList(),
+    onToggleFavoriteApp: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
@@ -482,6 +610,38 @@ fun ClockTabScreen(
     var showSeconds by remember { mutableStateOf(prefs.isClockShowSeconds()) }
     var scrimAlpha by remember { mutableFloatStateOf(prefs.getClockScrimAlpha()) }
     var showCustomizeSheet by remember { mutableStateOf(false) }
+    var isFetchingRandom by remember { mutableStateOf(false) }
+    var randomFailed by remember { mutableStateOf(false) }
+    var windowPortrait by remember { mutableStateOf(true) }
+    val scope = rememberCoroutineScope()
+    var showWallpaperBrowser by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(selectedWallpaperId, customWallpaperPath, customImageVersion) {
+        com.feedlauncher.app.ui.theme.WallpaperAccent.version++
+    }
+    fun applyCustomWallpaperFile(dest: File) {
+        customWallpaperPath = dest.absolutePath
+        selectedWallpaperId = "custom"
+        customImageVersion++
+        prefs.saveClockCustomWallpaperPath(dest.absolutePath)
+        prefs.saveClockWallpaperId("custom")
+        onClockSettingsChanged()
+    }
+    val fetchRandomWallpaper: () -> Unit = {
+        if (!isFetchingRandom) {
+            isFetchingRandom = true
+            randomFailed = false
+            scope.launch {
+                val dest = File(context.filesDir, "clock_custom_wallpaper.jpg")
+                val ok = com.feedlauncher.app.util.downloadRandomWallpaper(dest, windowPortrait)
+                if (ok) {
+                    applyCustomWallpaperFile(dest)
+                } else {
+                    randomFailed = true
+                }
+                isFetchingRandom = false
+            }
+        }
+    }
 
     // Reload clock & wallpaper preferences whenever WebDAV pulls remote changes
     LaunchedEffect(settingsSyncNonce) {
@@ -608,8 +768,16 @@ fun ClockTabScreen(
         }
     }
 
-    val isLightClockText = remember(usingCustomWallpaper, activeBuiltIn) {
-        usingCustomWallpaper || !activeBuiltIn.isLightPalette
+    // Light text on a dark background and the other way round. The "Material You" wallpaper takes its colours from the
+    // current theme, so its brightness follows the light / dark theme; a custom photo is dimmed by the scrim, so it keeps light text.
+    val isLightClockText = remember(usingCustomWallpaper, activeBuiltIn, colorScheme) {
+        when {
+            usingCustomWallpaper -> true
+            activeBuiltIn.isDynamicTheme -> listOf(
+                colorScheme.background, colorScheme.primaryContainer, colorScheme.secondaryContainer, colorScheme.surface
+            ).map { it.luminance() }.average() < 0.45
+            else -> !activeBuiltIn.isLightPalette
+        }
     }
     val primaryClockColor = if (isLightClockText) Color.White else Color(0xFF2B1810)
     val secondaryClockColor = if (isLightClockText) Color.White.copy(alpha = 0.80f) else Color(0xFF5A3725)
@@ -633,6 +801,8 @@ fun ClockTabScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .onSizeChanged { windowPortrait = it.height >= it.width }
+            .onRightClick(!isAppDrawerOpen) { showCustomizeSheet = true }
             .pointerInput(isAppDrawerOpen) {
                 if (!isAppDrawerOpen) {
                     var totalDragY = 0f
@@ -676,10 +846,10 @@ fun ClockTabScreen(
     ) {
         // 1. Wallpaper Layer
         if (usingCustomWallpaper && customWallpaperPath != null) {
-            AsyncImage(
-                model = "${File(customWallpaperPath!!).toURI()}?v=$customImageVersion",
+            LocalWallpaperImage(
+                path = customWallpaperPath!!,
+                version = customImageVersion,
                 contentDescription = stringResource(R.string.wallpaper_selected_cd),
-                contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
             )
             Box(
@@ -695,40 +865,15 @@ fun ClockTabScreen(
             )
         }
 
-        // 2. Top-Right Menu ("trzy paski") revealed only on wallpaper tap
-        AnimatedVisibility(
-            visible = controlsVisible && !isAppDrawerOpen,
-            enter = fadeIn(),
-            exit = fadeOut(),
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(top = topContentPadding + 12.dp, end = 14.dp)
-        ) {
-            Surface(
-                onClick = {
-                    onToggleControls()
-                    onOpenMenu()
-                },
-                color = Color.Black.copy(alpha = 0.42f),
-                shape = CircleShape,
-                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.24f)),
-                modifier = Modifier.size(44.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Filled.Menu,
-                        contentDescription = stringResource(R.string.menu_title),
-                        tint = Color.White,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
-            }
-        }
+        // (Settings now live in the clock & wallpaper customization sheet - long-press the clock.)
 
         // 3. Center Clock Display (tap opens system Clock app, long-press opens customization)
+        // Short windows (landscape phones, 16:9 desktop windows) shrink the clock so it always fits
+        val clockScale = (LocalWindowHeight.current / 780.dp).coerceIn(0.5f, 1.15f)
         Column(
             modifier = Modifier
                 .align(Alignment.Center)
+                .scale(clockScale)
                 .fillMaxWidth()
                 .padding(
                     start = 24.dp,
@@ -739,7 +884,7 @@ fun ClockTabScreen(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Box(
-                modifier = Modifier.combinedClickable(
+                modifier = Modifier.onRightClick(!isAppDrawerOpen) { showCustomizeSheet = true }.combinedClickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
                     onClick = { openSystemClockApp(context) },
@@ -813,6 +958,19 @@ fun ClockTabScreen(
                 }
             }
 
+            // Weather pill: current conditions; tap opens the weather screen (only reachable from here)
+            Spacer(modifier = Modifier.height(10.dp))
+            HomeWeatherPill(
+                location = weatherLocation,
+                weather = weather,
+                fahrenheit = weatherFahrenheit,
+                isLoading = isWeatherLoading,
+                contentColor = primaryClockColor,
+                containerColor = if (isLightClockText) Color.Black.copy(alpha = 0.24f) else Color.White.copy(alpha = 0.42f),
+                borderColor = if (isLightClockText) Color.White.copy(alpha = 0.22f) else Color(0xFF7A3E1D).copy(alpha = 0.22f),
+                onClick = onWeatherClick
+            )
+
             // Now-playing pill: shows what is playing; tap jumps to the Podcasts tab
             if (!nowPlayingTitle.isNullOrBlank()) {
                 Spacer(modifier = Modifier.height(10.dp))
@@ -855,6 +1013,22 @@ fun ClockTabScreen(
             }
         }
 
+        // 3b. Favorite apps: round icons at the bottom (Android; set them with a long-press in the app drawer)
+        if (!isAppDrawerOpen && appDrawerEnabled && favoriteApps.isNotEmpty()) {
+            val favoriteLaunchers = remember(favoriteApps, installedApps) {
+                favoriteApps.mapNotNull { key -> installedApps.firstOrNull { it.favoriteKey() == key } }
+            }
+            FavoriteAppsRow(
+                apps = favoriteLaunchers,
+                onLaunch = { app -> launchInstalledApp(context, app) },
+                onRemove = { app -> onToggleFavoriteApp(app.favoriteKey()) },
+                onInfo = { app -> openAppDetailsSettings(context, app.packageName) },
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = bottomContentPadding + 36.dp)
+            )
+        }
+
         // 4. Subtle minimalist swipe-up handle at the very bottom
         if (!isAppDrawerOpen && appDrawerEnabled) {
             Box(
@@ -885,9 +1059,25 @@ fun ClockTabScreen(
                 onOpenAppInfo = { app ->
                     openAppDetailsSettings(context, app.packageName)
                 },
+                favoriteKeys = favoriteApps.toSet(),
+                favoritesFull = favoriteApps.size >= MAX_FAVORITE_APPS,
+                onToggleFavorite = { app -> onToggleFavoriteApp(app.favoriteKey()) },
                 onDismiss = { isAppDrawerOpen = false }
             )
         }
+    }
+
+    if (showWallpaperBrowser) {
+        WallpaperBrowserDialog(
+            portrait = windowPortrait,
+            onDismiss = { showWallpaperBrowser = false },
+            onChoose = { hit ->
+                val dest = File(context.filesDir, "clock_custom_wallpaper.jpg")
+                val ok = com.feedlauncher.app.util.downloadWallpaper(hit.full, dest)
+                if (ok) applyCustomWallpaperFile(dest)
+                ok
+            }
+        )
     }
 
     if (showCustomizeSheet) {
@@ -906,12 +1096,39 @@ fun ClockTabScreen(
                     .padding(bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Text(
-                    text = stringResource(R.string.clock_customize_title),
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 18.sp,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(R.string.clock_customize_title),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 18.sp,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f)
+                    )
+                    // Gear: opens all app settings
+                    OutlinedButton(
+                        onClick = {
+                            showCustomizeSheet = false
+                            onOpenMenu()
+                        },
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Settings,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = stringResource(R.string.settings_open_all),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
 
                 // Wallpaper thumbnails strip
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -927,6 +1144,28 @@ fun ClockTabScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         OutlinedButton(
+                            onClick = fetchRandomWallpaper,
+                            enabled = !isFetchingRandom,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Shuffle,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                stringResource(when {
+                                    isFetchingRandom -> R.string.clock_random_loading
+                                    randomFailed -> R.string.clock_random_failed
+                                    else -> R.string.clock_random_wallpaper
+                                }),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                        OutlinedButton(
                             onClick = { galleryPicker.launch("image/*") },
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                             shape = RoundedCornerShape(10.dp)
@@ -939,6 +1178,16 @@ fun ClockTabScreen(
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(stringResource(R.string.clock_pick_gallery), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         }
+                    }
+
+                    OutlinedButton(
+                        onClick = { showCustomizeSheet = false; showWallpaperBrowser = true },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Icon(imageVector = Icons.Filled.Search, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(stringResource(R.string.wp_open_browser), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     }
 
                     LazyRow(
@@ -957,10 +1206,10 @@ fun ClockTabScreen(
                                         onClockSettingsChanged()
                                     }
                                 ) {
-                                    AsyncImage(
-                                        model = "${File(customWallpaperPath!!).toURI()}?v=$customImageVersion",
+                                    LocalWallpaperImage(
+                                        path = customWallpaperPath!!,
+                                        version = customImageVersion,
                                         contentDescription = stringResource(R.string.wallpaper_custom_cd),
-                                        contentScale = ContentScale.Crop,
                                         modifier = Modifier.fillMaxSize()
                                     )
                                 }
