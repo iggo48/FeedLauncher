@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.36.2
+- Disc player: PlayStation 2 games now get the real printed disc (European, American and Japanese) from the PS1-PS2-DISC-ART collection, found by the serial number from the disc; the drawn disc is only the fallback.
+- Disc player: "Choose disc print…" lets you pick your own picture of the disc for the game in the drive (kept for that game, "Reset print" brings the automatic one back).
+
 ## 1.36.1
 - Desktop: the display mode picker is always shown fullscreen (also when the last mode was Desktop; closing it without a choice returns to the window).
 - Desktop: in fullscreen the launcher always stays on top of other windows, except while a game is played: starting a ROM, a recomp, a Steam game or a PlayStation disc steps it back until the program ends or the launcher gets the focus again. It also steps back for the browser, video windows and file choosers so they never open behind it.

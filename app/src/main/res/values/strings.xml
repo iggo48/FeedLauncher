@@ -735,4 +735,6 @@
     <string name="display_mode_settings_hint">Switches the Windows display output (like Win+P). Desktop Mode opens the launcher in a window, TV Mode in fullscreen.</string>
     <string name="display_mode_ask_title">Ask at startup</string>
     <string name="display_mode_ask_subtitle">Show the display mode picker every time the launcher starts</string>
+    <string name="disc_print_choose">Choose disc print…</string>
+    <string name="disc_print_reset">Reset print</string>
 </resources>

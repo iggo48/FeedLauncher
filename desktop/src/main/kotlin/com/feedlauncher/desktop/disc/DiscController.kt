@@ -35,6 +35,18 @@ object DiscController {
     var lookupNote by mutableStateOf<String?>(null); private set
     /** The PlayStation 1 game in the drive while the phase is PSX_GAME (its name and box art arrive a moment later). */
     var psx by mutableStateOf<PsxGame?>(null); private set
+
+    /** The user picked their own print for the disc in the drive (null clears it, back to the downloaded / drawn one). */
+    fun setPsxPrint(source: java.io.File?) {
+        val game = psx ?: return
+        Thread {
+            val path = if (source == null) { PsxDb.clearCustomPrint(game.serial); null } else PsxDb.setCustomPrint(game.serial, source)
+            if (source != null && path == null) return@Thread
+            // without a chosen print: whatever the collection offers again
+            val updated = if (source == null) PsxDb.resolve(game.copy(discUrl = null)) else game.copy(discUrl = path)
+            if (psx?.serial == game.serial) psx = psx?.copy(discUrl = updated.discUrl)
+        }.apply { isDaemon = true; start() }
+    }
     var psxLooking by mutableStateOf(false); private set
     /** True while the emulator that was started from here is running. */
     var psxRunning by mutableStateOf(false); private set

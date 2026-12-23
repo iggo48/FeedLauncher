@@ -155,8 +155,45 @@ object PsxDb {
         if (url == null && game.ps2) url = ps2CoverBySerial(game.serial)
         val local = url?.let { cached(it, game.serial, "") }
         // the collection of printed discs covers PlayStation 1 only: a PlayStation 2 disc is drawn instead
-        val disc = if (game.ps2 || name == null) null else discFor(name)?.let { cached(it, game.serial, "-disc") }
+        // a print the user chose for this serial always wins
+        // PlayStation 1: the "PSX1G1B1C1D" collection of printed discs (by game name); PlayStation 2: a collection of disc fronts by serial
+        val disc = customPrint(game.serial) ?: if (game.ps2) ps2DiscBySerial(game.serial)?.let { cached(it, game.serial, "-disc") }
+            else if (name == null) null else discFor(name)?.let { cached(it, game.serial, "-disc") }
         return game.copy(title = name, coverUrl = local ?: url, accent = local?.let { accentOf(File(it)) }, discUrl = disc)
+    }
+
+    private fun printDir() = File(AppDirs.dataDir, "disc-prints").also { it.mkdirs() }
+
+    /** The disc print chosen by the user for [serial] (kept in the data folder, so it stays), or null. */
+    fun customPrint(serial: String): String? =
+        printDir().listFiles { f -> f.isFile && f.nameWithoutExtension == serial && f.length() > 0 }?.firstOrNull()?.absolutePath
+
+    /** Keeps [source] as the disc print of [serial]; returns its new path, or null when it is not a readable picture. */
+    fun setCustomPrint(serial: String, source: File): String? {
+        try {
+            if (javax.imageio.ImageIO.read(source) == null) return null
+            clearCustomPrint(serial)
+            val target = File(printDir(), serial + "." + (source.extension.lowercase().ifBlank { "png" }))
+            source.copyTo(target, overwrite = true)
+            DiscLog.log("disc print of $serial set by the user: $source")
+            return target.absolutePath
+        } catch (e: Exception) { DiscLog.log("cannot use the disc print $source: $e"); return null }
+    }
+
+    fun clearCustomPrint(serial: String) {
+        printDir().listFiles { f -> f.nameWithoutExtension == serial }?.forEach { it.delete() }
+    }
+
+    /**
+     * The disc front of a PlayStation 2 game by serial (dancingdeadboysclub/PS1-PS2-DISC-ART, ScreenScraper / ABeezy scans, 256 px;
+     * files are named like SLES_500.09.png for SLES-50009); null when the collection has none.
+     */
+    private fun ps2DiscBySerial(serial: String): String? {
+        val m = Regex("^([A-Z]{4})[-_]?(\\d{3})\\.?(\\d{2})$").find(serial.uppercase()) ?: return null
+        val url = "https://raw.githubusercontent.com/dancingdeadboysclub/PS1-PS2-DISC-ART/main/PS2/${m.groupValues[1]}_${m.groupValues[2]}.${m.groupValues[3]}.png"
+        if (exists(url)) return url
+        DiscLog.log("ps2: no disc print for $serial")
+        return null
     }
 
     /** The scan of the printed disc: the "PSX1G1B1C1D" collection has one for nearly every game, named like the Redump entry. */

@@ -311,6 +311,21 @@ private fun PsxInfoPanel() {
             Spacer(Modifier.width(8.dp))
             Text(stringResource(if (running) (if (ps2) R.string.disc_ps2_running else R.string.disc_psx_running) else (if (ps2) R.string.disc_ps2_play else R.string.disc_psx_play)), fontSize = 14.sp)
         }
+        // the print of the disc: PlayStation 2 has no collection to download it from, so it can be chosen by hand (kept per game)
+        run {
+            val pickPrint = rememberFilePicker { DiscController.setPsxPrint(java.io.File(it)) }
+            val hasCustom = com.feedlauncher.desktop.disc.PsxDb.customPrint(game.serial) != null
+            Row(modifier = Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.material3.OutlinedButton(onClick = pickPrint) {
+                    Text(stringResource(R.string.disc_print_choose), fontSize = 12.sp)
+                }
+                if (hasCustom) {
+                    androidx.compose.material3.TextButton(onClick = { DiscController.setPsxPrint(null) }) {
+                        Text(stringResource(R.string.disc_print_reset), fontSize = 12.sp)
+                    }
+                }
+            }
+        }
         if (DiscController.psxError != null) {
             Spacer(Modifier.height(8.dp))
             Text(stringResource(if (ps2) R.string.disc_ps2_no_emu else R.string.disc_psx_no_duck), fontSize = 12.sp, color = MaterialTheme.colorScheme.error)

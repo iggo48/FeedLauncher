@@ -735,4 +735,6 @@
     <string name="display_mode_settings_hint">Przełącza wyjście obrazu w Windows (jak Win+P). Tryb Desktop uruchamia launcher w oknie, tryb TV na pełnym ekranie.</string>
     <string name="display_mode_ask_title">Pytaj przy uruchomieniu</string>
     <string name="display_mode_ask_subtitle">Pokazuj wybór trybu wyświetlania przy każdym starcie launchera</string>
+    <string name="disc_print_choose">Wybierz nadruk płyty…</string>
+    <string name="disc_print_reset">Przywróć nadruk</string>
 </resources>
