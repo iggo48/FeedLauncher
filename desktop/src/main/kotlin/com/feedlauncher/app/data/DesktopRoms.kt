@@ -156,7 +156,8 @@ internal fun launchRom(context: Context, rom: RomEntry): String? {
     for (c in candidates) {
         if (c.flatpakApp != null && !flatpakInstalled(c.flatpakApp)) continue
         try {
-            ProcessBuilder(c.args).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start()
+            val p = ProcessBuilder(c.args).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start()
+            com.feedlauncher.app.ui.screens.DesktopWindowState.suspendTopmostFor(p)
             return null
         } catch (_: Exception) {
             // not installed under this name: try the next way

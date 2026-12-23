@@ -83,6 +83,14 @@ object DisplayModes {
         WindowPrefs.askDisplayMode = on
     }
 
+    /** Where the window goes back to when the picker is closed without choosing (the picker itself is always fullscreen). */
+    private val windowAfterClose = WindowPrefs.initialFullscreen()
+
+    fun dismissPicker() {
+        pickerOpen = false
+        DesktopWindowState.fullscreen = windowAfterClose
+    }
+
     /** Switches the displays and the window: Desktop = a window, TV = fullscreen. */
     fun apply(mode: DisplayMode) {
         current = mode
@@ -118,7 +126,7 @@ private val DesktopAccent = Color(0xFF2F81F7)
 @Composable
 fun DisplayModePickerOverlay() {
     if (!DisplayModes.pickerOpen) return
-    BackHandler { DisplayModes.pickerOpen = false }
+    BackHandler { DisplayModes.dismissPicker() }
     val scheme = MaterialTheme.colorScheme
     val focus = remember { mapOf(DisplayMode.DESKTOP to FocusRequester(), DisplayMode.TV to FocusRequester()) }
     LaunchedEffect(Unit) {
@@ -138,7 +146,7 @@ fun DisplayModePickerOverlay() {
                     stringResource(R.string.display_mode_pick_title), fontSize = 28.sp, fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f)
                 )
-                TextButton(onClick = { DisplayModes.pickerOpen = false }) {
+                TextButton(onClick = { DisplayModes.dismissPicker() }) {
                     Text(stringResource(R.string.display_mode_close), fontSize = 15.sp)
                 }
             }

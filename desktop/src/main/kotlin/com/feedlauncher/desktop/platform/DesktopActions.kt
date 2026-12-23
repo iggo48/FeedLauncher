@@ -8,6 +8,8 @@ import java.net.URI
 object DesktopActions {
     fun openInBrowser(url: String) {
         if (url.isBlank()) return
+        // the browser must not open behind a launcher that stays on top
+        com.feedlauncher.app.ui.screens.DesktopWindowState.suspendTopmost()
         try {
             if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE)) {
                 Desktop.getDesktop().browse(URI(url))

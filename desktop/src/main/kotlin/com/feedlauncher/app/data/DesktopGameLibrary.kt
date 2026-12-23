@@ -137,8 +137,9 @@ internal fun launchRecomp(context: Context, target: String): Boolean {
     }
     for (cmd in cmds) {
         try {
-            ProcessBuilder(cmd).directory(file.parentFile).redirectErrorStream(true)
+            val p = ProcessBuilder(cmd).directory(file.parentFile).redirectErrorStream(true)
                 .redirectOutput(ProcessBuilder.Redirect.DISCARD).start()
+            com.feedlauncher.app.ui.screens.DesktopWindowState.suspendTopmostFor(p)
             return true
         } catch (_: Exception) {
         }
@@ -156,6 +157,8 @@ fun launchGame(context: Context, game: GameEntry) {
     for (cmd in commands) {
         try {
             ProcessBuilder(cmd).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start()
+            // Steam starts the game itself: the launcher steps back until the focus returns to it
+            com.feedlauncher.app.ui.screens.DesktopWindowState.suspendTopmost()
             return
         } catch (_: Exception) {
         }

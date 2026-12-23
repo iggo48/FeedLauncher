@@ -36,7 +36,33 @@ object WindowPrefs {
 
 /** Fullscreen state of the desktop window (bound to the real window in Main.kt; toggled by F11, Settings or the pad). */
 object DesktopWindowState {
-    var fullscreen by mutableStateOf(WindowPrefs.initialFullscreen())
+    // the mode picker (when it opens at startup) is always shown fullscreen
+    var fullscreen by mutableStateOf(DisplayModes.pickerOpen || WindowPrefs.initialFullscreen())
+
+    /**
+     * In fullscreen the launcher stays on top of every other window (Main.kt), except while a game or another program is
+     * in use: starting one suspends it, until that program ends (if it ran a while) or the launcher gets the focus back.
+     */
+    var topmostSuspended by mutableStateOf(false)
+
+    fun suspendTopmost() { topmostSuspended = true }
+    fun resumeTopmost() { topmostSuspended = false }
+
+    /** Suspends staying on top for the life of [process] (a program that ended at once, like a launcher stub, only resumes on the focus). */
+    fun suspendTopmostFor(process: Process) {
+        suspendTopmost()
+        Thread {
+            val started = System.nanoTime()
+            try { process.waitFor() } catch (_: Exception) {}
+            if (System.nanoTime() - started > 10_000_000_000L) resumeTopmost()
+        }.apply { isDaemon = true; start() }
+    }
+
+    /** Runs a blocking dialog (a file chooser of the system) with the launcher not on top, so the dialog is not hidden behind it. */
+    fun <T> whileTopmostSuspended(block: () -> T): T {
+        suspendTopmost()
+        try { return block() } finally { resumeTopmost() }
+    }
 
     fun toggleFullscreen() {
         fullscreen = !fullscreen

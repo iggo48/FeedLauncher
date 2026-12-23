@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.36.1
+- Desktop: the display mode picker is always shown fullscreen (also when the last mode was Desktop; closing it without a choice returns to the window).
+- Desktop: in fullscreen the launcher always stays on top of other windows, except while a game is played: starting a ROM, a recomp, a Steam game or a PlayStation disc steps it back until the program ends or the launcher gets the focus again. It also steps back for the browser, video windows and file choosers so they never open behind it.
+
 ## 1.36.0
 - Windows desktop: display mode switching built in (replaces the separate display switcher script). Desktop Mode duplicates the picture on the monitor and opens the launcher in a window; TV Mode sends the picture to the TV and opens the launcher in fullscreen (Kodi is no longer started - the launcher takes its place). A full-window picker with two big tiles is shown at startup (mouse, keyboard, or pad: left/right, A, B); the mode can also be switched in Settings > App > Display mode, where the picker at startup can be turned off. The last mode decides whether the launcher starts in a window or in fullscreen.
 

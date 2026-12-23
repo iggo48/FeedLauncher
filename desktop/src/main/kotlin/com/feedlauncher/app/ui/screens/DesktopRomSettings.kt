@@ -23,7 +23,7 @@ internal fun rememberFolderPicker(onPicked: (String) -> Unit): () -> Unit {
                 val chooser = JFileChooser(File(System.getProperty("user.home"))).apply {
                     fileSelectionMode = JFileChooser.DIRECTORIES_ONLY
                 }
-                if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) {
+                if (DesktopWindowState.whileTopmostSuspended { chooser.showOpenDialog(null) } == JFileChooser.APPROVE_OPTION) {
                     callback.value(chooser.selectedFile.absolutePath)
                 }
             }
@@ -45,7 +45,7 @@ internal fun rememberImagePicker(onPicked: (String) -> Unit): () -> Unit {
                 val chooser = JFileChooser(File(System.getProperty("user.home"))).apply {
                     fileFilter = javax.swing.filechooser.FileNameExtensionFilter("Images", "png", "jpg", "jpeg", "webp", "gif")
                 }
-                if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) {
+                if (DesktopWindowState.whileTopmostSuspended { chooser.showOpenDialog(null) } == JFileChooser.APPROVE_OPTION) {
                     callback.value(chooser.selectedFile.absolutePath)
                 }
             }
@@ -61,7 +61,7 @@ internal fun rememberFilePicker(onPicked: (String) -> Unit): () -> Unit {
         {
             SwingUtilities.invokeLater {
                 val chooser = JFileChooser(File(System.getProperty("user.home")))
-                if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) {
+                if (DesktopWindowState.whileTopmostSuspended { chooser.showOpenDialog(null) } == JFileChooser.APPROVE_OPTION) {
                     callback.value(chooser.selectedFile.absolutePath)
                 }
             }

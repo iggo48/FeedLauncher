@@ -166,6 +166,7 @@ object DiscController {
             val emulator = if (psx?.ps2 == true) "pcsx2" else "duckstation"
             val proc = com.feedlauncher.app.data.startEmulator(emulator, target)
             if (proc == null) { psxError = "notfound"; DiscLog.log("psx: $emulator could not be started for $target"); return@launch }
+            com.feedlauncher.app.ui.screens.DesktopWindowState.suspendTopmost()
             DiscLog.log("psx: $emulator started for $target")
             psxRunning = true
             // the lid shuts, then the launcher steps aside for the game
@@ -177,6 +178,7 @@ object DiscController {
             // the game is over: the lid opens again and the launcher comes back in front
             DiscLog.log("psx: the game ended, bringing the launcher back")
             psxLidShut = false
+            com.feedlauncher.app.ui.screens.DesktopWindowState.resumeTopmost()
             com.feedlauncher.app.ui.screens.DesktopWindowState.restore()
         }
     }

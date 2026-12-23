@@ -110,7 +110,7 @@ private fun rememberLibraryFolderPicker(onPicked: (File) -> Unit): () -> Unit {
                 val chooser = JFileChooser(RipLibrary.root.takeIf { it.isDirectory } ?: File(System.getProperty("user.home"))).apply {
                     fileSelectionMode = JFileChooser.DIRECTORIES_ONLY
                 }
-                if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) callback.value(chooser.selectedFile)
+                if (DesktopWindowState.whileTopmostSuspended { chooser.showOpenDialog(null) } == JFileChooser.APPROVE_OPTION) callback.value(chooser.selectedFile)
             }
         }
     }

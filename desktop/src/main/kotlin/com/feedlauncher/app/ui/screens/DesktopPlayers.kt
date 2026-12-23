@@ -94,10 +94,12 @@ internal fun openSystemClockApp(context: Context) {}
 
 private fun openInMpv(url: String) {
     try {
-        ProcessBuilder(com.feedlauncher.desktop.platform.Os.mpv(), "--force-window=immediate", "--ytdl-format=bestvideo[height<=1080]+bestaudio/best", "--", url)
+        val p = ProcessBuilder(com.feedlauncher.desktop.platform.Os.mpv(), "--force-window=immediate", "--ytdl-format=bestvideo[height<=1080]+bestaudio/best", "--", url)
             .redirectErrorStream(true)
             .redirectOutput(ProcessBuilder.Redirect.DISCARD)
             .start()
+        // the video window must not open behind a launcher that stays on top
+        DesktopWindowState.suspendTopmostFor(p)
     } catch (_: Exception) {
     }
 }

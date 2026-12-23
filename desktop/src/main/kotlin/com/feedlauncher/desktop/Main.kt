@@ -71,6 +71,16 @@ fun main() {
             }
         ) {
             LaunchedEffect(Unit) { window.minimumSize = java.awt.Dimension(900, 506); DesktopWindowState.window = window }
+            // fullscreen = always on top (except while a game / another program is in use); the focus coming back ends the pause
+            val onTop = DesktopWindowState.fullscreen && !DesktopWindowState.topmostSuspended
+            LaunchedEffect(onTop) { window.isAlwaysOnTop = onTop }
+            androidx.compose.runtime.DisposableEffect(window) {
+                val listener = object : java.awt.event.WindowAdapter() {
+                    override fun windowGainedFocus(e: java.awt.event.WindowEvent?) { DesktopWindowState.resumeTopmost() }
+                }
+                window.addWindowFocusListener(listener)
+                onDispose { window.removeWindowFocusListener(listener) }
+            }
             FeedLauncherDesktopApp()
         }
     }
